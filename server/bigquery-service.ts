@@ -19,9 +19,25 @@ export class BigQueryService {
     
     let keyFile;
     try {
+      // Try to parse as JSON first
       keyFile = JSON.parse(credentials);
     } catch (error) {
-      throw new Error('Invalid GOOGLE_APPLICATION_CREDENTIALS JSON format');
+      try {
+        // If that fails, try to decode base64 first
+        const decoded = Buffer.from(credentials, 'base64').toString('utf-8');
+        keyFile = JSON.parse(decoded);
+      } catch (error2) {
+        try {
+          // Try to clean up and parse again
+          const cleaned = credentials.replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+          keyFile = JSON.parse(cleaned);
+        } catch (error3) {
+          console.error('BigQuery credentials parsing failed:', error);
+          console.error('Credentials length:', credentials.length);
+          console.error('First 100 chars:', credentials.substring(0, 100));
+          throw new Error('Invalid GOOGLE_APPLICATION_CREDENTIALS JSON format');
+        }
+      }
     }
     
     this.bigquery = new BigQuery({

@@ -116,6 +116,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Debug credentials endpoint
+  app.get('/api/bigquery/debug', async (req, res) => {
+    try {
+      const credentials = process.env.GOOGLE_APPLICATION_CREDENTIALS;
+      const projectId = process.env.GOOGLE_CLOUD_PROJECT_ID;
+      
+      const debug = {
+        hasCredentials: !!credentials,
+        hasProjectId: !!projectId,
+        projectId: projectId,
+        credentialsLength: credentials?.length || 0,
+        credentialsStart: credentials?.substring(0, 50) || '',
+        credentialsIsJson: credentials?.startsWith('{') || false,
+        credentialsIsBase64: /^[A-Za-z0-9+/]+=*$/.test(credentials || '') || false
+      };
+      
+      res.json(debug);
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
