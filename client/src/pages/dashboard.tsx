@@ -2,6 +2,8 @@ import { useState } from "react";
 import DashboardHeader from "@/components/dashboard/header";
 import FiltersBar from "@/components/dashboard/filters-bar";
 import KPIGrid from "@/components/dashboard/kpi-grid";
+import MonthlyPerformance from "@/components/dashboard/monthly-performance";
+import WeeklyPerformance from "@/components/dashboard/weekly-performance";
 import MonthlyTrendsChart from "@/components/dashboard/monthly-trends-chart";
 import GeographicalChart from "@/components/dashboard/geographical-chart";
 import TopCitiesTable from "@/components/dashboard/top-cities-table";
@@ -63,6 +65,12 @@ export default function Dashboard() {
 
         {/* KPI Grid */}
         <KPIGrid entity={selectedEntity} />
+
+        {/* Performance Sections */}
+        <div className="space-y-8 mb-8">
+          <MonthlyPerformance entity={selectedEntity} />
+          <WeeklyPerformance entity={selectedEntity} />
+        </div>
 
         {/* Charts Section */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
