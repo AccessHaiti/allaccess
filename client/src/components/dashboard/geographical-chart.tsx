@@ -1,0 +1,125 @@
+import { useQuery } from "@tanstack/react-query";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip } from "recharts";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Map } from "lucide-react";
+import { formatCurrency } from "@/lib/formatters";
+import { useToast } from "@/hooks/use-toast";
+import type { Entity } from "@shared/schema";
+
+interface GeographicalChartProps {
+  entity: Entity;
+}
+
+export default function GeographicalChart({ entity }: GeographicalChartProps) {
+  const { toast } = useToast();
+  
+  const { data: geoData, isLoading } = useQuery({
+    queryKey: ["/api/analytics", entity, "geographical"],
+  });
+
+  const handleShowMap = () => {
+    toast({
+      title: "Map View",
+      description: "Interactive map view would be displayed here in a full implementation.",
+    });
+  };
+
+  if (isLoading) {
+    return (
+      <Card>
+        <CardContent className="p-6">
+          <div className="animate-pulse">
+            <div className="h-6 bg-muted rounded mb-4"></div>
+            <div className="h-80 bg-muted rounded"></div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!geoData) {
+    return (
+      <Card>
+        <CardContent className="p-6">
+          <div className="text-center py-20 text-muted-foreground">
+            Failed to load geographical data
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // Group by department and sum revenue
+  const departmentData = geoData.reduce((acc, city) => {
+    const existing = acc.find(d => d.department === city.department);
+    if (existing) {
+      existing.revenue += city.revenue;
+    } else {
+      acc.push({
+        department: city.department,
+        revenue: city.revenue,
+      });
+    }
+    return acc;
+  }, [] as { department: string; revenue: number }[]);
+
+  // Sort by revenue descending
+  departmentData.sort((a, b) => b.revenue - a.revenue);
+
+  return (
+    <Card data-testid="card-geographical-chart">
+      <CardContent className="p-6">
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h3 className="text-lg font-semibold text-foreground">Top Performing Regions</h3>
+            <p className="text-sm text-muted-foreground">Revenue distribution by department</p>
+          </div>
+          <Button 
+            size="sm" 
+            variant="outline" 
+            onClick={handleShowMap}
+            data-testid="button-show-map"
+          >
+            <Map className="w-3 h-3 mr-1" />
+            View Map
+          </Button>
+        </div>
+        
+        <div className="h-80">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={departmentData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(214.3 31.8% 91.4%)" />
+              <XAxis 
+                dataKey="department"
+                tick={{ fill: "hsl(215.4 16.3% 46.9%)" }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <YAxis
+                tick={{ fill: "hsl(215.4 16.3% 46.9%)" }}
+                axisLine={false}
+                tickLine={false}
+                tickFormatter={(value) => formatCurrency(value, true)}
+              />
+              <Tooltip
+                formatter={(value: number) => [formatCurrency(value), "Revenue"]}
+                labelStyle={{ color: "hsl(222.2 84% 4.9%)" }}
+                contentStyle={{ 
+                  backgroundColor: "hsl(0 0% 100%)",
+                  border: "1px solid hsl(214.3 31.8% 91.4%)",
+                  borderRadius: "0.5rem"
+                }}
+              />
+              <Bar 
+                dataKey="revenue" 
+                fill="hsl(220 70% 50%)"
+                radius={[4, 4, 0, 0]}
+              />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

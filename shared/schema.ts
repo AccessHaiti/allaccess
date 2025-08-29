@@ -1,0 +1,52 @@
+import { z } from "zod";
+
+// Analytics Data Types
+export const analyticsMetricsSchema = z.object({
+  totalTransactions: z.number(),
+  totalRevenue: z.number(),
+  uniqueCustomers: z.number(),
+  arpu: z.number(),
+  totalVendors: z.number(),
+  totalServicePlans: z.number(),
+  totalCities: z.number(),
+  totalDepartments: z.number(),
+});
+
+export const monthlyTrendSchema = z.object({
+  month: z.string(),
+  transactions: z.number(),
+  revenue: z.number(),
+  uniqueCustomers: z.number(),
+  avgTransaction: z.number(),
+});
+
+export const geographicalDataSchema = z.object({
+  city: z.string(),
+  department: z.string(),
+  transactions: z.number(),
+  revenue: z.number(),
+  uniqueCustomers: z.number(),
+  avgTransaction: z.number(),
+  vendorCount: z.number(),
+});
+
+export const entitySchema = z.enum(['alez', 'hainet', 'telehaiti']);
+
+export type AnalyticsMetrics = z.infer<typeof analyticsMetricsSchema>;
+export type MonthlyTrend = z.infer<typeof monthlyTrendSchema>;
+export type GeographicalData = z.infer<typeof geographicalDataSchema>;
+export type Entity = z.infer<typeof entitySchema>;
+
+// Original user types (keeping for compatibility)
+export const users = null as any; // Placeholder since we're not using database
+export const insertUserSchema = z.object({
+  username: z.string(),
+  password: z.string(),
+});
+
+export type InsertUser = z.infer<typeof insertUserSchema>;
+export type User = {
+  id: string;
+  username: string;
+  password: string;
+};

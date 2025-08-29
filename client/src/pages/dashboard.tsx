@@ -1,0 +1,91 @@
+import { useState } from "react";
+import DashboardHeader from "@/components/dashboard/header";
+import KPIGrid from "@/components/dashboard/kpi-grid";
+import MonthlyTrendsChart from "@/components/dashboard/monthly-trends-chart";
+import GeographicalChart from "@/components/dashboard/geographical-chart";
+import TopCitiesTable from "@/components/dashboard/top-cities-table";
+import QuickStatsSidebar from "@/components/dashboard/quick-stats-sidebar";
+import type { Entity } from "@shared/schema";
+
+export default function Dashboard() {
+  const [selectedEntity, setSelectedEntity] = useState<Entity>("alez");
+  const [dateRange, setDateRange] = useState("Last 30 Days");
+
+  return (
+    <div className="min-h-screen bg-background">
+      <DashboardHeader 
+        selectedEntity={selectedEntity}
+        onEntityChange={setSelectedEntity}
+        dateRange={dateRange}
+        onDateRangeChange={setDateRange}
+      />
+      
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Date Range Info */}
+        <div className="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-4 sm:space-y-0">
+          <div>
+            <h2 className="text-2xl font-bold text-foreground">Dashboard Overview</h2>
+            <p className="text-muted-foreground mt-1">Real-time analytics and business metrics</p>
+          </div>
+          
+          <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-2">
+              <label className="text-sm font-medium text-foreground">Date Range:</label>
+              <select 
+                value={dateRange}
+                onChange={(e) => setDateRange(e.target.value)}
+                className="border border-border rounded-md px-3 py-2 text-sm bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+                data-testid="select-date-range"
+              >
+                <option value="Last 30 Days">Last 30 Days</option>
+                <option value="Last 90 Days">Last 90 Days</option>
+                <option value="Last 6 Months">Last 6 Months</option>
+                <option value="Last Year">Last Year</option>
+                <option value="Custom Range">Custom Range</option>
+              </select>
+            </div>
+            <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+              <i className="w-4 h-4">📅</i>
+              <span data-testid="text-current-date-range">Jan 1, 2024 - Jan 31, 2024</span>
+            </div>
+          </div>
+        </div>
+
+        {/* KPI Grid */}
+        <KPIGrid entity={selectedEntity} />
+
+        {/* Charts Section */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+          <MonthlyTrendsChart entity={selectedEntity} />
+          <GeographicalChart entity={selectedEntity} />
+        </div>
+
+        {/* Detailed Analytics Section */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <TopCitiesTable entity={selectedEntity} />
+          <QuickStatsSidebar entity={selectedEntity} />
+        </div>
+      </main>
+
+      {/* Footer */}
+      <footer className="bg-card border-t border-border mt-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <div className="flex flex-col sm:flex-row items-center justify-between">
+            <div className="text-sm text-muted-foreground">
+              © 2024 HTV Group. All rights reserved.
+            </div>
+            <div className="flex items-center space-x-4 mt-4 sm:mt-0">
+              <span className="text-xs text-muted-foreground">
+                Last updated: <span data-testid="text-last-update">Jan 31, 2024 14:35 UTC</span>
+              </span>
+              <div className="flex items-center space-x-1">
+                <div className="w-2 h-2 bg-green-400 rounded-full"></div>
+                <span className="text-xs text-muted-foreground">Live</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
