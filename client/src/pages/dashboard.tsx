@@ -4,6 +4,7 @@ import FiltersBar from "@/components/dashboard/filters-bar";
 import KPIGrid from "@/components/dashboard/kpi-grid";
 import MonthlyPerformance from "@/components/dashboard/monthly-performance";
 import WeeklyPerformance from "@/components/dashboard/weekly-performance";
+import WeeklyChart from "@/components/dashboard/weekly-chart";
 import MonthlyTrendsChart from "@/components/dashboard/monthly-trends-chart";
 import GeographicalChart from "@/components/dashboard/geographical-chart";
 import TopCitiesTable from "@/components/dashboard/top-cities-table";
@@ -70,6 +71,7 @@ export default function Dashboard() {
         <div className="space-y-8 mb-8">
           <MonthlyPerformance entity={selectedEntity} />
           <WeeklyPerformance entity={selectedEntity} />
+          <WeeklyChart entity={selectedEntity} />
         </div>
 
         {/* Charts Section */}
