@@ -5,6 +5,7 @@ import KPIGrid from "@/components/dashboard/kpi-grid";
 import MonthlyPerformance from "@/components/dashboard/monthly-performance";
 import WeeklyPerformance from "@/components/dashboard/weekly-performance";
 import WeeklyChart from "@/components/dashboard/weekly-chart";
+import FinancialKPIs from "@/components/dashboard/financial-kpis";
 import MonthlyTrendsChart from "@/components/dashboard/monthly-trends-chart";
 import GeographicalChart from "@/components/dashboard/geographical-chart";
 import TopCitiesTable from "@/components/dashboard/top-cities-table";
@@ -67,8 +68,11 @@ export default function Dashboard() {
         {/* KPI Grid */}
         <KPIGrid entity={selectedEntity} />
 
+        {/* Financial KPIs */}
+        <FinancialKPIs entity={selectedEntity} />
+
         {/* Performance Sections */}
-        <div className="space-y-8 mb-8">
+        <div className="space-y-8 mb-8 mt-8">
           <MonthlyPerformance entity={selectedEntity} />
           <WeeklyPerformance entity={selectedEntity} />
           <WeeklyChart entity={selectedEntity} />
