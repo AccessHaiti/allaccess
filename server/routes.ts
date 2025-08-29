@@ -68,6 +68,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // List BigQuery datasets
+  app.get('/api/bigquery/datasets', async (req, res) => {
+    try {
+      const datasets = await bigQueryService.listDatasets();
+      res.json({ datasets });
+    } catch (error) {
+      console.error('Failed to list datasets:', error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  });
+
+  // List tables in a dataset
+  app.get('/api/bigquery/datasets/:datasetId/tables', async (req, res) => {
+    try {
+      const { datasetId } = req.params;
+      const tables = await bigQueryService.listTables(datasetId);
+      res.json({ tables });
+    } catch (error) {
+      console.error('Failed to list tables:', error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  });
+
+  // Get table schema
+  app.get('/api/bigquery/datasets/:datasetId/tables/:tableId/schema', async (req, res) => {
+    try {
+      const { datasetId, tableId } = req.params;
+      const schema = await bigQueryService.getTableSchema(datasetId, tableId);
+      res.json(schema);
+    } catch (error) {
+      console.error('Failed to get table schema:', error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  });
+
+  // Preview table data
+  app.get('/api/bigquery/datasets/:datasetId/tables/:tableId/preview', async (req, res) => {
+    try {
+      const { datasetId, tableId } = req.params;
+      const limit = parseInt(req.query.limit as string) || 10;
+      const data = await bigQueryService.previewTable(datasetId, tableId, limit);
+      res.json({ data });
+    } catch (error) {
+      console.error('Failed to preview table:', error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

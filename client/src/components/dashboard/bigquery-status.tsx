@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
-import { Database, CheckCircle, XCircle, AlertCircle } from "lucide-react";
+import { Database, CheckCircle, XCircle, AlertCircle, Search } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Link } from "wouter";
 
 interface BigQueryStatus {
   connected: boolean;
@@ -75,17 +76,31 @@ export default function BigQueryStatus() {
               {status.connected ? 'Connecté' : 'Données simulées'}
             </span>
             
-            {!status.connected && (
-              <Button 
-                size="sm" 
-                variant="outline" 
-                onClick={initializeBigQuery}
-                disabled={loading}
-                className="text-xs"
-              >
-                {loading ? 'Connexion...' : 'Connecter BQ'}
-              </Button>
-            )}
+            <div className="flex items-center space-x-2">
+              {!status.connected && (
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  onClick={initializeBigQuery}
+                  disabled={loading}
+                  className="text-xs"
+                >
+                  {loading ? 'Connexion...' : 'Connecter BQ'}
+                </Button>
+              )}
+              
+              <Link href="/bigquery">
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  className="text-xs"
+                  data-testid="button-bigquery-explorer"
+                >
+                  <Search className="w-3 h-3 mr-1" />
+                  Explorer
+                </Button>
+              </Link>
+            </div>
           </div>
         </div>
         

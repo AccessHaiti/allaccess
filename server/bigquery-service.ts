@@ -149,6 +149,64 @@ export class BigQueryService {
       return false;
     }
   }
+
+  async listDatasets() {
+    try {
+      this.initializeBigQuery();
+      const [datasets] = await this.bigquery!.getDatasets();
+      return datasets.map(dataset => ({
+        id: dataset.id,
+        metadata: dataset.metadata
+      }));
+    } catch (error) {
+      console.error('Failed to list datasets:', error);
+      throw error;
+    }
+  }
+
+  async listTables(datasetId: string) {
+    try {
+      this.initializeBigQuery();
+      const dataset = this.bigquery!.dataset(datasetId);
+      const [tables] = await dataset.getTables();
+      return tables.map(table => ({
+        id: table.id,
+        metadata: table.metadata
+      }));
+    } catch (error) {
+      console.error(`Failed to list tables in dataset ${datasetId}:`, error);
+      throw error;
+    }
+  }
+
+  async getTableSchema(datasetId: string, tableId: string) {
+    try {
+      this.initializeBigQuery();
+      const table = this.bigquery!.dataset(datasetId).table(tableId);
+      const [metadata] = await table.getMetadata();
+      return {
+        schema: metadata.schema,
+        numRows: metadata.numRows,
+        creationTime: metadata.creationTime,
+        lastModifiedTime: metadata.lastModifiedTime
+      };
+    } catch (error) {
+      console.error(`Failed to get schema for ${datasetId}.${tableId}:`, error);
+      throw error;
+    }
+  }
+
+  async previewTable(datasetId: string, tableId: string, limit = 10) {
+    try {
+      this.initializeBigQuery();
+      const query = `SELECT * FROM \`${datasetId}.${tableId}\` LIMIT ${limit}`;
+      const [rows] = await this.bigquery!.query(query);
+      return rows;
+    } catch (error) {
+      console.error(`Failed to preview table ${datasetId}.${tableId}:`, error);
+      throw error;
+    }
+  }
 }
 
 export const bigQueryService = new BigQueryService();
