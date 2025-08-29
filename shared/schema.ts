@@ -32,10 +32,19 @@ export const geographicalDataSchema = z.object({
 
 export const entitySchema = z.enum(['alez', 'hainet', 'telehaiti']);
 
+export const filtersSchema = z.object({
+  periode: z.string().optional(),
+  departement: z.string().optional(),
+  ville: z.string().optional(),
+  vendeur: z.string().optional(),
+  plan: z.string().optional(),
+});
+
 export type AnalyticsMetrics = z.infer<typeof analyticsMetricsSchema>;
 export type MonthlyTrend = z.infer<typeof monthlyTrendSchema>;
 export type GeographicalData = z.infer<typeof geographicalDataSchema>;
 export type Entity = z.infer<typeof entitySchema>;
+export type Filters = z.infer<typeof filtersSchema>;
 
 // Original user types (keeping for compatibility)
 export const users = null as any; // Placeholder since we're not using database

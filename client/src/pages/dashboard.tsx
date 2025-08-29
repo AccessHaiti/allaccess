@@ -1,15 +1,17 @@
 import { useState } from "react";
 import DashboardHeader from "@/components/dashboard/header";
+import FiltersBar from "@/components/dashboard/filters-bar";
 import KPIGrid from "@/components/dashboard/kpi-grid";
 import MonthlyTrendsChart from "@/components/dashboard/monthly-trends-chart";
 import GeographicalChart from "@/components/dashboard/geographical-chart";
 import TopCitiesTable from "@/components/dashboard/top-cities-table";
 import QuickStatsSidebar from "@/components/dashboard/quick-stats-sidebar";
-import type { Entity } from "@shared/schema";
+import type { Entity, Filters } from "@shared/schema";
 
 export default function Dashboard() {
   const [selectedEntity, setSelectedEntity] = useState<Entity>("alez");
   const [dateRange, setDateRange] = useState("Last 30 Days");
+  const [filters, setFilters] = useState<Filters>({});
 
   return (
     <div className="min-h-screen bg-background">
@@ -18,6 +20,14 @@ export default function Dashboard() {
         onEntityChange={setSelectedEntity}
         dateRange={dateRange}
         onDateRangeChange={setDateRange}
+      />
+      
+      {/* Filters Bar */}
+      <FiltersBar 
+        selectedEntity={selectedEntity}
+        onEntityChange={setSelectedEntity}
+        filters={filters}
+        onFiltersChange={setFilters}
       />
       
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
