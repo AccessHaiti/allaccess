@@ -1,6 +1,7 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { switchToBigQuery } from "./storage";
 
 const app = express();
 app.use(express.json());
@@ -36,8 +37,32 @@ app.use((req, res, next) => {
   next();
 });
 
+// Initialize BigQuery if credentials are available
+async function initializeBigQuery() {
+  const hasCredentials = process.env.GOOGLE_CLOUD_PROJECT_ID && process.env.GOOGLE_APPLICATION_CREDENTIALS;
+  
+  if (hasCredentials) {
+    log('🔄 Initializing BigQuery connection...');
+    try {
+      const success = await switchToBigQuery();
+      if (success) {
+        log('✅ BigQuery integration ready');
+      } else {
+        log('⚠️  BigQuery initialization failed, using mock data');
+      }
+    } catch (error) {
+      log(`⚠️  BigQuery error, using mock data: ${error.message}`);
+    }
+  } else {
+    log('ℹ️  Using mock data (BigQuery credentials not configured)');
+  }
+}
+
 (async () => {
   const server = await registerRoutes(app);
+  
+  // Initialize BigQuery
+  await initializeBigQuery();
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;

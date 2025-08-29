@@ -8,6 +8,7 @@ import WeeklyChart from "@/components/dashboard/weekly-chart";
 import FinancialKPIs from "@/components/dashboard/financial-kpis";
 import RevenueGrowth from "@/components/dashboard/revenue-growth";
 import AnnualComparison from "@/components/dashboard/annual-comparison";
+import BigQueryStatus from "@/components/dashboard/bigquery-status";
 import MonthlyTrendsChart from "@/components/dashboard/monthly-trends-chart";
 import GeographicalChart from "@/components/dashboard/geographical-chart";
 import TopCitiesTable from "@/components/dashboard/top-cities-table";
@@ -66,6 +67,9 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+
+        {/* BigQuery Status */}
+        <BigQueryStatus />
 
         {/* KPI Grid */}
         <KPIGrid entity={selectedEntity} />

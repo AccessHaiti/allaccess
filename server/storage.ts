@@ -136,4 +136,18 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+// Create storage instance - will be switched to BigQuery when credentials are available
+export let storage: IStorage = new MemStorage();
+
+// Function to switch to BigQuery storage
+export async function switchToBigQuery() {
+  try {
+    const { BigQueryStorage } = await import('./bigquery-storage');
+    storage = new BigQueryStorage();
+    console.log('✅ Switched to BigQuery storage');
+    return true;
+  } catch (error) {
+    console.error('❌ Failed to switch to BigQuery storage:', error);
+    return false;
+  }
+}
