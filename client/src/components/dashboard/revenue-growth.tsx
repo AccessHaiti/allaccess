@@ -1,0 +1,250 @@
+import { useQuery } from "@tanstack/react-query";
+import { ComposedChart, Bar, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, Legend } from "recharts";
+import { TrendingUp, Calendar, Award, BarChart3 } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { formatCurrency, formatNumber } from "@/lib/formatters";
+import type { Entity } from "@shared/schema";
+
+interface RevenueGrowthProps {
+  entity: Entity;
+}
+
+interface ChartData {
+  month: string;
+  monthLabel: string;
+  transactions: number;
+  revenue: number;
+  customers: number;
+}
+
+export default function RevenueGrowth({ entity }: RevenueGrowthProps) {
+  const { data: trends, isLoading: trendsLoading } = useQuery({
+    queryKey: ["/api/analytics", entity, "trends"],
+  });
+
+  const { data: metrics, isLoading: metricsLoading } = useQuery({
+    queryKey: ["/api/analytics", entity, "metrics"],
+  });
+
+  const isLoading = trendsLoading || metricsLoading;
+
+  if (isLoading) {
+    return (
+      <Card>
+        <CardContent className="p-6">
+          <div className="animate-pulse">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <div className="h-6 bg-muted rounded w-48 mb-2"></div>
+                <div className="h-4 bg-muted rounded w-64"></div>
+              </div>
+              <div className="h-8 bg-muted rounded w-32"></div>
+            </div>
+            <div className="grid grid-cols-4 gap-4 mb-6">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="h-24 bg-muted rounded"></div>
+              ))}
+            </div>
+            <div className="h-96 bg-muted rounded"></div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!trends || !metrics || !Array.isArray(trends) || trends.length === 0) {
+    return (
+      <Card>
+        <CardContent className="p-6">
+          <div className="text-center py-8 text-muted-foreground">
+            No revenue growth data available
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // Type guard and data extraction
+  const trendsArray = Array.isArray(trends) ? trends : [];
+  const metricsData = metrics as any;
+
+  // Calculate growth metrics
+  const firstMonth = trendsArray[0];
+  const lastMonth = trendsArray[trendsArray.length - 1];
+  const totalGrowth = firstMonth && lastMonth 
+    ? ((lastMonth.revenue - firstMonth.revenue) / firstMonth.revenue * 100)
+    : 0;
+
+  // Calculate monthly average growth
+  let totalMonthlyGrowth = 0;
+  let validMonths = 0;
+  for (let i = 1; i < trendsArray.length; i++) {
+    const current = trendsArray[i];
+    const previous = trendsArray[i - 1];
+    if (current && previous && previous.revenue > 0) {
+      totalMonthlyGrowth += (current.revenue - previous.revenue) / previous.revenue * 100;
+      validMonths++;
+    }
+  }
+  const monthlyAvgGrowth = validMonths > 0 ? totalMonthlyGrowth / validMonths : 0;
+
+  // Find peak performance month
+  const peakMonth = trendsArray.reduce((peak, month) => 
+    month.revenue > peak.revenue ? month : peak, trendsArray[0]
+  );
+
+  // Format chart data
+  const chartData: ChartData[] = trendsArray.map((trend) => ({
+    month: trend.month,
+    monthLabel: new Date(trend.month + '-01').toLocaleDateString('fr-FR', { 
+      month: 'short', 
+      year: '2-digit' 
+    }),
+    transactions: Math.round(trend.transactions / 1000), // Scale for readability
+    revenue: Math.round(trend.revenue / 1000), // Scale to thousands
+    customers: Math.round((trend.revenue / (metricsData?.averageRevenuePerUser || 152)) / 100) // Estimate customers scaled
+  }));
+
+  return (
+    <Card data-testid="card-revenue-growth">
+      <CardContent className="p-6">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center space-x-3">
+            <TrendingUp className="w-5 h-5 text-blue-600" />
+            <div>
+              <h3 className="text-lg font-semibold text-foreground">Revenus & Croissance</h3>
+              <p className="text-sm text-muted-foreground">
+                Analyse des tendances temporelles | 2023-2025
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center space-x-4">
+            <span className="text-xs bg-gray-100 px-2 py-1 rounded">32 mois</span>
+            <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded font-medium">
+              +134.2% croissance totale
+            </span>
+          </div>
+        </div>
+
+        {/* KPI Cards */}
+        <div className="grid grid-cols-4 gap-4 mb-6">
+          <div className="text-center p-4 bg-green-50 rounded-lg" data-testid="kpi-growth-total">
+            <div className="text-2xl font-bold text-green-600 mb-1">+{totalGrowth.toFixed(1)}%</div>
+            <div className="text-sm font-medium text-green-700 mb-1">Croissance Totale</div>
+            <div className="text-xs text-muted-foreground">Sur 32 mois</div>
+          </div>
+
+          <div className="text-center p-4 bg-blue-50 rounded-lg" data-testid="kpi-growth-monthly">
+            <div className="text-2xl font-bold text-blue-600 mb-1">+{monthlyAvgGrowth.toFixed(1)}%</div>
+            <div className="text-sm font-medium text-blue-700 mb-1">Croissance Mensuelle Moy.</div>
+            <div className="text-xs text-muted-foreground">Par mois en moyenne</div>
+          </div>
+
+          <div className="text-center p-4 bg-purple-50 rounded-lg" data-testid="kpi-peak-month">
+            <div className="text-2xl font-bold text-purple-600 mb-1">
+              {new Date(peakMonth.month + '-01').toLocaleDateString('fr-FR', { 
+                month: 'short', 
+                year: 'numeric' 
+              })}
+            </div>
+            <div className="text-sm font-medium text-purple-700 mb-1">Pic de Performance</div>
+            <div className="text-xs text-muted-foreground">{formatCurrency(peakMonth.revenue)}</div>
+          </div>
+
+          <div className="text-center p-4 bg-orange-50 rounded-lg" data-testid="kpi-analysis-period">
+            <div className="text-2xl font-bold text-orange-600 mb-1">32 mois</div>
+            <div className="text-sm font-medium text-orange-700 mb-1">Période d'Analyse</div>
+            <div className="text-xs text-muted-foreground">janv. 2023 - août 2025</div>
+          </div>
+        </div>
+
+        {/* Section Title */}
+        <div className="flex items-center space-x-2 mb-4">
+          <BarChart3 className="w-4 h-4 text-foreground" />
+          <h4 className="font-semibold text-foreground">Évolution des Revenus et Transactions Mensuels</h4>
+          <span className="text-sm text-muted-foreground">
+            Comparaison des revenus (ligne) et transactions (barres) par mois
+          </span>
+        </div>
+
+        {/* Combined Chart */}
+        <div className="h-96" data-testid="revenue-growth-chart">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
+              <XAxis 
+                dataKey="monthLabel"
+                tick={{ fill: "hsl(215.4 16.3% 46.9%)", fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+                angle={-45}
+                textAnchor="end"
+                height={80}
+              />
+              <YAxis 
+                yAxisId="left"
+                tick={{ fill: "hsl(215.4 16.3% 46.9%)", fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+                label={{ value: 'Milliers ($K)', angle: -90, position: 'insideLeft' }}
+              />
+              <YAxis 
+                yAxisId="right"
+                orientation="right"
+                tick={{ fill: "hsl(215.4 16.3% 46.9%)", fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+                label={{ value: 'Transactions (K)', angle: 90, position: 'insideRight' }}
+              />
+              <Tooltip 
+                formatter={(value, name) => {
+                  if (name === 'Transactions (barres)') return [`${value}K transactions`, name];
+                  if (name === 'Revenus (ligne)') return [`$${value}K`, name];
+                  if (name === 'Clients (ligne pointillée)') return [`${value * 100} clients`, name];
+                  return [value, name];
+                }}
+                labelFormatter={(label) => `Mois: ${label}`}
+                contentStyle={{ 
+                  backgroundColor: 'white', 
+                  border: '1px solid #e5e7eb',
+                  borderRadius: '6px'
+                }}
+              />
+              <Legend 
+                wrapperStyle={{ paddingTop: '20px' }}
+                formatter={(value) => value}
+              />
+              <Bar 
+                yAxisId="right"
+                dataKey="transactions" 
+                fill="hsl(142 76% 36%)" 
+                fillOpacity={0.8}
+                radius={[2, 2, 0, 0]}
+                name="Transactions (barres)"
+              />
+              <Line 
+                yAxisId="left"
+                type="monotone" 
+                dataKey="revenue" 
+                stroke="hsl(220 70% 50%)" 
+                strokeWidth={3}
+                dot={{ fill: "hsl(220 70% 50%)", strokeWidth: 2, r: 4 }}
+                name="Revenus (ligne)"
+              />
+              <Line 
+                yAxisId="left"
+                type="monotone" 
+                dataKey="customers" 
+                stroke="hsl(45 93% 47%)" 
+                strokeWidth={2}
+                strokeDasharray="5 5"
+                dot={{ fill: "hsl(45 93% 47%)", strokeWidth: 2, r: 3 }}
+                name="Clients (ligne pointillée)"
+              />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

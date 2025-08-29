@@ -6,6 +6,7 @@ import MonthlyPerformance from "@/components/dashboard/monthly-performance";
 import WeeklyPerformance from "@/components/dashboard/weekly-performance";
 import WeeklyChart from "@/components/dashboard/weekly-chart";
 import FinancialKPIs from "@/components/dashboard/financial-kpis";
+import RevenueGrowth from "@/components/dashboard/revenue-growth";
 import MonthlyTrendsChart from "@/components/dashboard/monthly-trends-chart";
 import GeographicalChart from "@/components/dashboard/geographical-chart";
 import TopCitiesTable from "@/components/dashboard/top-cities-table";
@@ -71,8 +72,13 @@ export default function Dashboard() {
         {/* Financial KPIs */}
         <FinancialKPIs entity={selectedEntity} />
 
+        {/* Revenue Growth Analysis */}
+        <div className="mt-8 mb-8">
+          <RevenueGrowth entity={selectedEntity} />
+        </div>
+
         {/* Performance Sections */}
-        <div className="space-y-8 mb-8 mt-8">
+        <div className="space-y-8 mb-8">
           <MonthlyPerformance entity={selectedEntity} />
           <WeeklyPerformance entity={selectedEntity} />
           <WeeklyChart entity={selectedEntity} />
