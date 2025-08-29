@@ -1,0 +1,191 @@
+HTV Group Analytics Dashboard - Résumé Technique Complet
+Architecture Globale
+Framework: Next.js 15 + React 19 + TypeScript
+UI: Tailwind CSS + shadcn/ui + Radix UI primitives
+Visualisations: Recharts pour graphiques interactifs
+Base de données: Google BigQuery (looker-studio-htv)
+Déploiement: Configuration Google Cloud Run
+Structure du Projet
+Backend (API Routes)
+app/api/alez/
+├── complete-metrics/route.ts    # KPIs globaux
+├── monthly-trends/route.ts      # Tendances temporelles  
+└── geographical/route.ts        # Analytics géographiques
+Frontend (Composants)
+components/
+├── dashboard.tsx               # Container principal
+├── kpi-grid.tsx               # Grille de métriques
+├── dataset-selector.tsx       # Sélecteur entités
+└── charts/
+    ├── monthly-trends-chart.tsx
+    └── geographical-chart.tsx
+Configuration & Utilitaires
+lib/
+├── bigquery.ts        # Client BigQuery + requêtes SQL
+├── types.ts          # Interfaces TypeScript
+├── formatters.ts     # Formatage devises/nombres
+├── constants.ts      # Configuration datasets
+└── utils.ts          # Utilitaires UI
+Données & Intégration BigQuery
+Dataset Principal
+Projet: looker-studio-htv
+Dataset: prepaid_alez.prepaid_consolidated
+Volume: 123,348 transactions sur 31 mois
+Entités: Alèz (actif), Hainet (test), Tele Haiti (test)
+Métriques Calculées
+-- KPIs principaux
+total_transactions, total_revenue, total_unique_customers, 
+arpu, total_vendors, total_service_plans, total_cities, 
+total_departments
+-- Tendances mensuelles
+month, transactions, revenue, unique_customers, avg_transaction
+-- Analytics géographiques  
+city, departement, transactions, revenue, unique_customers, 
+avg_transaction, vendor_count
+Configuration Technique
+Environnement
+GOOGLE_CLOUD_PROJECT_ID=looker-studio-htv
+GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
+# OU
+GOOGLE_APPLICATION_CREDENTIALS_JSON={"type":"service_account"...}
+Scripts Package.json
+{
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build", 
+    "start": "next start"
+  }
+}
+Configuration Next.js
+TypeScript strict activé
+Webpack fallbacks pour modules Node.js côté client
+Support typedRoutes
+Configuration PostCSS pour Tailwind
+Hooks Personnalisés
+useCompleteMetrics() - Métriques globales
+useMonthlyTrends() - Données temporelles
+useGeographicalData() - Analytics géographiques
+État Actuel de l'Application
+✅ Fonctionnel
+Architecture modulaire complète
+Serveur HTTP fonctionnel (port 3000)
+Interface utilisateur responsive
+Configuration BigQuery prête
+Types TypeScript complets
+🔧 Configuration Requise
+Credentials Google Cloud pour données live
+Variables d'environnement BigQuery
+Déploiement Cloud Run pour production
+📊 Interface Actuelle
+Page d'accueil avec statut des 3 entités
+Design moderne avec Tailwind CSS
+Données de démonstration intégrées
+Architecture prête pour données live
+Commandes de Démarrage
+# Développement
+node server-test.js    # Serveur simple actuel
+# OU
+npx next dev          # Next.js complet (nécessite config)
+# Production  
+npm run build && npm start
+Points Techniques Critiques
+Séparation client/serveur: BigQuery uniquement côté API routes
+Gestion erreurs: Fallbacks et données de démo intégrées
+Performance: Cache queries BigQuery, responses < 5s
+Sécurité: Credentials isolés, requ HTV Group Analytics Dashboard - Résumé Technique Complet
+Architecture Globale
+Framework: Next.js 15 + React 19 + TypeScript
+UI: Tailwind CSS + shadcn/ui + Radix UI primitives
+Visualisations: Recharts pour graphiques interactifs
+Base de données: Google BigQuery (looker-studio-htv)
+Déploiement: Configuration Google Cloud Run
+Structure du Projet
+Backend (API Routes)
+app/api/alez/
+├── complete-metrics/route.ts    # KPIs globaux
+├── monthly-trends/route.ts      # Tendances temporelles  
+└── geographical/route.ts        # Analytics géographiques
+Frontend (Composants)
+components/
+├── dashboard.tsx               # Container principal
+├── kpi-grid.tsx               # Grille de métriques
+├── dataset-selector.tsx       # Sélecteur entités
+└── charts/
+    ├── monthly-trends-chart.tsx
+    └── geographical-chart.tsx
+Configuration & Utilitaires
+lib/
+├── bigquery.ts        # Client BigQuery + requêtes SQL
+├── types.ts          # Interfaces TypeScript
+├── formatters.ts     # Formatage devises/nombres
+├── constants.ts      # Configuration datasets
+└── utils.ts          # Utilitaires UI
+Données & Intégration BigQuery
+Dataset Principal
+Projet: looker-studio-htv
+Dataset: prepaid_alez.prepaid_consolidated
+Volume: 123,348 transactions sur 31 mois
+Entités: Alèz (actif), Hainet (test), Tele Haiti (test)
+Métriques Calculées
+-- KPIs principaux
+total_transactions, total_revenue, total_unique_customers, 
+arpu, total_vendors, total_service_plans, total_cities, 
+total_departments
+-- Tendances mensuelles
+month, transactions, revenue, unique_customers, avg_transaction
+-- Analytics géographiques  
+city, departement, transactions, revenue, unique_customers, 
+avg_transaction, vendor_count
+Configuration Technique
+Environnement
+GOOGLE_CLOUD_PROJECT_ID=looker-studio-htv
+GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
+# OU
+GOOGLE_APPLICATION_CREDENTIALS_JSON={"type":"service_account"...}
+Scripts Package.json
+{
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build", 
+    "start": "next start"
+  }
+}
+Configuration Next.js
+TypeScript strict activé
+Webpack fallbacks pour modules Node.js côté client
+Support typedRoutes
+Configuration PostCSS pour Tailwind
+Hooks Personnalisés
+useCompleteMetrics() - Métriques globales
+useMonthlyTrends() - Données temporelles
+useGeographicalData() - Analytics géographiques
+État Actuel de l'Application
+✅ Fonctionnel
+Architecture modulaire complète
+Serveur HTTP fonctionnel (port 3000)
+Interface utilisateur responsive
+Configuration BigQuery prête
+Types TypeScript complets
+🔧 Configuration Requise
+Credentials Google Cloud pour données live
+Variables d'environnement BigQuery
+Déploiement Cloud Run pour production
+📊 Interface Actuelle
+Page d'accueil avec statut des 3 entités
+Design moderne avec Tailwind CSS
+Données de démonstration intégrées
+Architecture prête pour données live
+Commandes de Démarrage
+# Développement
+node server-test.js    # Serveur simple actuel
+# OU
+npx next dev          # Next.js complet (nécessite config)
+# Production  
+npm run build && npm start
+Points Techniques Critiques
+Séparation client/serveur: BigQuery uniquement côté API routes
+Gestion erreurs: Fallbacks et données de démo intégrées
+Performance: Cache queries BigQuery, responses < 5s
+Sécurité: Credentials isolés, requêtes paramétrées
+Évolutivité: Architecture multi-entités préparée
+L'application est techniquement complète et prête pour l'intégration des données live BigQuery.
