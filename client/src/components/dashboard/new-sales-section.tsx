@@ -1,0 +1,254 @@
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent } from "@/components/ui/card";
+import { formatNumber, formatCurrency } from "@/lib/utils";
+import { Users, UserPlus, TrendingUp, Target } from "lucide-react";
+import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
+import type { Entity } from "@shared/schema";
+
+interface NewSalesSectionProps {
+  entity: Entity;
+}
+
+export default function NewSalesSection({ entity }: NewSalesSectionProps) {
+  const { data: trends, isLoading: trendsLoading } = useQuery({
+    queryKey: ["/api/analytics", entity, "trends"],
+  });
+
+  const { data: metrics, isLoading: metricsLoading } = useQuery({
+    queryKey: ["/api/analytics", entity, "metrics"],
+  });
+
+  const isLoading = trendsLoading || metricsLoading;
+
+  if (isLoading) {
+    return (
+      <Card>
+        <CardContent className="p-6">
+          <div className="animate-pulse">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <div className="h-6 bg-muted rounded w-48 mb-2"></div>
+                <div className="h-4 bg-muted rounded w-64"></div>
+              </div>
+            </div>
+            <div className="grid grid-cols-4 gap-4 mb-6">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="h-24 bg-muted rounded"></div>
+              ))}
+            </div>
+            <div className="h-80 bg-muted rounded"></div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!trends || !metrics || !Array.isArray(trends) || trends.length === 0) {
+    return (
+      <Card>
+        <CardContent className="p-6">
+          <div className="text-center py-8 text-muted-foreground">
+            Aucune donnée de nouvelles ventes disponible
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // Type guard and data extraction
+  const trendsArray = Array.isArray(trends) ? trends : [];
+  const metricsData = metrics as any;
+
+  // Calculate new sales metrics
+  const currentMonth = trendsArray[trendsArray.length - 1];
+  const previousMonth = trendsArray[trendsArray.length - 2];
+  
+  const currentNewCustomers = currentMonth?.uniqueCustomers || 0;
+  const previousNewCustomers = previousMonth?.uniqueCustomers || 0;
+  const newCustomersGrowth = previousNewCustomers > 0 
+    ? ((currentNewCustomers - previousNewCustomers) / previousNewCustomers * 100) 
+    : 0;
+
+  // Calculate total new customers for the year
+  const currentYear = new Date().getFullYear();
+  const currentYearTrends = trendsArray.filter(trend => 
+    trend.month.startsWith(currentYear.toString())
+  );
+  const totalNewCustomersThisYear = currentYearTrends.reduce((sum, trend) => sum + trend.uniqueCustomers, 0);
+
+  // Calculate average new customers per month
+  const avgNewCustomersPerMonth = currentYearTrends.length > 0 
+    ? totalNewCustomersThisYear / currentYearTrends.length 
+    : 0;
+
+  // Calculate new customer revenue (assuming new customers have similar ARPU)
+  const avgArpu = metricsData?.arpu || 0;
+  const newCustomerRevenue = currentNewCustomers * avgArpu;
+
+  // Calculate conversion metrics
+  const totalTransactions = currentMonth?.transactions || 0;
+  const conversionRate = totalTransactions > 0 ? (currentNewCustomers / totalTransactions * 100) : 0;
+
+  // Prepare chart data (last 12 months)
+  const chartData = trendsArray.slice(-12).map(trend => {
+    const date = new Date(trend.month + "-01");
+    const monthName = date.toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
+    
+    return {
+      month: monthName,
+      nouveauxClients: trend.uniqueCustomers,
+      revenus: trend.uniqueCustomers * avgArpu,
+    };
+  });
+
+  const salesKPICards = [
+    {
+      title: "Nouveaux Clients ce Mois",
+      value: formatNumber(currentNewCustomers),
+      change: `${newCustomersGrowth > 0 ? '+' : ''}${newCustomersGrowth.toFixed(1)}% vs mois précédent`,
+      changeType: newCustomersGrowth >= 0 ? "positive" as const : "negative" as const,
+      icon: UserPlus,
+      iconBg: "bg-emerald-100",
+      iconColor: "text-emerald-600",
+      testId: "metric-new-customers",
+    },
+    {
+      title: "Total Nouveaux Clients 2025",
+      value: formatNumber(totalNewCustomersThisYear),
+      change: `Moyenne: ${formatNumber(avgNewCustomersPerMonth)}/mois`,
+      changeType: "neutral" as const,
+      icon: Users,
+      iconBg: "bg-blue-100",
+      iconColor: "text-blue-600",
+      testId: "metric-total-new-customers",
+    },
+    {
+      title: "Revenus Nouveaux Clients",
+      value: formatCurrency(newCustomerRevenue),
+      change: `ARPU: ${formatCurrency(avgArpu)}`,
+      changeType: "neutral" as const,
+      icon: TrendingUp,
+      iconBg: "bg-green-100",
+      iconColor: "text-green-600",
+      testId: "metric-new-customer-revenue",
+    },
+    {
+      title: "Taux de Conversion",
+      value: `${conversionRate.toFixed(1)}%`,
+      change: "Nouveaux clients / Transactions",
+      changeType: "neutral" as const,
+      icon: Target,
+      iconBg: "bg-purple-100",
+      iconColor: "text-purple-600",
+      testId: "metric-conversion-rate",
+    },
+  ];
+
+  return (
+    <Card data-testid="card-new-sales-section">
+      <CardContent className="p-6">
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h3 className="text-xl font-bold text-foreground">Nouvelles Ventes & Clients Uniques</h3>
+            <p className="text-sm text-muted-foreground">
+              Analyse des nouveaux clients et performance commerciale
+            </p>
+          </div>
+          <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+            <UserPlus className="w-4 h-4" />
+            <span>Données en temps réel</span>
+          </div>
+        </div>
+
+        {/* KPI Cards for New Sales */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          {salesKPICards.map((card) => {
+            const Icon = card.icon;
+            return (
+              <Card 
+                key={card.title} 
+                className="transition-all duration-200 hover:shadow-md"
+                data-testid={card.testId}
+              >
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                        {card.title}
+                      </p>
+                      <p className="text-xl font-bold text-foreground mt-1">
+                        {card.value}
+                      </p>
+                      <p className={`text-xs mt-1 ${
+                        card.changeType === 'positive' ? 'text-green-600' : 
+                        card.changeType === 'negative' ? 'text-red-600' : 
+                        'text-muted-foreground'
+                      }`}>
+                        {card.change}
+                      </p>
+                    </div>
+                    <div className={`${card.iconBg} p-2 rounded-lg`}>
+                      <Icon className={`w-5 h-5 ${card.iconColor}`} />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+
+        {/* New Customers Trend Chart */}
+        <div className="mt-6">
+          <h4 className="text-lg font-semibold text-foreground mb-4">
+            Évolution des Nouveaux Clients (12 derniers mois)
+          </h4>
+          <div className="h-80">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={chartData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(214.3 31.8% 91.4%)" />
+                <XAxis 
+                  dataKey="month" 
+                  stroke="hsl(215.4 16.3% 46.9%)"
+                  fontSize={12}
+                />
+                <YAxis 
+                  stroke="hsl(215.4 16.3% 46.9%)"
+                  fontSize={12}
+                />
+                <Tooltip 
+                  contentStyle={{
+                    backgroundColor: "hsl(0 0% 100%)",
+                    border: "1px solid hsl(214.3 31.8% 91.4%)",
+                    borderRadius: "6px",
+                  }}
+                  formatter={(value: any, name: string) => [
+                    name === 'nouveauxClients' ? formatNumber(value) : formatCurrency(value),
+                    name === 'nouveauxClients' ? 'Nouveaux Clients' : 'Revenus Estimés'
+                  ]}
+                />
+                <Legend />
+                <Line 
+                  type="monotone" 
+                  dataKey="nouveauxClients" 
+                  stroke="hsl(142.1 76.2% 36.3%)" 
+                  strokeWidth={3}
+                  dot={{ fill: "hsl(142.1 76.2% 36.3%)", strokeWidth: 2, r: 4 }}
+                  name="Nouveaux Clients"
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="revenus" 
+                  stroke="hsl(221.2 83.2% 53.3%)" 
+                  strokeWidth={2}
+                  strokeDasharray="5 5"
+                  dot={{ fill: "hsl(221.2 83.2% 53.3%)", strokeWidth: 2, r: 3 }}
+                  name="Revenus Estimés"
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

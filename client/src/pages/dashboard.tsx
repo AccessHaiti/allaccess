@@ -13,6 +13,7 @@ import MonthlyTrendsChart from "@/components/dashboard/monthly-trends-chart";
 import GeographicalChart from "@/components/dashboard/geographical-chart";
 import TopCitiesTable from "@/components/dashboard/top-cities-table";
 import QuickStatsSidebar from "@/components/dashboard/quick-stats-sidebar";
+import NewSalesSection from "@/components/dashboard/new-sales-section";
 import type { Entity, Filters } from "@shared/schema";
 
 export default function Dashboard() {
@@ -76,6 +77,11 @@ export default function Dashboard() {
 
         {/* Financial KPIs */}
         <FinancialKPIs entity={selectedEntity} />
+
+        {/* New Sales Section */}
+        <div className="mt-8 mb-8">
+          <NewSalesSection entity={selectedEntity} />
+        </div>
 
         {/* Revenue Growth Analysis */}
         <div className="mt-8 mb-8">
