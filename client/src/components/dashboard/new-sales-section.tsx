@@ -101,24 +101,26 @@ export default function NewSalesSection({ entity }: NewSalesSectionProps) {
     });
   }
 
-  // Prepare chart data (all data from 2023 to present)
-  const chartData = newCustomersArray.map(data => {
-    const date = new Date(data.month + "-01");
-    const monthName = date.toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
-    const monthRevenue = revenueByMonth.get(data.month) || 0;
-    
-    // Calculate estimated revenue from new customers (using average transaction value from that month)
-    const avgTransactionValue = avgArpu;
-    const estimatedNewCustomerRevenue = data.newCustomers * avgTransactionValue;
-    
-    return {
-      month: monthName,
-      monthCode: data.month,
-      nouveauxClients: data.newCustomers,
-      montantTotal: monthRevenue,
-      montantNouveauxClients: estimatedNewCustomerRevenue,
-    };
-  });
+  // Prepare chart data (filter out 2022 data and keep 2023 to present)
+  const chartData = newCustomersArray
+    .filter(data => !data.month.startsWith('2022')) // Remove 2022 data
+    .map(data => {
+      const date = new Date(data.month + "-01");
+      const monthName = date.toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
+      const monthRevenue = revenueByMonth.get(data.month) || 0;
+      
+      // Calculate estimated revenue from new customers (using average transaction value from that month)
+      const avgTransactionValue = avgArpu;
+      const estimatedNewCustomerRevenue = data.newCustomers * avgTransactionValue;
+      
+      return {
+        month: monthName,
+        monthCode: data.month,
+        nouveauxClients: data.newCustomers,
+        montantTotal: monthRevenue,
+        montantNouveauxClients: estimatedNewCustomerRevenue,
+      };
+    });
 
   const salesKPICards = [
     {
@@ -221,6 +223,12 @@ export default function NewSalesSection({ entity }: NewSalesSectionProps) {
           <h4 className="text-lg font-semibold text-foreground mb-4">
             Évolution Nouveaux Clients & Montants (2023 à aujourd'hui)
           </h4>
+          <div className="mb-4 p-3 bg-muted/50 rounded-lg">
+            <p className="text-sm text-muted-foreground">
+              <strong>Montant Total Mois</strong> : Revenus totaux d'Alèz pour le mois (tous clients confondus)<br/>
+              <strong>Montant Nouveaux Clients (Estimé)</strong> : Revenus estimés générés uniquement par les nouveaux clients ce mois-là (nouveaux clients × ARPU moyen)
+            </p>
+          </div>
           <div className="h-96">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
@@ -254,8 +262,10 @@ export default function NewSalesSection({ entity }: NewSalesSectionProps) {
                   formatter={(value: any, name: string) => {
                     if (name === 'nouveauxClients') {
                       return [formatNumber(value), 'Nouveaux Clients'];
+                    } else if (name === 'montantTotal') {
+                      return [formatCurrency(value), 'Montant Total Mois'];
                     } else {
-                      return [formatCurrency(value), name === 'montantTotal' ? 'Montant Total Mois' : 'Montant Nouveaux Clients'];
+                      return [formatCurrency(value), 'Montant Nouveaux Clients (Estimé)'];
                     }
                   }}
                 />
