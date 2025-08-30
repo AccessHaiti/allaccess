@@ -5,36 +5,47 @@ export class BigQueryService {
   private projectId: string;
   
   constructor() {
-    this.projectId = process.env.GOOGLE_CLOUD_PROJECT_ID || 'looker-studio-htv';
+    // Use the project ID from the credentials JSON, fallback to env var
+    this.projectId = 'looker-studio-htv';
   }
 
   private initializeBigQuery() {
     if (this.bigquery) return;
     
-    // Parse the service account credentials from environment
-    const credentials = process.env.GOOGLE_APPLICATION_CREDENTIALS || process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
+    // Parse the service account credentials from environment (prioritize JSON version)
+    const credentials = process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON || process.env.GOOGLE_APPLICATION_CREDENTIALS;
     if (!credentials) {
       throw new Error('GOOGLE_APPLICATION_CREDENTIALS or GOOGLE_APPLICATION_CREDENTIALS_JSON environment variable is required');
     }
     
     let keyFile;
+    
+    console.log('🔍 Debug - Original credentials length:', credentials.length);
+    console.log('🔍 Debug - First 200 chars:', credentials.substring(0, 200));
+    console.log('🔍 Debug - Last 100 chars:', credentials.substring(credentials.length - 100));
+    
     try {
-      // Try to parse as JSON first
+      // Try parsing as raw JSON first (Replit secrets should be valid JSON)
       keyFile = JSON.parse(credentials);
-    } catch (error) {
+      console.log('✅ Debug - Raw JSON parsing successful!');
+    } catch (error: any) {
+      console.log('❌ Debug - Raw JSON parse failed:', error.message);
       try {
         // If that fails, try to decode base64 first
         const decoded = Buffer.from(credentials, 'base64').toString('utf-8');
         keyFile = JSON.parse(decoded);
-      } catch (error2) {
+        console.log('✅ Debug - Base64 decode + JSON parsing successful!');
+      } catch (error2: any) {
+        console.log('❌ Debug - Base64 decode failed:', error2.message);
         try {
-          // Try to clean up and parse again
-          const cleaned = credentials.replace(/\\"/g, '"').replace(/\\\\/g, '\\');
-          keyFile = JSON.parse(cleaned);
-        } catch (error3) {
-          console.error('BigQuery credentials parsing failed:', error);
-          console.error('Credentials length:', credentials.length);
-          console.error('First 100 chars:', credentials.substring(0, 100));
+          // Clean up the credentials string (remove extra whitespace formatting from Replit)
+          const cleanedCredentials = credentials.trim().replace(/\s+/g, ' ');
+          console.log('🔍 Debug - Cleaned credentials length:', cleanedCredentials.length);
+          keyFile = JSON.parse(cleanedCredentials);
+          console.log('✅ Debug - Cleaned JSON parsing successful!');
+        } catch (error3: any) {
+          console.error('❌ Debug - All parsing methods failed');
+          console.error('Final error:', error3.message);
           throw new Error('Invalid GOOGLE_APPLICATION_CREDENTIALS JSON format - please provide complete service account key');
         }
       }

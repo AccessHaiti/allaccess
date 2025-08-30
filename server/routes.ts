@@ -68,6 +68,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Debug endpoint to check credentials
+  app.get("/api/bigquery/debug", async (req, res) => {
+    try {
+      const credentials = process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON || process.env.GOOGLE_APPLICATION_CREDENTIALS;
+      if (!credentials) {
+        return res.json({ 
+          error: "No credentials found",
+          env_vars: Object.keys(process.env).filter(key => key.includes('GOOGLE'))
+        });
+      }
+      
+      res.json({
+        credentials_length: credentials.length,
+        first_100_chars: credentials.substring(0, 100),
+        last_100_chars: credentials.substring(credentials.length - 100),
+        has_private_key: credentials.includes('private_key'),
+        has_client_email: credentials.includes('client_email'),
+        project_id: process.env.GOOGLE_CLOUD_PROJECT_ID
+      });
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // List BigQuery datasets
   app.get('/api/bigquery/datasets', async (req, res) => {
     try {
