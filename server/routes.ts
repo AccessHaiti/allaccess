@@ -119,7 +119,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Debug credentials endpoint
   app.get('/api/bigquery/debug', async (req, res) => {
     try {
-      const credentials = process.env.GOOGLE_APPLICATION_CREDENTIALS;
+      const credentials = process.env.GOOGLE_APPLICATION_CREDENTIALS || process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
       const projectId = process.env.GOOGLE_CLOUD_PROJECT_ID;
       
       const debug = {

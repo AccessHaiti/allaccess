@@ -12,9 +12,9 @@ export class BigQueryService {
     if (this.bigquery) return;
     
     // Parse the service account credentials from environment
-    const credentials = process.env.GOOGLE_APPLICATION_CREDENTIALS;
+    const credentials = process.env.GOOGLE_APPLICATION_CREDENTIALS || process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
     if (!credentials) {
-      throw new Error('GOOGLE_APPLICATION_CREDENTIALS environment variable is required');
+      throw new Error('GOOGLE_APPLICATION_CREDENTIALS or GOOGLE_APPLICATION_CREDENTIALS_JSON environment variable is required');
     }
     
     let keyFile;
