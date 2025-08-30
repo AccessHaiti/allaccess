@@ -94,15 +94,15 @@ export default function RevenueGrowth({ entity }: RevenueGrowthProps) {
   );
 
   // Format chart data
-  const chartData: ChartData[] = trendsArray.map((trend) => ({
+  const chartData: ChartData[] = trendsArray.map((trend: any) => ({
     month: trend.month,
     monthLabel: new Date(trend.month + '-01').toLocaleDateString('fr-FR', { 
       month: 'short', 
       year: '2-digit' 
     }),
-    transactions: Math.round(trend.transactions / 1000), // Scale for readability
-    revenue: Math.round(trend.revenue / 1000), // Scale to thousands
-    customers: Math.round(trend.customers / 100) // Real customers count scaled for readability
+    transactions: Math.round(trend.transactions / 1000), // Scale for readability (en milliers)
+    revenue: Math.round(trend.revenue / 1000), // Scale to thousands (en milliers)
+    customers: Math.round((trend.uniqueCustomers || trend.customers) / 100) // Real customers count scaled for readability (en centaines)
   }));
 
   return (
