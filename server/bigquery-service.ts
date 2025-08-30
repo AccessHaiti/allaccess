@@ -123,7 +123,8 @@ export class BigQueryService {
         SELECT 
           FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
           SUM(total) as revenue,
-          COUNT(*) as transactions
+          COUNT(*) as transactions,
+          COUNT(DISTINCT account_id) as customers
         FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
         WHERE status = 'Active'
         GROUP BY month
@@ -143,7 +144,8 @@ export class BigQueryService {
       return rows.map(row => ({
         month: row.month,
         revenue: parseFloat(row.revenue),
-        transactions: parseInt(row.transactions)
+        transactions: parseInt(row.transactions),
+        customers: parseInt(row.customers)
       }));
     } catch (error) {
       console.error('BigQuery trends query failed:', error);

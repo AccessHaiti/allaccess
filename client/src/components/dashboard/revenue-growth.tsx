@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ComposedChart, Bar, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import { TrendingUp, Calendar, Award, BarChart3 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { formatCurrency, formatNumber } from "@/lib/formatters";
+import { formatCurrency, formatNumber } from "@/lib/utils";
 import type { Entity } from "@shared/schema";
 
 interface RevenueGrowthProps {
@@ -102,7 +102,7 @@ export default function RevenueGrowth({ entity }: RevenueGrowthProps) {
     }),
     transactions: Math.round(trend.transactions / 1000), // Scale for readability
     revenue: Math.round(trend.revenue / 1000), // Scale to thousands
-    customers: Math.round((trend.revenue / (metricsData?.averageRevenuePerUser || 152)) / 100) // Estimate customers scaled
+    customers: Math.round(trend.customers / 100) // Real customers count scaled for readability
   }));
 
   return (
@@ -162,9 +162,9 @@ export default function RevenueGrowth({ entity }: RevenueGrowthProps) {
         {/* Section Title */}
         <div className="flex items-center space-x-2 mb-4">
           <BarChart3 className="w-4 h-4 text-foreground" />
-          <h4 className="font-semibold text-foreground">Évolution des Revenus et Transactions Mensuels</h4>
+          <h4 className="font-semibold text-foreground">Évolution Mensuelle : Transactions, Clients & Revenus</h4>
           <span className="text-sm text-muted-foreground">
-            Comparaison des revenus (ligne) et transactions (barres) par mois
+            Nombre de transactions totales, clients totaux, et revenus totaux par mois
           </span>
         </div>
 
@@ -198,9 +198,9 @@ export default function RevenueGrowth({ entity }: RevenueGrowthProps) {
               />
               <Tooltip 
                 formatter={(value, name) => {
-                  if (name === 'Transactions (barres)') return [`${value}K transactions`, name];
-                  if (name === 'Revenus (ligne)') return [`$${value}K`, name];
-                  if (name === 'Clients (ligne pointillée)') return [`${value * 100} clients`, name];
+                  if (name === 'Transactions Totales') return [`${formatNumber(Number(value) * 1000)} transactions`, name];
+                  if (name === 'Revenus Totaux') return [`${formatCurrency(Number(value) * 1000)}`, name];
+                  if (name === 'Clients Totaux') return [`${formatNumber(Number(value) * 100)} clients`, name];
                   return [value, name];
                 }}
                 labelFormatter={(label) => `Mois: ${label}`}
@@ -220,7 +220,7 @@ export default function RevenueGrowth({ entity }: RevenueGrowthProps) {
                 fill="hsl(142 76% 36%)" 
                 fillOpacity={0.8}
                 radius={[2, 2, 0, 0]}
-                name="Transactions (barres)"
+                name="Transactions Totales"
               />
               <Line 
                 yAxisId="left"
@@ -229,7 +229,7 @@ export default function RevenueGrowth({ entity }: RevenueGrowthProps) {
                 stroke="hsl(220 70% 50%)" 
                 strokeWidth={3}
                 dot={{ fill: "hsl(220 70% 50%)", strokeWidth: 2, r: 4 }}
-                name="Revenus (ligne)"
+                name="Revenus Totaux"
               />
               <Line 
                 yAxisId="left"
@@ -239,7 +239,7 @@ export default function RevenueGrowth({ entity }: RevenueGrowthProps) {
                 strokeWidth={2}
                 strokeDasharray="5 5"
                 dot={{ fill: "hsl(45 93% 47%)", strokeWidth: 2, r: 3 }}
-                name="Clients (ligne pointillée)"
+                name="Clients Totaux"
               />
             </ComposedChart>
           </ResponsiveContainer>
