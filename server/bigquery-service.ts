@@ -60,19 +60,33 @@ export class BigQueryService {
   async getAnalyticsMetrics(entity: string) {
     this.initializeBigQuery();
     
-    const query = `
-      SELECT 
-        COUNT(*) as totalTransactions,
-        SUM(amount_usd) as totalRevenue,
-        COUNT(DISTINCT customer_id) as totalCustomers,
-        AVG(amount_usd) as averageRevenuePerUser
-      FROM \`${this.projectId}.htv_analytics.transactions\`
-      WHERE entity = @entity
-    `;
+    let query: string;
+    let params: any = {};
+    
+    // Use real data based on entity
+    if (entity === 'alez') {
+      query = `
+        SELECT 
+          COUNT(*) as totalTransactions,
+          SUM(total) as totalRevenue,
+          COUNT(DISTINCT account_id) as totalCustomers,
+          AVG(total) as averageRevenuePerUser
+        FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+        WHERE status = 'Active'
+      `;
+    } else {
+      // For other entities, return empty query for now
+      return {
+        totalTransactions: 0,
+        totalRevenue: 0,
+        totalCustomers: 0,
+        averageRevenuePerUser: 0
+      };
+    }
 
     const options = {
       query,
-      params: { entity },
+      params,
     };
 
     try {
@@ -102,16 +116,22 @@ export class BigQueryService {
   async getAnalyticsTrends(entity: string) {
     this.initializeBigQuery();
     
-    const query = `
-      SELECT 
-        FORMAT_DATE('%Y-%m', transaction_date) as month,
-        SUM(amount_usd) as revenue,
-        COUNT(*) as transactions
-      FROM \`${this.projectId}.htv_analytics.transactions\`
-      WHERE entity = @entity
-      GROUP BY month
-      ORDER BY month ASC
-    `;
+    let query: string;
+    
+    if (entity === 'alez') {
+      query = `
+        SELECT 
+          FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
+          SUM(total) as revenue,
+          COUNT(*) as transactions
+        FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+        WHERE status = 'Active'
+        GROUP BY month
+        ORDER BY month ASC
+      `;
+    } else {
+      return [];
+    }
 
     const options = {
       query,
@@ -134,21 +154,27 @@ export class BigQueryService {
   async getGeographicalData(entity: string) {
     this.initializeBigQuery();
     
-    const query = `
-      SELECT 
-        city,
-        department,
-        SUM(amount_usd) as revenue,
-        COUNT(*) as transactions
-      FROM \`${this.projectId}.htv_analytics.transactions\`
-      WHERE entity = @entity
-      GROUP BY city, department
-      ORDER BY revenue DESC
-    `;
+    let query: string;
+    
+    if (entity === 'alez') {
+      query = `
+        SELECT 
+          city,
+          departement as department,
+          SUM(total) as revenue,
+          COUNT(*) as transactions
+        FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+        WHERE status = 'Active'
+        GROUP BY city, departement
+        ORDER BY revenue DESC
+      `;
+    } else {
+      return [];
+    }
 
     const options = {
       query,
-      params: { entity },
+      params: {},
     };
 
     try {
@@ -175,6 +201,11 @@ export class BigQueryService {
       console.error('BigQuery connection test failed:', error);
       return false;
     }
+  }
+
+  async query(options: { query: string; params: any }) {
+    this.initializeBigQuery();
+    return await this.bigquery!.query(options);
   }
 
   async listDatasets() {

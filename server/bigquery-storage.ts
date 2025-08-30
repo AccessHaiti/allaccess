@@ -26,10 +26,10 @@ export class BigQueryStorage implements IStorage {
         totalRevenue: rawMetrics.totalRevenue,
         uniqueCustomers: rawMetrics.totalCustomers,
         arpu: rawMetrics.averageRevenuePerUser,
-        totalVendors: 8, // Estimated based on entity
-        totalServicePlans: entity === 'alez' ? 23 : entity === 'hainet' ? 12 : 18,
-        totalCities: entity === 'alez' ? 47 : entity === 'hainet' ? 15 : 23,
-        totalDepartments: entity === 'alez' ? 10 : entity === 'hainet' ? 4 : 6,
+        totalVendors: await this.getVendorCount(entity),
+        totalServicePlans: await this.getServicePlanCount(entity),
+        totalCities: await this.getCityCount(entity),
+        totalDepartments: await this.getDepartmentCount(entity),
       };
     } catch (error) {
       console.error(`Failed to get analytics metrics for ${entity}:`, error);
@@ -85,5 +85,61 @@ export class BigQueryStorage implements IStorage {
       // Return empty array if BigQuery fails
       return [];
     }
+  }
+
+  private async getVendorCount(entity: string): Promise<number> {
+    if (entity === 'alez') {
+      try {
+        const query = `SELECT COUNT(DISTINCT vendor) as count FROM \`looker-studio-htv.prepaid_alez.prepaid_consolidated\` WHERE status = 'Active'`;
+        const [rows] = await bigQueryService.query({ query, params: {} });
+        return parseInt(rows[0]?.count) || 0;
+      } catch (error) {
+        console.error('Failed to get vendor count:', error);
+        return 0;
+      }
+    }
+    return 0;
+  }
+
+  private async getServicePlanCount(entity: string): Promise<number> {
+    if (entity === 'alez') {
+      try {
+        const query = `SELECT COUNT(DISTINCT service_plan) as count FROM \`looker-studio-htv.prepaid_alez.prepaid_consolidated\` WHERE status = 'Active'`;
+        const [rows] = await bigQueryService.query({ query, params: {} });
+        return parseInt(rows[0]?.count) || 0;
+      } catch (error) {
+        console.error('Failed to get service plan count:', error);
+        return 0;
+      }
+    }
+    return 0;
+  }
+
+  private async getCityCount(entity: string): Promise<number> {
+    if (entity === 'alez') {
+      try {
+        const query = `SELECT COUNT(DISTINCT city) as count FROM \`looker-studio-htv.prepaid_alez.prepaid_consolidated\` WHERE status = 'Active'`;
+        const [rows] = await bigQueryService.query({ query, params: {} });
+        return parseInt(rows[0]?.count) || 0;
+      } catch (error) {
+        console.error('Failed to get city count:', error);
+        return 0;
+      }
+    }
+    return 0;
+  }
+
+  private async getDepartmentCount(entity: string): Promise<number> {
+    if (entity === 'alez') {
+      try {
+        const query = `SELECT COUNT(DISTINCT departement) as count FROM \`looker-studio-htv.prepaid_alez.prepaid_consolidated\` WHERE status = 'Active'`;
+        const [rows] = await bigQueryService.query({ query, params: {} });
+        return parseInt(rows[0]?.count) || 0;
+      } catch (error) {
+        console.error('Failed to get department count:', error);
+        return 0;
+      }
+    }
+    return 0;
   }
 }
