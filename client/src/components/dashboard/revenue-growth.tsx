@@ -100,9 +100,9 @@ export default function RevenueGrowth({ entity }: RevenueGrowthProps) {
       month: 'short', 
       year: '2-digit' 
     }),
-    transactions: Math.round(trend.transactions / 1000), // Scale for readability (en milliers)
-    revenue: Math.round(trend.revenue / 1000), // Scale to thousands (en milliers)
-    customers: Math.round((trend.uniqueCustomers || trend.customers) / 100) // Real customers count scaled for readability (en centaines)
+    transactions: trend.transactions, // Chiffres exacts
+    revenue: trend.revenue, // Chiffres exacts
+    customers: trend.uniqueCustomers || trend.customers // Chiffres exacts
   }));
 
   return (
@@ -186,7 +186,7 @@ export default function RevenueGrowth({ entity }: RevenueGrowthProps) {
                 tick={{ fill: "hsl(215.4 16.3% 46.9%)", fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
-                label={{ value: 'Milliers ($K)', angle: -90, position: 'insideLeft' }}
+                label={{ value: 'Revenus ($) & Clients', angle: -90, position: 'insideLeft' }}
               />
               <YAxis 
                 yAxisId="right"
@@ -194,13 +194,13 @@ export default function RevenueGrowth({ entity }: RevenueGrowthProps) {
                 tick={{ fill: "hsl(215.4 16.3% 46.9%)", fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
-                label={{ value: 'Transactions (K)', angle: 90, position: 'insideRight' }}
+                label={{ value: 'Transactions', angle: 90, position: 'insideRight' }}
               />
               <Tooltip 
                 formatter={(value, name) => {
-                  if (name === 'Transactions Totales') return [`${formatNumber(Number(value) * 1000)} transactions`, name];
-                  if (name === 'Revenus Totaux') return [`${formatCurrency(Number(value) * 1000)}`, name];
-                  if (name === 'Clients Totaux') return [`${formatNumber(Number(value) * 100)} clients`, name];
+                  if (name === 'Transactions Totales') return [`${formatNumber(Number(value))} transactions`, name];
+                  if (name === 'Revenus Totaux') return [`${formatCurrency(Number(value))}`, name];
+                  if (name === 'Clients Totaux') return [`${formatNumber(Number(value))} clients`, name];
                   return [value, name];
                 }}
                 labelFormatter={(label) => `Mois: ${label}`}
