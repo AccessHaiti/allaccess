@@ -151,6 +151,55 @@ export class BigQueryService {
     }
   }
 
+  async getNewCustomerTrends(entity: string) {
+    this.initializeBigQuery();
+    
+    let query: string;
+    
+    if (entity === 'alez') {
+      query = `
+        WITH first_transactions AS (
+          SELECT 
+            account_id,
+            MIN(DATE(sold_date)) as first_transaction_date
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+          WHERE status = 'Active'
+          GROUP BY account_id
+        ),
+        monthly_new_customers AS (
+          SELECT 
+            FORMAT_DATE('%Y-%m', first_transaction_date) as month,
+            COUNT(DISTINCT account_id) as newCustomers
+          FROM first_transactions
+          GROUP BY month
+          ORDER BY month ASC
+        )
+        SELECT 
+          month,
+          newCustomers
+        FROM monthly_new_customers
+      `;
+    } else {
+      return [];
+    }
+
+    const options = {
+      query,
+      params: {},
+    };
+
+    try {
+      const [rows] = await this.bigquery!.query(options);
+      return rows.map(row => ({
+        month: row.month,
+        newCustomers: parseInt(row.newCustomers)
+      }));
+    } catch (error) {
+      console.error('BigQuery new customer trends query failed:', error);
+      throw error;
+    }
+  }
+
   async getGeographicalData(entity: string) {
     this.initializeBigQuery();
     

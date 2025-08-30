@@ -10,15 +10,15 @@ interface NewSalesSectionProps {
 }
 
 export default function NewSalesSection({ entity }: NewSalesSectionProps) {
-  const { data: trends, isLoading: trendsLoading } = useQuery({
-    queryKey: ["/api/analytics", entity, "trends"],
+  const { data: newCustomersData, isLoading: newCustomersLoading } = useQuery({
+    queryKey: ["/api/analytics", entity, "new-customers"],
   });
 
   const { data: metrics, isLoading: metricsLoading } = useQuery({
     queryKey: ["/api/analytics", entity, "metrics"],
   });
 
-  const isLoading = trendsLoading || metricsLoading;
+  const isLoading = newCustomersLoading || metricsLoading;
 
   if (isLoading) {
     return (
@@ -43,7 +43,7 @@ export default function NewSalesSection({ entity }: NewSalesSectionProps) {
     );
   }
 
-  if (!trends || !metrics || !Array.isArray(trends) || trends.length === 0) {
+  if (!newCustomersData || !metrics || !Array.isArray(newCustomersData) || newCustomersData.length === 0) {
     return (
       <Card>
         <CardContent className="p-6">
@@ -56,48 +56,48 @@ export default function NewSalesSection({ entity }: NewSalesSectionProps) {
   }
 
   // Type guard and data extraction
-  const trendsArray = Array.isArray(trends) ? trends : [];
+  const newCustomersArray = Array.isArray(newCustomersData) ? newCustomersData : [];
   const metricsData = metrics as any;
 
   // Calculate new sales metrics
-  const currentMonth = trendsArray[trendsArray.length - 1];
-  const previousMonth = trendsArray[trendsArray.length - 2];
+  const currentMonth = newCustomersArray[newCustomersArray.length - 1];
+  const previousMonth = newCustomersArray[newCustomersArray.length - 2];
   
-  const currentNewCustomers = currentMonth?.uniqueCustomers || 0;
-  const previousNewCustomers = previousMonth?.uniqueCustomers || 0;
+  const currentNewCustomers = currentMonth?.newCustomers || 0;
+  const previousNewCustomers = previousMonth?.newCustomers || 0;
   const newCustomersGrowth = previousNewCustomers > 0 
     ? ((currentNewCustomers - previousNewCustomers) / previousNewCustomers * 100) 
     : 0;
 
   // Calculate total new customers for the year
   const currentYear = new Date().getFullYear();
-  const currentYearTrends = trendsArray.filter(trend => 
-    trend.month.startsWith(currentYear.toString())
+  const currentYearData = newCustomersArray.filter(data => 
+    data.month.startsWith(currentYear.toString())
   );
-  const totalNewCustomersThisYear = currentYearTrends.reduce((sum, trend) => sum + trend.uniqueCustomers, 0);
+  const totalNewCustomersThisYear = currentYearData.reduce((sum, data) => sum + data.newCustomers, 0);
 
   // Calculate average new customers per month
-  const avgNewCustomersPerMonth = currentYearTrends.length > 0 
-    ? totalNewCustomersThisYear / currentYearTrends.length 
+  const avgNewCustomersPerMonth = currentYearData.length > 0 
+    ? totalNewCustomersThisYear / currentYearData.length 
     : 0;
 
   // Calculate new customer revenue (assuming new customers have similar ARPU)
   const avgArpu = metricsData?.arpu || 0;
   const newCustomerRevenue = currentNewCustomers * avgArpu;
 
-  // Calculate conversion metrics
-  const totalTransactions = currentMonth?.transactions || 0;
-  const conversionRate = totalTransactions > 0 ? (currentNewCustomers / totalTransactions * 100) : 0;
+  // Calculate conversion metrics (total customers vs new customers)
+  const totalCustomers = metricsData?.totalCustomers || 0;
+  const conversionRate = totalCustomers > 0 ? (totalNewCustomersThisYear / totalCustomers * 100) : 0;
 
   // Prepare chart data (last 12 months)
-  const chartData = trendsArray.slice(-12).map(trend => {
-    const date = new Date(trend.month + "-01");
+  const chartData = newCustomersArray.slice(-12).map(data => {
+    const date = new Date(data.month + "-01");
     const monthName = date.toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
     
     return {
       month: monthName,
-      nouveauxClients: trend.uniqueCustomers,
-      revenus: trend.uniqueCustomers * avgArpu,
+      nouveauxClients: data.newCustomers,
+      revenus: data.newCustomers * avgArpu,
     };
   });
 
@@ -133,9 +133,9 @@ export default function NewSalesSection({ entity }: NewSalesSectionProps) {
       testId: "metric-new-customer-revenue",
     },
     {
-      title: "Taux de Conversion",
+      title: "Part Nouveaux Clients",
       value: `${conversionRate.toFixed(1)}%`,
-      change: "Nouveaux clients / Transactions",
+      change: "Nouveaux clients / Total clients",
       changeType: "neutral" as const,
       icon: Target,
       iconBg: "bg-purple-100",

@@ -40,6 +40,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get new customer trends for an entity
+  app.get("/api/analytics/:entity/new-customers", async (req, res) => {
+    try {
+      const entity = entitySchema.parse(req.params.entity);
+      const newCustomerData = await bigQueryService.getNewCustomerTrends(entity);
+      res.json(newCustomerData);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid entity or failed to fetch new customer trends" });
+    }
+  });
+
   // BigQuery connection and testing routes
   app.post("/api/bigquery/initialize", async (req, res) => {
     try {
@@ -54,7 +65,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         res.status(500).json({ success: false, message: "Failed to initialize BigQuery" });
       }
-    } catch (error) {
+    } catch (error: any) {
       res.status(500).json({ success: false, message: "BigQuery initialization error", error: error.message });
     }
   });
@@ -63,7 +74,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const isConnected = await bigQueryService.testConnection();
       res.json({ connected: isConnected });
-    } catch (error) {
+    } catch (error: any) {
       res.json({ connected: false, error: error.message });
     }
   });
@@ -87,7 +98,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         has_client_email: credentials.includes('client_email'),
         project_id: process.env.GOOGLE_CLOUD_PROJECT_ID
       });
-    } catch (error) {
+    } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
   });
