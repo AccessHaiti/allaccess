@@ -104,21 +104,16 @@ export default function NewSalesSection({ entity }: NewSalesSectionProps) {
   // Prepare chart data (filter out 2022 data and keep 2023 to present)
   const chartData = newCustomersArray
     .filter(data => !data.month.startsWith('2022')) // Remove 2022 data
-    .map(data => {
+    .map((data: any) => {
       const date = new Date(data.month + "-01");
       const monthName = date.toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
-      const monthRevenue = revenueByMonth.get(data.month) || 0;
-      
-      // Calculate estimated revenue from new customers (using average transaction value from that month)
-      const avgTransactionValue = avgArpu;
-      const estimatedNewCustomerRevenue = data.newCustomers * avgTransactionValue;
       
       return {
         month: monthName,
         monthCode: data.month,
-        nouveauxClients: data.newCustomers,
-        montantTotal: monthRevenue,
-        montantNouveauxClients: estimatedNewCustomerRevenue,
+        nouveauxClients: data.newCustomers, // Chiffres exacts
+        pourcentageTotal: data.percentageOfTotal, // Pourcentage exact
+        nouvellesVentes: data.newCustomerRevenue, // Revenus exacts des nouveaux clients
       };
     });
 
@@ -221,12 +216,13 @@ export default function NewSalesSection({ entity }: NewSalesSectionProps) {
         {/* New Customers and Revenue Chart */}
         <div className="mt-6">
           <h4 className="text-lg font-semibold text-foreground mb-4">
-            Évolution Nouveaux Clients & Montants (2023 à aujourd'hui)
+            Évolution : Nouveaux Clients, Pourcentage & Nouvelles Ventes (2023 à aujourd'hui)
           </h4>
           <div className="mb-4 p-3 bg-muted/50 rounded-lg">
             <p className="text-sm text-muted-foreground">
-              <strong>Montant Total Mois</strong> : Revenus totaux d'Alèz pour le mois (tous clients confondus)<br/>
-              <strong>Montant Nouveaux Clients (Estimé)</strong> : Revenus estimés générés uniquement par les nouveaux clients ce mois-là (nouveaux clients × ARPU moyen)
+              <strong>Nouveaux Clients</strong> : Nombre exact de nouveaux clients qui effectuent leur première transaction ce mois<br/>
+              <strong>Pourcentage Total</strong> : Part des nouveaux clients par rapport au total des clients actifs du mois<br/>
+              <strong>Nouvelles Ventes</strong> : Revenus exacts générés par les nouveaux clients lors de leur première transaction
             </p>
           </div>
           <div className="h-96">
@@ -252,6 +248,7 @@ export default function NewSalesSection({ entity }: NewSalesSectionProps) {
                   orientation="right"
                   stroke="hsl(221.2 83.2% 53.3%)"
                   fontSize={11}
+                  label={{ value: '% & Revenus ($)', angle: 90, position: 'insideRight' }}
                 />
                 <Tooltip 
                   contentStyle={{
@@ -260,13 +257,14 @@ export default function NewSalesSection({ entity }: NewSalesSectionProps) {
                     borderRadius: "6px",
                   }}
                   formatter={(value: any, name: string) => {
-                    if (name === 'nouveauxClients') {
+                    if (name === 'Nouveaux Clients') {
                       return [formatNumber(value), 'Nouveaux Clients'];
-                    } else if (name === 'montantTotal') {
-                      return [formatCurrency(value), 'Montant Total Mois'];
-                    } else {
-                      return [formatCurrency(value), 'Montant Nouveaux Clients (Estimé)'];
+                    } else if (name === 'Pourcentage Total') {
+                      return [`${value}%`, 'Pourcentage des Clients Totaux'];
+                    } else if (name === 'Nouvelles Ventes') {
+                      return [formatCurrency(value), 'Revenus Nouveaux Clients'];
                     }
+                    return [value, name];
                   }}
                 />
                 <Legend />
@@ -282,21 +280,21 @@ export default function NewSalesSection({ entity }: NewSalesSectionProps) {
                 <Line 
                   yAxisId="montant"
                   type="monotone" 
-                  dataKey="montantTotal" 
-                  stroke="hsl(221.2 83.2% 53.3%)" 
+                  dataKey="pourcentageTotal" 
+                  stroke="hsl(45 93% 47%)" 
                   strokeWidth={2}
-                  dot={{ fill: "hsl(221.2 83.2% 53.3%)", strokeWidth: 2, r: 3 }}
-                  name="Montant Total Mois"
+                  dot={{ fill: "hsl(45 93% 47%)", strokeWidth: 2, r: 3 }}
+                  name="Pourcentage Total"
                 />
                 <Line 
                   yAxisId="montant"
                   type="monotone" 
-                  dataKey="montantNouveauxClients" 
+                  dataKey="nouvellesVentes" 
                   stroke="hsl(16 100% 66%)" 
                   strokeWidth={2}
                   strokeDasharray="5 5"
                   dot={{ fill: "hsl(16 100% 66%)", strokeWidth: 2, r: 2 }}
-                  name="Montant Nouveaux Clients (Estimé)"
+                  name="Nouvelles Ventes"
                 />
               </LineChart>
             </ResponsiveContainer>

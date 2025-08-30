@@ -175,11 +175,41 @@ export class BigQueryService {
           FROM first_transactions
           GROUP BY month
           ORDER BY month ASC
+        ),
+        monthly_totals AS (
+          SELECT 
+            FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
+            COUNT(DISTINCT account_id) as totalCustomers,
+            SUM(total) as totalRevenue
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+          WHERE status = 'Active'
+          GROUP BY month
+          ORDER BY month ASC
+        ),
+        new_customer_revenue AS (
+          SELECT 
+            FORMAT_DATE('%Y-%m', pc.sold_date) as month,
+            SUM(pc.total) as newCustomerRevenue
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\` pc
+          JOIN first_transactions ft ON pc.account_id = ft.account_id 
+            AND FORMAT_DATE('%Y-%m', pc.sold_date) = FORMAT_DATE('%Y-%m', ft.first_transaction_date)
+          WHERE pc.status = 'Active'
+          GROUP BY month
+          ORDER BY month ASC
         )
         SELECT 
-          month,
-          newCustomers
-        FROM monthly_new_customers
+          COALESCE(nc.month, mt.month) as month,
+          COALESCE(nc.newCustomers, 0) as newCustomers,
+          COALESCE(mt.totalCustomers, 0) as totalCustomers,
+          COALESCE(ncr.newCustomerRevenue, 0) as newCustomerRevenue,
+          CASE 
+            WHEN mt.totalCustomers > 0 THEN ROUND((nc.newCustomers / mt.totalCustomers) * 100, 1)
+            ELSE 0 
+          END as percentageOfTotal
+        FROM monthly_new_customers nc
+        FULL OUTER JOIN monthly_totals mt ON nc.month = mt.month
+        FULL OUTER JOIN new_customer_revenue ncr ON nc.month = ncr.month
+        ORDER BY month
       `;
     } else {
       return [];
@@ -194,7 +224,10 @@ export class BigQueryService {
       const [rows] = await this.bigquery!.query(options);
       return rows.map(row => ({
         month: row.month,
-        newCustomers: parseInt(row.newCustomers)
+        newCustomers: parseInt(row.newCustomers),
+        totalCustomers: parseInt(row.totalCustomers),
+        newCustomerRevenue: parseFloat(row.newCustomerRevenue),
+        percentageOfTotal: parseFloat(row.percentageOfTotal)
       }));
     } catch (error) {
       console.error('BigQuery new customer trends query failed:', error);
