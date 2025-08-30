@@ -51,14 +51,21 @@ export class BigQueryStorage implements IStorage {
     try {
       const rawTrends = await bigQueryService.getAnalyticsTrends(entity);
       
-      // Transform raw BigQuery data to match the expected schema
-      return rawTrends.map(trend => ({
-        month: trend.month,
-        transactions: trend.transactions,
-        revenue: trend.revenue,
-        uniqueCustomers: Math.round(trend.revenue / 50), // Estimate customers from revenue
-        avgTransaction: trend.transactions > 0 ? trend.revenue / trend.transactions : 0,
-      }));
+      // Transform raw BigQuery data to match the expected schema  
+      // Calculate unique customers properly for each month
+      const monthlyTrendsWithUniqueCustomers = await Promise.all(
+        rawTrends.map(async (trend) => {
+          const uniqueCustomers = await this.getUniqueCustomersForMonth(entity, trend.month);
+          return {
+            month: trend.month,
+            transactions: trend.transactions,
+            revenue: trend.revenue,
+            uniqueCustomers,
+            avgTransaction: trend.transactions > 0 ? trend.revenue / trend.transactions : 0,
+          };
+        })
+      );
+      return monthlyTrendsWithUniqueCustomers;
     } catch (error) {
       console.error(`Failed to get analytics trends for ${entity}:`, error);
       // Return empty array if BigQuery fails
@@ -70,16 +77,22 @@ export class BigQueryStorage implements IStorage {
     try {
       const rawGeoData = await bigQueryService.getGeographicalData(entity);
       
-      // Transform raw BigQuery data to match the expected schema
-      return rawGeoData.map(data => ({
-        city: data.city,
-        department: data.department,
-        transactions: data.transactions,
-        revenue: data.revenue,
-        uniqueCustomers: Math.round(data.revenue / 50), // Estimate customers from revenue
-        avgTransaction: data.transactions > 0 ? data.revenue / data.transactions : 0,
-        vendorCount: Math.max(1, Math.round(data.transactions / 5000)), // Estimate vendors
-      }));
+      // Transform raw BigQuery data with proper unique customer calculation
+      const geoDataWithUniqueCustomers = await Promise.all(
+        rawGeoData.map(async (data) => {
+          const uniqueCustomers = await this.getUniqueCustomersForLocation(entity, data.city, data.department);
+          return {
+            city: data.city,
+            department: data.department,
+            transactions: data.transactions,
+            revenue: data.revenue,
+            uniqueCustomers,
+            avgTransaction: data.transactions > 0 ? data.revenue / data.transactions : 0,
+            vendorCount: Math.max(1, Math.round(data.transactions / 1000)), // Better estimate
+          };
+        })
+      );
+      return geoDataWithUniqueCustomers;
     } catch (error) {
       console.error(`Failed to get geographical data for ${entity}:`, error);
       // Return empty array if BigQuery fails
@@ -137,6 +150,62 @@ export class BigQueryStorage implements IStorage {
         return parseInt(rows[0]?.count) || 0;
       } catch (error) {
         console.error('Failed to get department count:', error);
+        return 0;
+      }
+    }
+    return 0;
+  }
+
+  private async getUniqueCustomersForMonth(entity: string, month: string): Promise<number> {
+    if (entity === 'alez') {
+      try {
+        // Calculer les clients uniques pour ce mois spécifique
+        // On compte seulement la première transaction de chaque client dans le mois
+        const query = `
+          SELECT COUNT(DISTINCT account_id) as count
+          FROM (
+            SELECT 
+              account_id,
+              ROW_NUMBER() OVER (
+                PARTITION BY account_id, FORMAT_DATE('%Y-%m', DATE(sold_date))
+                ORDER BY sold_date ASC
+              ) as rn
+            FROM \`looker-studio-htv.prepaid_alez.prepaid_consolidated\`
+            WHERE status = 'Active' 
+              AND FORMAT_DATE('%Y-%m', DATE(sold_date)) = @month
+          ) first_transactions
+          WHERE rn = 1
+        `;
+        const [rows] = await bigQueryService.query({ 
+          query, 
+          params: { month } 
+        });
+        return parseInt(rows[0]?.count) || 0;
+      } catch (error) {
+        console.error('Failed to get unique customers for month:', error);
+        return 0;
+      }
+    }
+    return 0;
+  }
+
+  private async getUniqueCustomersForLocation(entity: string, city: string, department: string): Promise<number> {
+    if (entity === 'alez') {
+      try {
+        const query = `
+          SELECT COUNT(DISTINCT account_id) as count
+          FROM \`looker-studio-htv.prepaid_alez.prepaid_consolidated\`
+          WHERE status = 'Active' 
+            AND city = @city 
+            AND departement = @department
+        `;
+        const [rows] = await bigQueryService.query({ 
+          query, 
+          params: { city, department } 
+        });
+        return parseInt(rows[0]?.count) || 0;
+      } catch (error) {
+        console.error('Failed to get unique customers for location:', error);
         return 0;
       }
     }
