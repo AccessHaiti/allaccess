@@ -14,11 +14,15 @@ export default function NewSalesSection({ entity }: NewSalesSectionProps) {
     queryKey: ["/api/analytics", entity, "new-customers"],
   });
 
+  const { data: trendsData, isLoading: trendsLoading } = useQuery({
+    queryKey: ["/api/analytics", entity, "trends"],
+  });
+
   const { data: metrics, isLoading: metricsLoading } = useQuery({
     queryKey: ["/api/analytics", entity, "metrics"],
   });
 
-  const isLoading = newCustomersLoading || metricsLoading;
+  const isLoading = newCustomersLoading || metricsLoading || trendsLoading;
 
   if (isLoading) {
     return (
@@ -43,7 +47,7 @@ export default function NewSalesSection({ entity }: NewSalesSectionProps) {
     );
   }
 
-  if (!newCustomersData || !metrics || !Array.isArray(newCustomersData) || newCustomersData.length === 0) {
+  if (!newCustomersData || !trendsData || !metrics || !Array.isArray(newCustomersData) || newCustomersData.length === 0) {
     return (
       <Card>
         <CardContent className="p-6">
@@ -89,15 +93,30 @@ export default function NewSalesSection({ entity }: NewSalesSectionProps) {
   const totalCustomers = metricsData?.totalCustomers || 0;
   const conversionRate = totalCustomers > 0 ? (totalNewCustomersThisYear / totalCustomers * 100) : 0;
 
-  // Prepare chart data (last 12 months)
-  const chartData = newCustomersArray.slice(-12).map(data => {
+  // Create a map of revenue by month from trends data
+  const revenueByMonth = new Map();
+  if (Array.isArray(trendsData)) {
+    trendsData.forEach(trend => {
+      revenueByMonth.set(trend.month, trend.revenue);
+    });
+  }
+
+  // Prepare chart data (all data from 2023 to present)
+  const chartData = newCustomersArray.map(data => {
     const date = new Date(data.month + "-01");
     const monthName = date.toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
+    const monthRevenue = revenueByMonth.get(data.month) || 0;
+    
+    // Calculate estimated revenue from new customers (using average transaction value from that month)
+    const avgTransactionValue = avgArpu;
+    const estimatedNewCustomerRevenue = data.newCustomers * avgTransactionValue;
     
     return {
       month: monthName,
+      monthCode: data.month,
       nouveauxClients: data.newCustomers,
-      revenus: data.newCustomers * avgArpu,
+      montantTotal: monthRevenue,
+      montantNouveauxClients: estimatedNewCustomerRevenue,
     };
   });
 
@@ -197,23 +216,34 @@ export default function NewSalesSection({ entity }: NewSalesSectionProps) {
           })}
         </div>
 
-        {/* New Customers Trend Chart */}
+        {/* New Customers and Revenue Chart */}
         <div className="mt-6">
           <h4 className="text-lg font-semibold text-foreground mb-4">
-            Évolution des Nouveaux Clients (12 derniers mois)
+            Évolution Nouveaux Clients & Montants (2023 à aujourd'hui)
           </h4>
-          <div className="h-80">
+          <div className="h-96">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(214.3 31.8% 91.4%)" />
                 <XAxis 
                   dataKey="month" 
                   stroke="hsl(215.4 16.3% 46.9%)"
-                  fontSize={12}
+                  fontSize={10}
+                  angle={-45}
+                  textAnchor="end"
+                  height={60}
                 />
                 <YAxis 
-                  stroke="hsl(215.4 16.3% 46.9%)"
-                  fontSize={12}
+                  yAxisId="clients"
+                  orientation="left"
+                  stroke="hsl(142.1 76.2% 36.3%)"
+                  fontSize={11}
+                />
+                <YAxis 
+                  yAxisId="montant"
+                  orientation="right"
+                  stroke="hsl(221.2 83.2% 53.3%)"
+                  fontSize={11}
                 />
                 <Tooltip 
                   contentStyle={{
@@ -221,13 +251,17 @@ export default function NewSalesSection({ entity }: NewSalesSectionProps) {
                     border: "1px solid hsl(214.3 31.8% 91.4%)",
                     borderRadius: "6px",
                   }}
-                  formatter={(value: any, name: string) => [
-                    name === 'nouveauxClients' ? formatNumber(value) : formatCurrency(value),
-                    name === 'nouveauxClients' ? 'Nouveaux Clients' : 'Revenus Estimés'
-                  ]}
+                  formatter={(value: any, name: string) => {
+                    if (name === 'nouveauxClients') {
+                      return [formatNumber(value), 'Nouveaux Clients'];
+                    } else {
+                      return [formatCurrency(value), name === 'montantTotal' ? 'Montant Total Mois' : 'Montant Nouveaux Clients'];
+                    }
+                  }}
                 />
                 <Legend />
                 <Line 
+                  yAxisId="clients"
                   type="monotone" 
                   dataKey="nouveauxClients" 
                   stroke="hsl(142.1 76.2% 36.3%)" 
@@ -236,13 +270,23 @@ export default function NewSalesSection({ entity }: NewSalesSectionProps) {
                   name="Nouveaux Clients"
                 />
                 <Line 
+                  yAxisId="montant"
                   type="monotone" 
-                  dataKey="revenus" 
+                  dataKey="montantTotal" 
                   stroke="hsl(221.2 83.2% 53.3%)" 
                   strokeWidth={2}
-                  strokeDasharray="5 5"
                   dot={{ fill: "hsl(221.2 83.2% 53.3%)", strokeWidth: 2, r: 3 }}
-                  name="Revenus Estimés"
+                  name="Montant Total Mois"
+                />
+                <Line 
+                  yAxisId="montant"
+                  type="monotone" 
+                  dataKey="montantNouveauxClients" 
+                  stroke="hsl(16 100% 66%)" 
+                  strokeWidth={2}
+                  strokeDasharray="5 5"
+                  dot={{ fill: "hsl(16 100% 66%)", strokeWidth: 2, r: 2 }}
+                  name="Montant Nouveaux Clients (Estimé)"
                 />
               </LineChart>
             </ResponsiveContainer>
