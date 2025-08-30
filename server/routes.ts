@@ -11,7 +11,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/analytics/:entity/metrics", async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
-      const metrics = await storage.getCompleteMetrics(entity);
+      const filters = req.query; // Get filters from query parameters
+      const metrics = await storage.getCompleteMetrics(entity, filters);
       res.json(metrics);
     } catch (error) {
       res.status(400).json({ error: "Invalid entity or failed to fetch metrics" });
@@ -22,7 +23,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/analytics/:entity/trends", async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
-      const trends = await storage.getMonthlyTrends(entity);
+      const filters = req.query; // Get filters from query parameters
+      const trends = await storage.getMonthlyTrends(entity, filters);
       res.json(trends);
     } catch (error) {
       res.status(400).json({ error: "Invalid entity or failed to fetch trends" });
@@ -48,6 +50,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(newCustomerData);
     } catch (error) {
       res.status(400).json({ error: "Invalid entity or failed to fetch new customer trends" });
+    }
+  });
+
+  // Get filter options for an entity
+  app.get("/api/analytics/:entity/filter-options", async (req, res) => {
+    try {
+      const entity = entitySchema.parse(req.params.entity);
+      const filterOptions = await bigQueryService.getFilterOptions(entity);
+      res.json(filterOptions);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid entity or failed to fetch filter options" });
     }
   });
 

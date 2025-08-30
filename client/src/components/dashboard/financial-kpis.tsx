@@ -6,15 +6,30 @@ import type { Entity } from "@shared/schema";
 
 interface FinancialKPIsProps {
   entity: Entity;
+  filters?: any;
 }
 
-export default function FinancialKPIs({ entity }: FinancialKPIsProps) {
+export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
+  // Build query parameters for filters
+  const queryParams = new URLSearchParams();
+  if (filters?.vendeur) queryParams.set('vendeur', filters.vendeur);
+  if (filters?.plan) queryParams.set('plan', filters.plan);
+  if (filters?.departement) queryParams.set('departement', filters.departement);
+  if (filters?.ville) queryParams.set('ville', filters.ville);
+  if (filters?.periode) queryParams.set('periode', filters.periode);
+  
+  const queryString = queryParams.toString();
+  const metricsUrl = `/api/analytics/${entity}/metrics${queryString ? '?' + queryString : ''}`;
+  const trendsUrl = `/api/analytics/${entity}/trends${queryString ? '?' + queryString : ''}`;
+
   const { data: metrics, isLoading: metricsLoading } = useQuery({
-    queryKey: ["/api/analytics", entity, "metrics"],
+    queryKey: [metricsUrl, filters],
+    queryFn: () => fetch(metricsUrl).then(res => res.json()),
   });
 
   const { data: trends, isLoading: trendsLoading } = useQuery({
-    queryKey: ["/api/analytics", entity, "trends"],
+    queryKey: [trendsUrl, filters],
+    queryFn: () => fetch(trendsUrl).then(res => res.json()),
   });
 
   const isLoading = metricsLoading || trendsLoading;

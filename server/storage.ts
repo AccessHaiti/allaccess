@@ -5,9 +5,9 @@ export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
-  getCompleteMetrics(entity: Entity): Promise<AnalyticsMetrics>;
-  getMonthlyTrends(entity: Entity): Promise<MonthlyTrend[]>;
-  getGeographicalData(entity: Entity): Promise<GeographicalData[]>;
+  getCompleteMetrics(entity: Entity, filters?: any): Promise<AnalyticsMetrics>;
+  getMonthlyTrends(entity: Entity, filters?: any): Promise<MonthlyTrend[]>;
+  getGeographicalData(entity: Entity, filters?: any): Promise<GeographicalData[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -34,7 +34,7 @@ export class MemStorage implements IStorage {
     return user;
   }
 
-  async getCompleteMetrics(entity: Entity): Promise<AnalyticsMetrics> {
+  async getCompleteMetrics(entity: Entity, filters?: any): Promise<AnalyticsMetrics> {
     // Simulate different metrics for different entities
     const baseMetrics = {
       alez: {
@@ -72,7 +72,7 @@ export class MemStorage implements IStorage {
     return baseMetrics[entity];
   }
 
-  async getMonthlyTrends(entity: Entity): Promise<MonthlyTrend[]> {
+  async getMonthlyTrends(entity: Entity, filters?: any): Promise<MonthlyTrend[]> {
     const baseTrends = {
       alez: [
         { month: "2023-07", transactions: 8420, revenue: 289450, uniqueCustomers: 3245, avgTransaction: 34.38 },
@@ -106,7 +106,7 @@ export class MemStorage implements IStorage {
     return baseTrends[entity];
   }
 
-  async getGeographicalData(entity: Entity): Promise<GeographicalData[]> {
+  async getGeographicalData(entity: Entity, filters?: any): Promise<GeographicalData[]> {
     const baseGeoData = {
       alez: [
         { city: "Port-au-Prince", department: "Ouest", transactions: 24567, revenue: 847392, uniqueCustomers: 8934, avgTransaction: 34.51, vendorCount: 5 },

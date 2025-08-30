@@ -16,9 +16,9 @@ export class BigQueryStorage implements IStorage {
     throw new Error('User creation not supported in BigQuery mode');
   }
 
-  async getCompleteMetrics(entity: Entity): Promise<AnalyticsMetrics> {
+  async getCompleteMetrics(entity: Entity, filters?: any): Promise<AnalyticsMetrics> {
     try {
-      const rawMetrics = await bigQueryService.getAnalyticsMetrics(entity);
+      const rawMetrics = await bigQueryService.getAnalyticsMetrics(entity, filters);
       
       // Transform raw BigQuery data to match the expected schema
       return {
@@ -47,9 +47,9 @@ export class BigQueryStorage implements IStorage {
     }
   }
 
-  async getMonthlyTrends(entity: Entity): Promise<MonthlyTrend[]> {
+  async getMonthlyTrends(entity: Entity, filters?: any): Promise<MonthlyTrend[]> {
     try {
-      const rawTrends = await bigQueryService.getAnalyticsTrends(entity);
+      const rawTrends = await bigQueryService.getAnalyticsTrends(entity, filters);
       
       // Transform raw BigQuery data to match the expected schema  
       // Calculate unique customers properly for each month
@@ -73,7 +73,7 @@ export class BigQueryStorage implements IStorage {
     }
   }
 
-  async getGeographicalData(entity: Entity): Promise<GeographicalData[]> {
+  async getGeographicalData(entity: Entity, filters?: any): Promise<GeographicalData[]> {
     try {
       const rawGeoData = await bigQueryService.getGeographicalData(entity);
       

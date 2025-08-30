@@ -7,19 +7,36 @@ import type { Entity } from "@shared/schema";
 
 interface NewSalesSectionProps {
   entity: Entity;
+  filters?: any;
 }
 
-export default function NewSalesSection({ entity }: NewSalesSectionProps) {
+export default function NewSalesSection({ entity, filters }: NewSalesSectionProps) {
+  // Build query parameters for filters
+  const queryParams = new URLSearchParams();
+  if (filters?.vendeur) queryParams.set('vendeur', filters.vendeur);
+  if (filters?.plan) queryParams.set('plan', filters.plan);
+  if (filters?.departement) queryParams.set('departement', filters.departement);
+  if (filters?.ville) queryParams.set('ville', filters.ville);
+  if (filters?.periode) queryParams.set('periode', filters.periode);
+  
+  const queryString = queryParams.toString();
+  const metricsUrl = `/api/analytics/${entity}/metrics${queryString ? '?' + queryString : ''}`;
+  const trendsUrl = `/api/analytics/${entity}/trends${queryString ? '?' + queryString : ''}`;
+  const newCustomersUrl = `/api/analytics/${entity}/new-customers${queryString ? '?' + queryString : ''}`;
+
   const { data: newCustomersData, isLoading: newCustomersLoading } = useQuery({
-    queryKey: ["/api/analytics", entity, "new-customers"],
+    queryKey: [newCustomersUrl, filters],
+    queryFn: () => fetch(newCustomersUrl).then(res => res.json()),
   });
 
   const { data: trendsData, isLoading: trendsLoading } = useQuery({
-    queryKey: ["/api/analytics", entity, "trends"],
+    queryKey: [trendsUrl, filters],
+    queryFn: () => fetch(trendsUrl).then(res => res.json()),
   });
 
   const { data: metrics, isLoading: metricsLoading } = useQuery({
-    queryKey: ["/api/analytics", entity, "metrics"],
+    queryKey: [metricsUrl, filters],
+    queryFn: () => fetch(metricsUrl).then(res => res.json()),
   });
 
   const isLoading = newCustomersLoading || metricsLoading || trendsLoading;

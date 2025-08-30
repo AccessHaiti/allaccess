@@ -30,8 +30,13 @@ export default function FiltersBar({ selectedEntity, onEntityChange, filters, on
   });
 
   // Extract unique departments and cities from geo data
-  const departments = geoData ? Array.from(new Set(geoData.map((item: any) => item.department))) : [];
-  const cities = geoData ? Array.from(new Set(geoData.map((item: any) => item.city))) : [];
+  const departments = geoData && Array.isArray(geoData) ? Array.from(new Set(geoData.map((item: any) => item.department))) : [];
+  const cities = geoData && Array.isArray(geoData) ? Array.from(new Set(geoData.map((item: any) => item.city))) : [];
+
+  // Get filter options from BigQuery
+  const { data: filterData } = useQuery({
+    queryKey: ["/api/analytics", selectedEntity, "filter-options"],
+  });
 
   const filterOptions: FilterOption[] = [
     {
@@ -57,16 +62,16 @@ export default function FiltersBar({ selectedEntity, onEntityChange, filters, on
     },
     {
       id: "vendeur",
-      label: `Vendeur (${(metrics as any)?.totalVendors || 0})`,
+      label: `Vendeur (${((filterData as any)?.vendors?.length || 0)})`,
       icon: "👤",
-      options: ["Tous les vendeurs", "Vendor A", "Vendor B", "Vendor C", "Vendor D", "Vendor E"],
+      options: ["Tous les vendeurs", ...((filterData as any)?.vendors || [])],
       defaultValue: "Tous les vendeurs"
     },
     {
       id: "plan",
-      label: `Plan (${(metrics as any)?.totalServicePlans || 0})`,
+      label: `Plan (${((filterData as any)?.plans?.length || 0)})`,
       icon: "📋",
-      options: ["Tous les plans", "Plan Basic", "Plan Premium", "Plan Enterprise", "Plan Starter"],
+      options: ["Tous les plans", ...((filterData as any)?.plans || [])],
       defaultValue: "Tous les plans"
     }
   ];

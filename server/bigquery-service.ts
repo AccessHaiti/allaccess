@@ -57,7 +57,7 @@ export class BigQueryService {
     });
   }
 
-  async getAnalyticsMetrics(entity: string) {
+  async getAnalyticsMetrics(entity: string, filters: any = {}) {
     this.initializeBigQuery();
     
     let query: string;
@@ -65,6 +65,22 @@ export class BigQueryService {
     
     // Use real data based on entity
     if (entity === 'alez') {
+      let whereConditions = ["status = 'Active'"];
+      
+      // Add filter conditions
+      if (filters.vendeur) {
+        whereConditions.push(`vendor = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`service_plan = '${filters.plan}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`department = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
       query = `
         SELECT 
           COUNT(*) as totalTransactions,
@@ -72,7 +88,7 @@ export class BigQueryService {
           COUNT(DISTINCT account_id) as totalCustomers,
           AVG(total) as averageRevenuePerUser
         FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
-        WHERE status = 'Active'
+        WHERE ${whereConditions.join(' AND ')}
       `;
     } else {
       // For other entities, return empty query for now
@@ -113,12 +129,28 @@ export class BigQueryService {
     }
   }
 
-  async getAnalyticsTrends(entity: string) {
+  async getAnalyticsTrends(entity: string, filters: any = {}) {
     this.initializeBigQuery();
     
     let query: string;
     
     if (entity === 'alez') {
+      let whereConditions = ["status = 'Active'"];
+      
+      // Add filter conditions
+      if (filters.vendeur) {
+        whereConditions.push(`vendor = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`service_plan = '${filters.plan}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`department = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
       query = `
         SELECT 
           FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
@@ -126,7 +158,7 @@ export class BigQueryService {
           COUNT(*) as transactions,
           COUNT(DISTINCT account_id) as customers
         FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
-        WHERE status = 'Active'
+        WHERE ${whereConditions.join(' AND ')}
         GROUP BY month
         ORDER BY month ASC
       `;
@@ -317,6 +349,42 @@ export class BigQueryService {
       }));
     } catch (error) {
       console.error(`Failed to list tables in dataset ${datasetId}:`, error);
+      throw error;
+    }
+  }
+
+  async getFilterOptions(entity: string) {
+    this.initializeBigQuery();
+    
+    if (entity !== 'alez') {
+      return {
+        vendors: [],
+        plans: []
+      };
+    }
+
+    try {
+      // Get vendors and plans with more comprehensive data
+      const query = `
+        SELECT vendor, service_plan
+        FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+        WHERE status = 'Active' 
+          AND vendor IS NOT NULL 
+        LIMIT 5000
+      `;
+      
+      const [rows] = await this.bigquery!.query({ query });
+      
+      // Extract unique values in JavaScript
+      const vendors = Array.from(new Set(rows.map((row: any) => row.vendor))).sort();
+      const plans = Array.from(new Set(rows.map((row: any) => row.service_plan || 'Plan Inconnu'))).filter(plan => plan && plan.trim()).sort();
+
+      return {
+        vendors,
+        plans
+      };
+    } catch (error) {
+      console.error('BigQuery filter options query failed:', error);
       throw error;
     }
   }

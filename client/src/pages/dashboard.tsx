@@ -76,16 +76,16 @@ export default function Dashboard() {
         <KPIGrid entity={selectedEntity} />
 
         {/* Financial KPIs */}
-        <FinancialKPIs entity={selectedEntity} />
+        <FinancialKPIs entity={selectedEntity} filters={filters} />
 
         {/* New Sales Section */}
         <div className="mt-8 mb-8">
-          <NewSalesSection entity={selectedEntity} />
+          <NewSalesSection entity={selectedEntity} filters={filters} />
         </div>
 
         {/* Revenue Growth Analysis */}
         <div className="mt-8 mb-8">
-          <RevenueGrowth entity={selectedEntity} />
+          <RevenueGrowth entity={selectedEntity} filters={filters} />
         </div>
 
         {/* Annual Comparison */}
