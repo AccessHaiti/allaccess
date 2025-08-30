@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { TrendingUp, Users, Activity, DollarSign, Clock, BarChart3, Calendar, Target } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { formatCurrency, formatNumber } from "@/lib/formatters";
+import { formatCurrency, formatNumber } from "@/lib/utils";
 import type { Entity } from "@shared/schema";
 
 interface FinancialKPIsProps {
@@ -63,11 +63,11 @@ export default function FinancialKPIs({ entity }: FinancialKPIsProps) {
   const previousMonth = trendsArray[trendsArray.length - 2];
   
   const caTotal = metricsData?.totalRevenue || 0;
-  const clientsUniques = metricsData?.totalCustomers || 0;
+  const clientsUniques = metricsData?.uniqueCustomers || 0;
   const croissanceAnnuelle = previousMonth && currentMonth
     ? ((currentMonth.revenue - previousMonth.revenue) / previousMonth.revenue * 100)
     : 0;
-  const arpu = metricsData?.averageRevenuePerUser || 0;
+  const arpu = metricsData?.arpu || 0;
   const dureeVieMoyenne = 360; // Average customer lifetime in days
   
   // Calculate LTV (Lifetime Value)
