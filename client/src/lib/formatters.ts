@@ -1,11 +1,11 @@
 export function formatCurrency(value: number, abbreviated = false): string {
   if (abbreviated && value >= 1000000) {
-    return `${(value / 1000000).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} M$`;
+    return `$${(value / 1000000).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}M`;
   } else if (abbreviated && value >= 1000) {
-    return `${(value / 1000).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} K$`;
+    return `$${(value / 1000).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}K`;
   }
   
-  return new Intl.NumberFormat("fr-FR", {
+  return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
     minimumFractionDigits: value < 100 ? 2 : 0,
@@ -14,21 +14,21 @@ export function formatCurrency(value: number, abbreviated = false): string {
 
 export function formatNumber(value: number, abbreviated = false): string {
   if (abbreviated && value >= 1000000) {
-    return `${(value / 1000000).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} M`;
+    return `${(value / 1000000).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}M`;
   } else if (abbreviated && value >= 1000) {
-    return `${(value / 1000).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} K`;
+    return `${(value / 1000).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}K`;
   }
   
-  return new Intl.NumberFormat("fr-FR").format(value);
+  return new Intl.NumberFormat("en-US").format(value);
 }
 
 export function formatPercentage(value: number, decimals = 1): string {
-  return `${value.toLocaleString('fr-FR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} %`;
+  return `${value.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}%`;
 }
 
 export function formatDate(date: string | Date): string {
   const d = typeof date === "string" ? new Date(date) : date;
-  return d.toLocaleDateString("fr-FR", {
+  return d.toLocaleDateString("en-US", {
     year: "numeric",
     month: "short",
     day: "numeric",
