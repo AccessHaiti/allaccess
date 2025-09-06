@@ -138,3 +138,30 @@
     @apply min-w-full text-sm;
   }
 }
+
+/* Embla Carousel styles */
+.embla {
+  overflow: hidden;
+}
+
+.embla__container {
+  display: flex;
+  touch-action: pan-y pinch-zoom;
+}
+
+.embla__slide {
+  flex: 0 0 100%;
+  min-width: 0;
+  position: relative;
+}
+
+/* Touch-friendly carousel on mobile */
+@media (max-width: 768px) {
+  .embla__container {
+    cursor: grab;
+  }
+  
+  .embla__container:active {
+    cursor: grabbing;
+  }
+}

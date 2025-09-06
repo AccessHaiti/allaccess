@@ -16,7 +16,9 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
   const [emblaRef, emblaApi] = useEmblaCarousel({
     align: 'start',
     slidesToScroll: 1,
-    containScroll: 'trimSnaps'
+    containScroll: 'trimSnaps',
+    dragFree: false,
+    skipSnaps: false
   });
   
   const [prevBtnDisabled, setPrevBtnDisabled] = useState(true);
@@ -291,11 +293,11 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
         </div>
 
         {/* Carousel */}
-        <div className="overflow-hidden" ref={emblaRef}>
-          <div className="flex">
+        <div className="embla overflow-hidden" ref={emblaRef}>
+          <div className="embla__container flex touch-pan-y pinch-zoom">
             {kpiSlides.map((slide, slideIndex) => (
-              <div key={slideIndex} className="flex-none w-full">
-                <div className="px-1">
+              <div key={slideIndex} className="embla__slide flex-none w-full min-w-0">
+                <div className="px-2">
                   {/* Slide Header */}
                   <div className="mb-4">
                     <h4 className="text-base font-semibold text-foreground">{slide.title}</h4>
@@ -303,7 +305,7 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
                   </div>
                   
                   {/* KPI Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                     {slide.kpis.map((kpi) => {
                       const IconComponent = kpi.icon;
                       
@@ -357,34 +359,38 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
           {scrollSnaps.map((_, index) => (
             <button
               key={index}
-              className={`w-2 h-2 rounded-full transition-colors ${
+              className={`w-3 h-3 rounded-full transition-all duration-200 touch-manipulation ${
                 index === selectedIndex 
-                  ? 'bg-blue-600' 
-                  : 'bg-gray-300 hover:bg-gray-400'
+                  ? 'bg-blue-600 scale-110' 
+                  : 'bg-gray-300 hover:bg-gray-400 active:bg-gray-500'
               }`}
               onClick={() => scrollTo(index)}
+              aria-label={`Aller au slide ${index + 1}`}
             />
           ))}
         </div>
 
         {/* Mobile Navigation */}
-        <div className="flex sm:hidden justify-between mt-6">
+        <div className="flex sm:hidden justify-between items-center mt-4">
           <Button
             variant="outline"
             size="sm"
             onClick={scrollPrev}
             disabled={prevBtnDisabled}
-            className="flex items-center space-x-2"
+            className="flex items-center space-x-2 touch-manipulation min-h-[44px] px-4"
           >
             <ChevronLeft className="w-4 h-4" />
             <span>Précédent</span>
           </Button>
+          <span className="text-sm text-muted-foreground">
+            {selectedIndex + 1} / {scrollSnaps.length}
+          </span>
           <Button
             variant="outline"
             size="sm"
             onClick={scrollNext}
             disabled={nextBtnDisabled}
-            className="flex items-center space-x-2"
+            className="flex items-center space-x-2 touch-manipulation min-h-[44px] px-4"
           >
             <span>Suivant</span>
             <ChevronRight className="w-4 h-4" />
