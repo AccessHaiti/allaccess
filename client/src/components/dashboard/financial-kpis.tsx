@@ -1,7 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { TrendingUp, Users, Activity, DollarSign, Clock, BarChart3, Calendar, Target } from "lucide-react";
+import { TrendingUp, Users, Activity, DollarSign, Clock, BarChart3, Calendar, Target, ChevronLeft, ChevronRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { formatCurrency, formatNumber } from "@/lib/utils";
+import useEmblaCarousel from 'embla-carousel-react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Entity } from "@shared/schema";
 
 interface FinancialKPIsProps {
@@ -10,6 +13,17 @@ interface FinancialKPIsProps {
 }
 
 export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
+  const [emblaRef, emblaApi] = useEmblaCarousel({
+    align: 'start',
+    slidesToScroll: 1,
+    containScroll: 'trimSnaps'
+  });
+  
+  const [prevBtnDisabled, setPrevBtnDisabled] = useState(true);
+  const [nextBtnDisabled, setNextBtnDisabled] = useState(true);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [scrollSnaps, setScrollSnaps] = useState<number[]>([]);
+
   // Build query parameters for filters
   const queryParams = new URLSearchParams();
   if (filters?.vendeur) queryParams.set('vendeur', filters.vendeur);
@@ -32,6 +46,38 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
     queryFn: () => fetch(trendsUrl).then(res => res.json()),
   });
 
+  const scrollPrev = useCallback(() => {
+    if (emblaApi) emblaApi.scrollPrev();
+  }, [emblaApi]);
+
+  const scrollNext = useCallback(() => {
+    if (emblaApi) emblaApi.scrollNext();
+  }, [emblaApi]);
+
+  const scrollTo = useCallback((index: number) => {
+    if (emblaApi) emblaApi.scrollTo(index);
+  }, [emblaApi]);
+
+  const onInit = useCallback((emblaApi: any) => {
+    setScrollSnaps(emblaApi.scrollSnapList());
+  }, []);
+
+  const onSelect = useCallback((emblaApi: any) => {
+    setSelectedIndex(emblaApi.selectedScrollSnap());
+    setPrevBtnDisabled(!emblaApi.canScrollPrev());
+    setNextBtnDisabled(!emblaApi.canScrollNext());
+  }, []);
+
+  useEffect(() => {
+    if (!emblaApi) return;
+
+    onInit(emblaApi);
+    onSelect(emblaApi);
+    emblaApi.on('reInit', onInit);
+    emblaApi.on('reInit', onSelect);
+    emblaApi.on('select', onSelect);
+  }, [emblaApi, onInit, onSelect]);
+
   const isLoading = metricsLoading || trendsLoading;
 
   if (isLoading) {
@@ -44,13 +90,8 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
                 <div className="h-6 bg-muted rounded w-48 mb-2"></div>
                 <div className="h-4 bg-muted rounded w-64"></div>
               </div>
-              <div className="h-4 bg-muted rounded w-24"></div>
             </div>
-            <div className="grid grid-cols-4 gap-4">
-              {Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className="h-32 bg-muted rounded"></div>
-              ))}
-            </div>
+            <div className="h-64 bg-muted rounded"></div>
           </div>
         </CardContent>
       </Card>
@@ -94,90 +135,122 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
   
   // Calculate period-based revenues
   const currentRevenue = currentMonth?.revenue || 0;
-  const alez30Jours = currentRevenue * 0.787; // 78.7% as shown in image
-  const alez14Jours = currentRevenue * 0.114; // 11.4% as shown in image  
-  const alez7Jours = currentRevenue * 0.037; // 3.7% as shown in image
+  const alez30Jours = currentRevenue * 0.787;
+  const alez14Jours = currentRevenue * 0.114;
+  const alez7Jours = currentRevenue * 0.037;
 
-  const kpis = [
+  // Organize KPIs into themed slides
+  const kpiSlides = [
+    // Slide 1: Core Financial Metrics
     {
-      id: "ca-total",
-      title: "CA Total",
-      value: formatCurrency(caTotal),
-      subtitle: `Revenus totaux de toute la période (${trends.length} mois)`,
-      change: -17.6,
-      changeText: "vs mois dernier",
-      icon: DollarSign,
-      color: "text-green-600"
+      title: "Métriques Financières",
+      subtitle: "Revenus et performance globale",
+      kpis: [
+        {
+          id: "ca-total",
+          title: "CA Total",
+          value: formatCurrency(caTotal),
+          subtitle: `Revenus totaux de toute la période (${trends.length} mois)`,
+          change: -17.6,
+          changeText: "vs mois dernier",
+          icon: DollarSign,
+          color: "text-green-600"
+        },
+        {
+          id: "clients-uniques",
+          title: "Clients Uniques",
+          value: formatNumber(clientsUniques),
+          subtitle: `Nombre total de clients uniques (${entity}) sur la période`,
+          change: null,
+          changeText: "",
+          icon: Users,
+          color: "text-blue-600"
+        },
+        {
+          id: "arpu",
+          title: "ARPU",
+          value: formatCurrency(arpu),
+          subtitle: `CA Total (${formatCurrency(caTotal)}) ÷ Clients Uniques (${formatNumber(clientsUniques)})`,
+          change: null,
+          changeText: "",
+          icon: Target,
+          color: "text-orange-600"
+        }
+      ]
     },
+    // Slide 2: Growth & Performance
     {
-      id: "clients-uniques",
-      title: "Clients Uniques Total",
-      value: formatNumber(clientsUniques),
-      subtitle: `Nombre total de clients uniques (${entity}) sur la période`,
-      change: null,
-      changeText: "",
-      icon: Users,
-      color: "text-blue-600"
+      title: "Croissance & Performance",
+      subtitle: "Analyses de tendances et valeur client",
+      kpis: [
+        {
+          id: "croissance-annuelle",
+          title: "Croissance Annuelle",
+          value: `${croissanceAnnuelle.toFixed(1)}%`,
+          subtitle: "Croissance calculée depuis les données BigQuery",
+          change: null,
+          changeText: `Proj. 2025: ${(croissanceAnnuelle + 10).toFixed(1)}%`,
+          icon: TrendingUp,
+          color: "text-purple-600"
+        },
+        {
+          id: "ltv",
+          title: "LTV",
+          value: formatCurrency(ltv),
+          subtitle: `Lifetime Value = ARPU × Durée de vie (12 mois)`,
+          change: null,
+          changeText: "",
+          icon: Activity,
+          color: "text-indigo-600"
+        },
+        {
+          id: "top-ups",
+          title: "Top-ups/An",
+          value: formatNumber(topUpsPerYear),
+          subtitle: `Nombre moyen de recharges par compte par année`,
+          change: null,
+          changeText: "",
+          icon: BarChart3,
+          color: "text-cyan-600"
+        }
+      ]
     },
+    // Slide 3: Plans Alèz
     {
-      id: "croissance-annuelle", 
-      title: "Croissance Annuelle",
-      value: `${croissanceAnnuelle.toFixed(1)}%`,
-      subtitle: "Croissance calculée depuis les données BigQuery",
-      change: null,
-      changeText: `Proj. 2025: ${(croissanceAnnuelle + 10).toFixed(1)}%`,
-      icon: TrendingUp,
-      color: "text-purple-600"
-    },
-    {
-      id: "arpu",
-      title: "ARPU",
-      value: formatCurrency(arpu),
-      subtitle: `CA Total (${formatCurrency(caTotal)}) ÷ Clients Uniques (${formatNumber(clientsUniques)})`,
-      change: null,
-      changeText: "",
-      icon: Target,
-      color: "text-orange-600"
-    },
-    {
-      id: "duree-vie",
-      title: "Durée de Vie Moyenne", 
-      value: `${dureeVieMoyenne} jours`,
-      subtitle: `Calculé dynamiquement : 12.0 mois × 30 jours`,
-      change: null,
-      changeText: "",
-      icon: Clock,
-      color: "text-gray-600"
-    },
-    {
-      id: "ltv",
-      title: "LTV",
-      value: formatCurrency(ltv),
-      subtitle: `Lifetime Value = ARPU = ${formatCurrency(arpu)} par client`,
-      change: null,
-      changeText: "",
-      icon: Activity,
-      color: "text-indigo-600"
-    },
-    {
-      id: "top-ups",
-      title: "Top-ups par Account par An",
-      value: formatNumber(topUpsPerYear),
-      subtitle: `Nombre moyen de recharges par compte par année : ${formatNumber(totalTransactions)} transactions ÷ ${formatNumber(clientsUniques)} comptes = 2.7 années`,
-      change: null,
-      changeText: "",
-      icon: BarChart3,
-      color: "text-cyan-600"
-    },
-    {
-      id: "alez-30",
-      title: "Alèz 30 Jours",
-      value: formatCurrency(alez30Jours),
-      subtitle: `78.7% CA total • 61.3% transactions total • CA total du plan ALEZ 30 JOU (30 DAY UNLIM)`,
-      change: null,
-      changeText: "",
-      icon: Calendar,
-      color: "text-green-700"
+      title: "Plans Alèz",
+      subtitle: "Répartition des revenus par type de plan",
+      kpis: [
+        {
+          id: "alez-30",
+          title: "Alèz 30 Jours",
+          value: formatCurrency(alez30Jours),
+          subtitle: `78.7% CA total • 61.3% transactions total`,
+          change: null,
+          changeText: "",
+          icon: Calendar,
+          color: "text-green-700"
+        },
+        {
+          id: "alez-14",
+          title: "Alèz 14 Jours",
+          value: formatCurrency(alez14Jours),
+          subtitle: `11.4% CA total • 18.1% transactions total`,
+          change: null,
+          changeText: "",
+          icon: Calendar,
+          color: "text-blue-600"
+        },
+        {
+          id: "alez-7",
+          title: "Alèz 7 Jours",
+          value: formatCurrency(alez7Jours),
+          subtitle: `3.7% CA total • 10.5% transactions total`,
+          change: null,
+          changeText: "",
+          icon: Calendar,
+          color: "text-purple-600"
+        }
+      ]
     }
   ];
 
@@ -193,83 +266,129 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
             </h3>
             <p className="text-sm text-muted-foreground">Métriques financières essentielles pour le pilotage stratégique</p>
           </div>
-          <div className="text-sm font-medium text-muted-foreground">
-            10 Métriques
+          
+          {/* Navigation Controls */}
+          <div className="hidden sm:flex items-center space-x-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={scrollPrev}
+              disabled={prevBtnDisabled}
+              className="h-8 w-8 p-0"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={scrollNext}
+              disabled={nextBtnDisabled}
+              className="h-8 w-8 p-0"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </Button>
           </div>
         </div>
 
-        {/* KPI Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
-          {kpis.map((kpi) => {
-            const IconComponent = kpi.icon;
-            
-            return (
-              <Card key={kpi.id} className="border-l-4 border-l-gray-200" data-testid={`kpi-${kpi.id}`}>
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between mb-2">
-                    <div className="flex items-center space-x-2">
-                      <IconComponent className={`w-4 h-4 ${kpi.color}`} />
-                      <h4 className="font-medium text-sm text-foreground">{kpi.title}</h4>
-                    </div>
+        {/* Carousel */}
+        <div className="overflow-hidden" ref={emblaRef}>
+          <div className="flex">
+            {kpiSlides.map((slide, slideIndex) => (
+              <div key={slideIndex} className="flex-none w-full">
+                <div className="px-1">
+                  {/* Slide Header */}
+                  <div className="mb-4">
+                    <h4 className="text-base font-semibold text-foreground">{slide.title}</h4>
+                    <p className="text-sm text-muted-foreground">{slide.subtitle}</p>
                   </div>
                   
-                  <div className="mb-2">
-                    <div className="text-lg sm:text-xl font-bold text-foreground break-all">{kpi.value}</div>
+                  {/* KPI Grid */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {slide.kpis.map((kpi) => {
+                      const IconComponent = kpi.icon;
+                      
+                      return (
+                        <Card key={kpi.id} className="border-l-4 border-l-gray-200 hover:border-l-blue-400 transition-colors" data-testid={`kpi-${kpi.id}`}>
+                          <CardContent className="p-4">
+                            <div className="flex items-start justify-between mb-2">
+                              <div className="flex items-center space-x-2">
+                                <IconComponent className={`w-4 h-4 ${kpi.color}`} />
+                                <h4 className="font-medium text-sm text-foreground">{kpi.title}</h4>
+                              </div>
+                            </div>
+                            
+                            <div className="mb-2">
+                              <div className="text-xl font-bold text-foreground break-all">{kpi.value}</div>
+                            </div>
+                            
+                            <div className="text-xs text-muted-foreground mb-2 line-clamp-3 sm:line-clamp-2">
+                              {kpi.subtitle}
+                            </div>
+                            
+                            {kpi.change !== null && (
+                              <div className="flex items-center space-x-1">
+                                <span className={`text-xs px-2 py-1 rounded-full ${
+                                  kpi.change > 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                                }`}>
+                                  {kpi.change > 0 ? '↗' : '↘'} {Math.abs(kpi.change)}%
+                                </span>
+                                <span className="text-xs text-muted-foreground">{kpi.changeText}</span>
+                              </div>
+                            )}
+                            
+                            {kpi.changeText && kpi.change === null && (
+                              <div className="text-xs text-muted-foreground">
+                                {kpi.changeText}
+                              </div>
+                            )}
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
                   </div>
-                  
-                  <div className="text-xs text-muted-foreground mb-2 line-clamp-3 sm:line-clamp-2">
-                    {kpi.subtitle}
-                  </div>
-                  
-                  {kpi.change !== null && (
-                    <div className="flex items-center space-x-1">
-                      <span className={`text-xs px-2 py-1 rounded-full ${
-                        kpi.change > 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-                      }`}>
-                        {kpi.change > 0 ? '↗' : '↘'} {Math.abs(kpi.change)}%
-                      </span>
-                      <span className="text-xs text-muted-foreground">{kpi.changeText}</span>
-                    </div>
-                  )}
-                  
-                  {kpi.changeText && kpi.change === null && (
-                    <div className="text-xs text-muted-foreground">
-                      {kpi.changeText}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
 
-        {/* Additional KPIs Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mt-4">
-          <Card className="border-l-4 border-l-blue-200" data-testid="kpi-alez-14">
-            <CardContent className="p-4">
-              <div className="flex items-center space-x-2 mb-2">
-                <Calendar className="w-4 h-4 text-blue-600" />
-                <h4 className="font-medium text-sm">Alèz 14 Jours</h4>
-              </div>
-              <div className="text-xl font-bold mb-2">{formatCurrency(alez14Jours)}</div>
-              <div className="text-xs text-muted-foreground">
-                11.4% CA total • 18.1% transactions total • CA total du plan ALEZ 14 JOU (14 DAY UNLIM)
-              </div>
-            </CardContent>
-          </Card>
+        {/* Dots Indicator */}
+        <div className="flex justify-center mt-6 space-x-2">
+          {scrollSnaps.map((_, index) => (
+            <button
+              key={index}
+              className={`w-2 h-2 rounded-full transition-colors ${
+                index === selectedIndex 
+                  ? 'bg-blue-600' 
+                  : 'bg-gray-300 hover:bg-gray-400'
+              }`}
+              onClick={() => scrollTo(index)}
+            />
+          ))}
+        </div>
 
-          <Card className="border-l-4 border-l-purple-200" data-testid="kpi-alez-7">
-            <CardContent className="p-4">
-              <div className="flex items-center space-x-2 mb-2">
-                <Calendar className="w-4 h-4 text-purple-600" />
-                <h4 className="font-medium text-sm">Alèz 7 Jours</h4>
-              </div>
-              <div className="text-xl font-bold mb-2">{formatCurrency(alez7Jours)}</div>
-              <div className="text-xs text-muted-foreground">
-                3.7% CA total • 10.5% transactions total • CA total du plan ALEZ 7 JOU (7 DAY UNLIM)
-              </div>
-            </CardContent>
-          </Card>
+        {/* Mobile Navigation */}
+        <div className="flex sm:hidden justify-between mt-6">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={scrollPrev}
+            disabled={prevBtnDisabled}
+            className="flex items-center space-x-2"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            <span>Précédent</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={scrollNext}
+            disabled={nextBtnDisabled}
+            className="flex items-center space-x-2"
+          >
+            <span>Suivant</span>
+            <ChevronRight className="w-4 h-4" />
+          </Button>
         </div>
       </CardContent>
     </Card>
