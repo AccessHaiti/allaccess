@@ -51,8 +51,8 @@ export default function GeographicalChart({ entity }: GeographicalChartProps) {
   }
 
   // Group by department and sum revenue
-  const departmentData = geoData.reduce((acc, city) => {
-    const existing = acc.find(d => d.department === city.department);
+  const departmentData = (geoData as any[])?.reduce((acc: any[], city: any) => {
+    const existing = acc.find((d: any) => d.department === city.department);
     if (existing) {
       existing.revenue += city.revenue;
     } else {
@@ -62,10 +62,10 @@ export default function GeographicalChart({ entity }: GeographicalChartProps) {
       });
     }
     return acc;
-  }, [] as { department: string; revenue: number }[]);
+  }, [] as { department: string; revenue: number }[]) || [];
 
   // Sort by revenue descending
-  departmentData.sort((a, b) => b.revenue - a.revenue);
+  departmentData.sort((a: any, b: any) => b.revenue - a.revenue);
 
   return (
     <Card data-testid="card-geographical-chart">
@@ -86,20 +86,25 @@ export default function GeographicalChart({ entity }: GeographicalChartProps) {
           </Button>
         </div>
         
-        <div className="h-80">
+        <div className="h-96">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={departmentData}>
+            <BarChart data={departmentData} margin={{ top: 20, right: 30, left: 20, bottom: 80 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(214.3 31.8% 91.4%)" />
               <XAxis 
                 dataKey="department"
-                tick={{ fill: "hsl(215.4 16.3% 46.9%)" }}
+                tick={{ fill: "hsl(215.4 16.3% 46.9%)", fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
+                angle={-45}
+                textAnchor="end"
+                height={80}
+                interval={0}
               />
               <YAxis
-                tick={{ fill: "hsl(215.4 16.3% 46.9%)" }}
+                tick={{ fill: "hsl(215.4 16.3% 46.9%)", fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
+                width={70}
                 tickFormatter={(value) => formatCurrency(value, true)}
               />
               <Tooltip

@@ -39,7 +39,7 @@ export default function WeeklyChart({ entity }: WeeklyChartProps) {
     );
   }
 
-  if (!trends || trends.length === 0) {
+  if (!trends || (trends as any[])?.length === 0) {
     return (
       <Card>
         <CardContent className="p-6">
@@ -52,7 +52,8 @@ export default function WeeklyChart({ entity }: WeeklyChartProps) {
   }
 
   // Generate weekly data (simulate daily data from monthly averages)
-  const currentMonth = trends[trends.length - 1];
+  const trendsArray = trends as any[];
+  const currentMonth = trendsArray[trendsArray.length - 1];
   const dailyAvg = Math.round(currentMonth.transactions / 30);
   
   const weeklyData: DayData[] = [
@@ -134,9 +135,9 @@ export default function WeeklyChart({ entity }: WeeklyChartProps) {
         </div>
 
         {/* Bar Chart */}
-        <div className="h-64" data-testid="weekly-bar-chart">
+        <div className="h-80" data-testid="weekly-bar-chart">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={weeklyData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+            <BarChart data={weeklyData} margin={{ top: 20, right: 20, left: 20, bottom: 40 }}>
               <XAxis 
                 dataKey="day"
                 tick={{ fill: "hsl(215.4 16.3% 46.9%)", fontSize: 12 }}
@@ -144,10 +145,11 @@ export default function WeeklyChart({ entity }: WeeklyChartProps) {
                 tickLine={false}
               />
               <YAxis 
-                tick={{ fill: "hsl(215.4 16.3% 46.9%)", fontSize: 12 }}
+                tick={{ fill: "hsl(215.4 16.3% 46.9%)", fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
-                domain={[0, 200]}
+                width={50}
+                tickFormatter={(value) => formatNumber(value, true)}
               />
               <Bar 
                 dataKey="value" 

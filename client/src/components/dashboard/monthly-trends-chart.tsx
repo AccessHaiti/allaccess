@@ -47,11 +47,11 @@ export default function MonthlyTrendsChart({ entity }: MonthlyTrendsChartProps) 
     return date.toLocaleDateString("en-US", { month: "short", year: "numeric" });
   };
 
-  const chartData = trends.map(trend => ({
+  const chartData = (trends as any[])?.map((trend: any) => ({
     month: formatMonth(trend.month),
     transactions: trend.transactions,
     revenue: trend.revenue,
-  }));
+  })) || [];
 
   return (
     <Card data-testid="card-monthly-trends">
@@ -81,20 +81,25 @@ export default function MonthlyTrendsChart({ entity }: MonthlyTrendsChartProps) 
           </div>
         </div>
         
-        <div className="h-80">
+        <div className="h-96">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(214.3 31.8% 91.4%)" />
               <XAxis 
                 dataKey="month" 
-                tick={{ fill: "hsl(215.4 16.3% 46.9%)" }}
+                tick={{ fill: "hsl(215.4 16.3% 46.9%)", fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
+                angle={-45}
+                textAnchor="end"
+                height={60}
+                interval={0}
               />
               <YAxis
-                tick={{ fill: "hsl(215.4 16.3% 46.9%)" }}
+                tick={{ fill: "hsl(215.4 16.3% 46.9%)", fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
+                width={60}
                 tickFormatter={(value) => 
                   activeMetric === "revenue" ? formatCurrency(value, true) : formatNumber(value, true)
                 }
