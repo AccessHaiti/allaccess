@@ -219,7 +219,7 @@ export class BigQueryService {
             FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\` 
             WHERE status = 'Active'
           ), 1) as percentageOfTotal
-        FROM \`${this.projectId}.sales_alez.sales_consolidated\`
+        FROM \`${this.projectId}.prepaid_alez.sales_alez\`
         WHERE ${whereConditions.join(' AND ')}
         GROUP BY month
         ORDER BY month ASC
@@ -369,7 +369,7 @@ export class BigQueryService {
             COUNT(DISTINCT account_id) as totalNewCustomers,
             SUM(total) as totalNewSalesRevenue,
             COUNT(*) as totalNewTransactions
-          FROM \`${this.projectId}.sales_alez.sales_consolidated\`
+          FROM \`${this.projectId}.prepaid_alez.sales_alez\`
           WHERE ${whereConditions.join(' AND ')}
         ),
         total_customers AS (
@@ -436,7 +436,7 @@ export class BigQueryService {
       
       const salesQuery = `
         SELECT vendor, service_plan
-        FROM \`${this.projectId}.sales_alez.sales_consolidated\`
+        FROM \`${this.projectId}.prepaid_alez.sales_alez\`
         WHERE status = 'Active' 
           AND vendor IS NOT NULL 
         LIMIT 2000
