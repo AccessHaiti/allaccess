@@ -300,7 +300,7 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
                 <div className="px-2">
                   {/* Slide Header */}
                   <div className="mb-4">
-                    <h4 className="text-base font-semibold text-foreground">{slide.title}</h4>
+                    <h4 className="text-lg sm:text-base font-semibold text-foreground">{slide.title}</h4>
                     <p className="text-sm text-muted-foreground">{slide.subtitle}</p>
                   </div>
                   
@@ -315,31 +315,31 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
                             <div className="flex items-start justify-between mb-2">
                               <div className="flex items-center space-x-2">
                                 <IconComponent className={`w-4 h-4 ${kpi.color}`} />
-                                <h4 className="font-medium text-sm text-foreground">{kpi.title}</h4>
+                                <h4 className="font-semibold text-sm sm:text-xs text-foreground">{kpi.title}</h4>
                               </div>
                             </div>
                             
                             <div className="mb-2">
-                              <div className="text-xl font-bold text-foreground break-all">{kpi.value}</div>
+                              <div className="text-2xl sm:text-xl font-bold text-foreground break-all">{kpi.value}</div>
                             </div>
                             
-                            <div className="text-xs text-muted-foreground mb-2 line-clamp-3 sm:line-clamp-2">
+                            <div className="text-sm sm:text-xs text-muted-foreground mb-2 line-clamp-2 sm:line-clamp-3">
                               {kpi.subtitle}
                             </div>
                             
                             {kpi.change !== null && (
                               <div className="flex items-center space-x-1">
-                                <span className={`text-xs px-2 py-1 rounded-full ${
+                                <span className={`text-xs px-2 py-1 rounded-full font-medium ${
                                   kpi.change > 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
                                 }`}>
                                   {kpi.change > 0 ? '↗' : '↘'} {Math.abs(kpi.change)}%
                                 </span>
-                                <span className="text-xs text-muted-foreground">{kpi.changeText}</span>
+                                <span className="text-xs text-muted-foreground font-medium">{kpi.changeText}</span>
                               </div>
                             )}
                             
                             {kpi.changeText && kpi.change === null && (
-                              <div className="text-xs text-muted-foreground">
+                              <div className="text-xs text-muted-foreground font-medium">
                                 {kpi.changeText}
                               </div>
                             )}
