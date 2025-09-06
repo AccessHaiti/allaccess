@@ -23,6 +23,7 @@ export default function NewSalesSection({ entity, filters }: NewSalesSectionProp
   const metricsUrl = `/api/analytics/${entity}/metrics${queryString ? '?' + queryString : ''}`;
   const trendsUrl = `/api/analytics/${entity}/trends${queryString ? '?' + queryString : ''}`;
   const newCustomersUrl = `/api/analytics/${entity}/new-customers${queryString ? '?' + queryString : ''}`;
+  const newSalesUrl = `/api/analytics/${entity}/new-sales${queryString ? '?' + queryString : ''}`;
 
   const { data: newCustomersData, isLoading: newCustomersLoading } = useQuery({
     queryKey: [newCustomersUrl, filters],
@@ -39,7 +40,13 @@ export default function NewSalesSection({ entity, filters }: NewSalesSectionProp
     queryFn: () => fetch(metricsUrl).then(res => res.json()),
   });
 
-  const isLoading = newCustomersLoading || metricsLoading || trendsLoading;
+  // New API call to get specific new sales metrics from sales_alez table
+  const { data: newSalesMetrics, isLoading: newSalesLoading } = useQuery({
+    queryKey: [newSalesUrl, filters],
+    queryFn: () => fetch(newSalesUrl).then(res => res.json()),
+  });
+
+  const isLoading = newCustomersLoading || metricsLoading || trendsLoading || newSalesLoading;
 
   if (isLoading) {
     return (
@@ -64,7 +71,7 @@ export default function NewSalesSection({ entity, filters }: NewSalesSectionProp
     );
   }
 
-  if (!newCustomersData || !trendsData || !metrics || !Array.isArray(newCustomersData) || newCustomersData.length === 0) {
+  if (!newCustomersData || !trendsData || !metrics || !newSalesMetrics || !Array.isArray(newCustomersData) || newCustomersData.length === 0) {
     return (
       <Card>
         <CardContent className="p-6">
@@ -79,8 +86,14 @@ export default function NewSalesSection({ entity, filters }: NewSalesSectionProp
   // Type guard and data extraction
   const newCustomersArray = Array.isArray(newCustomersData) ? newCustomersData : [];
   const metricsData = metrics as any;
+  const salesData = newSalesMetrics as any;
 
-  // Calculate new sales metrics
+  // Use real new sales metrics from sales_alez table
+  const totalNewCustomers = salesData?.totalNewCustomers || 0;
+  const totalNewSalesRevenue = salesData?.totalNewSalesRevenue || 0;
+  const percentageOfTotalCustomers = salesData?.percentageOfTotalCustomers || 0;
+
+  // Calculate monthly trends from newCustomersData
   const currentMonth = newCustomersArray[newCustomersArray.length - 1];
   const previousMonth = newCustomersArray[newCustomersArray.length - 2];
   
@@ -90,25 +103,23 @@ export default function NewSalesSection({ entity, filters }: NewSalesSectionProp
     ? ((currentNewCustomers - previousNewCustomers) / previousNewCustomers * 100) 
     : 0;
 
-  // Calculate total new customers for the year
+  // Calculate new customer revenue (assuming new customers have similar ARPU)
+  const avgArpu = metricsData?.arpu || 0;
+  const newCustomerRevenue = currentNewCustomers * avgArpu;
+
+  // Calculate yearly totals from monthly data
   const currentYear = new Date().getFullYear();
   const currentYearData = newCustomersArray.filter(data => 
     data.month.startsWith(currentYear.toString())
   );
   const totalNewCustomersThisYear = currentYearData.reduce((sum, data) => sum + data.newCustomers, 0);
-
-  // Calculate average new customers per month
   const avgNewCustomersPerMonth = currentYearData.length > 0 
     ? totalNewCustomersThisYear / currentYearData.length 
     : 0;
 
-  // Calculate new customer revenue (assuming new customers have similar ARPU)
-  const avgArpu = metricsData?.arpu || 0;
-  const newCustomerRevenue = currentNewCustomers * avgArpu;
-
   // Calculate conversion metrics (total customers vs new customers)
-  const totalCustomers = metricsData?.totalCustomers || 0;
-  const conversionRate = totalCustomers > 0 ? (totalNewCustomersThisYear / totalCustomers * 100) : 0;
+  const totalCustomers = metricsData?.uniqueCustomers || 0;
+  const conversionRate = totalCustomers > 0 ? (percentageOfTotalCustomers) : 0;
 
   // Create a map of revenue by month from trends data
   const revenueByMonth = new Map();
@@ -156,9 +167,9 @@ export default function NewSalesSection({ entity, filters }: NewSalesSectionProp
       testId: "metric-total-new-customers",
     },
     {
-      title: "Revenus Nouveaux Clients",
-      value: formatCurrency(newCustomerRevenue),
-      change: `ARPU: ${formatCurrency(avgArpu)}`,
+      title: "Revenus Nouvelles Ventes",
+      value: formatCurrency(totalNewSalesRevenue),
+      change: `Total depuis sales_alez`,
       changeType: "neutral" as const,
       icon: TrendingUp,
       iconBg: "bg-green-100",
@@ -168,7 +179,7 @@ export default function NewSalesSection({ entity, filters }: NewSalesSectionProp
     {
       title: "Part Nouveaux Clients",
       value: `${conversionRate.toFixed(1)}%`,
-      change: "Nouveaux clients / Total clients",
+      change: "Clients nouvelles ventes / Total",
       changeType: "neutral" as const,
       icon: Target,
       iconBg: "bg-purple-100",

@@ -46,10 +46,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/analytics/:entity/new-customers", async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
-      const newCustomerData = await bigQueryService.getNewCustomerTrends(entity);
+      const filters = req.query; // Get filters from query parameters
+      const newCustomerData = await bigQueryService.getNewCustomerTrends(entity, filters);
       res.json(newCustomerData);
     } catch (error) {
       res.status(400).json({ error: "Invalid entity or failed to fetch new customer trends" });
+    }
+  });
+
+  // Get new sales metrics for an entity (from sales_alez table)
+  app.get("/api/analytics/:entity/new-sales", async (req, res) => {
+    try {
+      const entity = entitySchema.parse(req.params.entity);
+      const filters = req.query; // Get filters from query parameters
+      const newSalesData = await bigQueryService.getNewSalesMetrics(entity, filters);
+      res.json(newSalesData);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid entity or failed to fetch new sales metrics" });
     }
   });
 

@@ -185,63 +185,44 @@ export class BigQueryService {
     }
   }
 
-  async getNewCustomerTrends(entity: string) {
+  async getNewCustomerTrends(entity: string, filters: any = {}) {
     this.initializeBigQuery();
     
     let query: string;
     
     if (entity === 'alez') {
+      let whereConditions = ["status = 'Active'"];
+      
+      // Add filter conditions for sales_alez table
+      if (filters.vendeur) {
+        whereConditions.push(`vendor = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`service_plan = '${filters.plan}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`department = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      // Use sales_alez table for new sales data
       query = `
-        WITH first_transactions AS (
-          SELECT 
-            account_id,
-            MIN(DATE(sold_date)) as first_transaction_date
-          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
-          WHERE status = 'Active'
-          GROUP BY account_id
-        ),
-        monthly_new_customers AS (
-          SELECT 
-            FORMAT_DATE('%Y-%m', first_transaction_date) as month,
-            COUNT(DISTINCT account_id) as newCustomers
-          FROM first_transactions
-          GROUP BY month
-          ORDER BY month ASC
-        ),
-        monthly_totals AS (
-          SELECT 
-            FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
-            COUNT(DISTINCT account_id) as totalCustomers,
-            SUM(total) as totalRevenue
-          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
-          WHERE status = 'Active'
-          GROUP BY month
-          ORDER BY month ASC
-        ),
-        new_customer_revenue AS (
-          SELECT 
-            FORMAT_DATE('%Y-%m', pc.sold_date) as month,
-            SUM(pc.total) as newCustomerRevenue
-          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\` pc
-          JOIN first_transactions ft ON pc.account_id = ft.account_id 
-            AND FORMAT_DATE('%Y-%m', pc.sold_date) = FORMAT_DATE('%Y-%m', ft.first_transaction_date)
-          WHERE pc.status = 'Active'
-          GROUP BY month
-          ORDER BY month ASC
-        )
         SELECT 
-          COALESCE(nc.month, mt.month) as month,
-          COALESCE(nc.newCustomers, 0) as newCustomers,
-          COALESCE(mt.totalCustomers, 0) as totalCustomers,
-          COALESCE(ncr.newCustomerRevenue, 0) as newCustomerRevenue,
-          CASE 
-            WHEN mt.totalCustomers > 0 THEN ROUND((nc.newCustomers / mt.totalCustomers) * 100, 1)
-            ELSE 0 
-          END as percentageOfTotal
-        FROM monthly_new_customers nc
-        FULL OUTER JOIN monthly_totals mt ON nc.month = mt.month
-        FULL OUTER JOIN new_customer_revenue ncr ON nc.month = ncr.month
-        ORDER BY month
+          FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
+          COUNT(DISTINCT account_id) as newCustomers,
+          COUNT(*) as newTransactions,
+          SUM(total) as newCustomerRevenue,
+          ROUND(COUNT(DISTINCT account_id) * 100.0 / (
+            SELECT COUNT(DISTINCT account_id) 
+            FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\` 
+            WHERE status = 'Active'
+          ), 1) as percentageOfTotal
+        FROM \`${this.projectId}.sales_alez.sales_consolidated\`
+        WHERE ${whereConditions.join(' AND ')}
+        GROUP BY month
+        ORDER BY month ASC
       `;
     } else {
       return [];
@@ -257,7 +238,7 @@ export class BigQueryService {
       return rows.map(row => ({
         month: row.month,
         newCustomers: parseInt(row.newCustomers),
-        totalCustomers: parseInt(row.totalCustomers),
+        newTransactions: parseInt(row.newTransactions),
         newCustomerRevenue: parseFloat(row.newCustomerRevenue),
         percentageOfTotal: parseFloat(row.percentageOfTotal)
       }));
@@ -353,6 +334,86 @@ export class BigQueryService {
     }
   }
 
+  async getNewSalesMetrics(entity: string, filters: any = {}) {
+    this.initializeBigQuery();
+    
+    if (entity !== 'alez') {
+      return {
+        totalNewCustomers: 0,
+        totalNewSalesRevenue: 0,
+        percentageOfTotalCustomers: 0,
+        avgRevenuePerNewCustomer: 0
+      };
+    }
+
+    try {
+      let whereConditions = ["status = 'Active'"];
+      
+      // Add filter conditions for sales_alez table
+      if (filters.vendeur) {
+        whereConditions.push(`vendor = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`service_plan = '${filters.plan}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`department = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+
+      const query = `
+        WITH new_sales_summary AS (
+          SELECT 
+            COUNT(DISTINCT account_id) as totalNewCustomers,
+            SUM(total) as totalNewSalesRevenue,
+            COUNT(*) as totalNewTransactions
+          FROM \`${this.projectId}.sales_alez.sales_consolidated\`
+          WHERE ${whereConditions.join(' AND ')}
+        ),
+        total_customers AS (
+          SELECT COUNT(DISTINCT account_id) as totalCustomers
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+          WHERE status = 'Active'
+        )
+        SELECT 
+          nss.totalNewCustomers,
+          nss.totalNewSalesRevenue,
+          nss.totalNewTransactions,
+          ROUND(nss.totalNewCustomers * 100.0 / tc.totalCustomers, 1) as percentageOfTotalCustomers,
+          CASE 
+            WHEN nss.totalNewCustomers > 0 THEN nss.totalNewSalesRevenue / nss.totalNewCustomers
+            ELSE 0
+          END as avgRevenuePerNewCustomer
+        FROM new_sales_summary nss
+        CROSS JOIN total_customers tc
+      `;
+
+      const [rows] = await this.bigquery!.query({ query });
+      
+      if (rows.length === 0) {
+        return {
+          totalNewCustomers: 0,
+          totalNewSalesRevenue: 0,
+          percentageOfTotalCustomers: 0,
+          avgRevenuePerNewCustomer: 0
+        };
+      }
+
+      const row = rows[0];
+      return {
+        totalNewCustomers: parseInt(row.totalNewCustomers) || 0,
+        totalNewSalesRevenue: parseFloat(row.totalNewSalesRevenue) || 0,
+        percentageOfTotalCustomers: parseFloat(row.percentageOfTotalCustomers) || 0,
+        avgRevenuePerNewCustomer: parseFloat(row.avgRevenuePerNewCustomer) || 0
+      };
+    } catch (error) {
+      console.error('BigQuery new sales metrics query failed:', error);
+      throw error;
+    }
+  }
+
   async getFilterOptions(entity: string) {
     this.initializeBigQuery();
     
@@ -364,20 +425,31 @@ export class BigQueryService {
     }
 
     try {
-      // Get vendors and plans with more comprehensive data
-      const query = `
+      // Get vendors and plans from both tables for complete filter options
+      const consolidatedQuery = `
         SELECT vendor, service_plan
         FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
         WHERE status = 'Active' 
           AND vendor IS NOT NULL 
-        LIMIT 5000
+        LIMIT 3000
       `;
       
-      const [rows] = await this.bigquery!.query({ query });
+      const salesQuery = `
+        SELECT vendor, service_plan
+        FROM \`${this.projectId}.sales_alez.sales_consolidated\`
+        WHERE status = 'Active' 
+          AND vendor IS NOT NULL 
+        LIMIT 2000
+      `;
       
-      // Extract unique values in JavaScript
-      const vendors = Array.from(new Set(rows.map((row: any) => row.vendor))).sort();
-      const plans = Array.from(new Set(rows.map((row: any) => row.service_plan || 'Plan Inconnu'))).filter(plan => plan && plan.trim()).sort();
+      // Execute both queries in parallel
+      const [consolidatedRows] = await this.bigquery!.query({ query: consolidatedQuery });
+      const [salesRows] = await this.bigquery!.query({ query: salesQuery });
+      
+      // Combine results and extract unique values
+      const allRows = [...consolidatedRows, ...salesRows];
+      const vendors = Array.from(new Set(allRows.map((row: any) => row.vendor))).sort();
+      const plans = Array.from(new Set(allRows.map((row: any) => row.service_plan || 'Plan Inconnu'))).filter(plan => plan && plan.trim()).sort();
 
       return {
         vendors,
