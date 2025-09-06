@@ -4,6 +4,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tool
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { formatCurrency, formatNumber } from "@/lib/formatters";
+import { useIsMobile } from "@/hooks/use-media-query";
 import type { Entity } from "@shared/schema";
 
 interface MonthlyTrendsChartProps {
@@ -12,6 +13,7 @@ interface MonthlyTrendsChartProps {
 
 export default function MonthlyTrendsChart({ entity }: MonthlyTrendsChartProps) {
   const [activeMetric, setActiveMetric] = useState<"transactions" | "revenue">("transactions");
+  const isMobile = useIsMobile();
   
   const { data: trends, isLoading } = useQuery({
     queryKey: ["/api/analytics", entity, "trends"],
@@ -47,7 +49,16 @@ export default function MonthlyTrendsChart({ entity }: MonthlyTrendsChartProps) 
     return date.toLocaleDateString("en-US", { month: "short", year: "numeric" });
   };
 
-  const chartData = (trends as any[])?.map((trend: any) => ({
+  // Filtrer les données selon la taille d'écran
+  const filterDataForMobile = (data: any[]) => {
+    if (!isMobile || !data?.length) return data || [];
+    
+    // Trier par date et prendre les 12 derniers mois
+    const sorted = [...data].sort((a, b) => new Date(a.month + '-01').getTime() - new Date(b.month + '-01').getTime());
+    return sorted.slice(-12);
+  };
+
+  const chartData = filterDataForMobile(trends as any[])?.map((trend: any) => ({
     month: formatMonth(trend.month),
     transactions: trend.transactions,
     revenue: trend.revenue,
