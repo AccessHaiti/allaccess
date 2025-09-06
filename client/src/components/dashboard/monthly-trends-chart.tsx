@@ -51,11 +51,14 @@ export default function MonthlyTrendsChart({ entity }: MonthlyTrendsChartProps) 
 
   // Filtrer les données selon la taille d'écran
   const filterDataForMobile = (data: any[]) => {
-    if (!isMobile || !data?.length) return data || [];
+    if (!data?.length) return [];
     
-    // Trier par date et prendre les 12 derniers mois
+    // Trier par date
     const sorted = [...data].sort((a, b) => new Date(a.month + '-01').getTime() - new Date(b.month + '-01').getTime());
-    return sorted.slice(-12);
+    
+    // Sur mobile : prendre les 12 derniers mois
+    // Sur desktop : tout afficher
+    return isMobile ? sorted.slice(-12) : sorted;
   };
 
   const chartData = filterDataForMobile(trends as any[])?.map((trend: any) => ({
@@ -70,7 +73,9 @@ export default function MonthlyTrendsChart({ entity }: MonthlyTrendsChartProps) 
         <div className="flex items-center justify-between mb-6">
           <div>
             <h3 className="text-lg font-semibold text-foreground">Monthly Trends</h3>
-            <p className="text-sm text-muted-foreground">Transaction volume and revenue over time</p>
+            <p className="text-sm text-muted-foreground">
+              {isMobile ? 'Last 12 months - Mobile view' : 'Complete historical data'}
+            </p>
           </div>
           <div className="flex items-center space-x-2">
             <Button

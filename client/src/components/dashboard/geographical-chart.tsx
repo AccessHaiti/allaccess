@@ -90,7 +90,9 @@ export default function GeographicalChart({ entity }: GeographicalChartProps) {
         <div className="flex items-center justify-between mb-6">
           <div>
             <h3 className="text-lg font-semibold text-foreground">Top Performing Regions</h3>
-            <p className="text-sm text-muted-foreground">Revenue distribution by department</p>
+            <p className="text-sm text-muted-foreground">
+              {isMobile ? 'Top 6 departments - Current year' : 'All departments - Complete data'}
+            </p>
           </div>
           <Button 
             size="sm" 
