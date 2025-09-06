@@ -111,7 +111,7 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
   // Format chart data
   const chartData: ChartData[] = trendsArray.map((trend: any) => ({
     month: trend.month,
-    monthLabel: new Date(trend.month + '-01').toLocaleDateString('fr-FR', { 
+    monthLabel: new Date(trend.month + '-01').toLocaleDateString('en-US', { 
       month: 'short', 
       year: '2-digit' 
     }),
@@ -130,14 +130,14 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
             <div>
               <h3 className="text-lg font-semibold text-foreground">Revenus & Croissance</h3>
               <p className="text-sm text-muted-foreground">
-                Analyse des tendances temporelles | 2023-2025
+                Analyse des tendances temporelles | {trendsArray.length} mois de données
               </p>
             </div>
           </div>
           <div className="flex items-center space-x-4">
-            <span className="text-xs bg-gray-100 px-2 py-1 rounded">32 mois</span>
+            <span className="text-xs bg-gray-100 px-2 py-1 rounded">{trendsArray.length} mois</span>
             <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded font-medium">
-              +134.2% croissance totale
+              +{totalGrowth.toFixed(1)}% croissance totale
             </span>
           </div>
         </div>
@@ -158,7 +158,7 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
 
           <div className="text-center p-4 bg-purple-50 rounded-lg" data-testid="kpi-peak-month">
             <div className="text-2xl font-bold text-purple-600 mb-1">
-              {new Date(peakMonth.month + '-01').toLocaleDateString('fr-FR', { 
+              {new Date(peakMonth.month + '-01').toLocaleDateString('en-US', { 
                 month: 'short', 
                 year: 'numeric' 
               })}
@@ -168,9 +168,11 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
           </div>
 
           <div className="text-center p-4 bg-orange-50 rounded-lg" data-testid="kpi-analysis-period">
-            <div className="text-2xl font-bold text-orange-600 mb-1">32 mois</div>
+            <div className="text-2xl font-bold text-orange-600 mb-1">{trendsArray.length} mois</div>
             <div className="text-sm font-medium text-orange-700 mb-1">Période d'Analyse</div>
-            <div className="text-xs text-muted-foreground">janv. 2023 - août 2025</div>
+            <div className="text-xs text-muted-foreground">
+              {new Date(firstMonth.month + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {new Date(lastMonth.month + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+            </div>
           </div>
         </div>
 
