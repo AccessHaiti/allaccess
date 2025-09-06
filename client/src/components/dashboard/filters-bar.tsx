@@ -93,15 +93,15 @@ export default function FiltersBar({ selectedEntity, onEntityChange, filters, on
   return (
     <div className="bg-gray-50 border-b border-gray-200 px-4 py-3">
       <div className="max-w-7xl mx-auto">
-        <div className="flex items-center space-x-4">
+        <div className="flex flex-col lg:flex-row lg:items-center space-y-3 lg:space-y-0 lg:space-x-4">
           {/* Filter Icon and Label */}
-          <div className="flex items-center space-x-2 text-gray-600">
+          <div className="flex items-center space-x-2 text-gray-600 flex-shrink-0">
             <Filter className="w-4 h-4" />
             <span className="text-sm font-medium">Filtres</span>
           </div>
 
           {/* Filter Dropdowns */}
-          <div className="flex items-center space-x-3 flex-wrap">
+          <div className="flex items-center space-x-2 sm:space-x-3 flex-wrap gap-y-2">
             {filterOptions.map((filter) => {
               const currentValue = filters[filter.id as keyof Filters] || filter.defaultValue;
               
@@ -112,16 +112,16 @@ export default function FiltersBar({ selectedEntity, onEntityChange, filters, on
                     onValueChange={(value) => handleFilterChange(filter.id, value)}
                   >
                     <SelectTrigger 
-                      className={`bg-white border border-gray-200 text-gray-700 text-sm min-w-[140px] h-8 ${
+                      className={`bg-white border border-gray-200 text-gray-700 text-xs sm:text-sm min-w-[120px] sm:min-w-[140px] h-8 ${
                         filters[filter.id as keyof Filters] ? 'ring-2 ring-blue-500 border-blue-500' : ''
                       }`}
                       data-testid={`select-${filter.id}`}
                     >
-                      <div className="flex items-center space-x-2">
-                        <span className="text-sm">{filter.icon}</span>
-                        <span className="text-sm font-medium">{filter.label}</span>
+                      <div className="flex items-center space-x-1 sm:space-x-2">
+                        <span className="text-xs sm:text-sm">{filter.icon}</span>
+                        <span className="text-xs sm:text-sm font-medium truncate">{filter.label}</span>
                       </div>
-                      <ChevronDown className="w-3 h-3 ml-auto" />
+                      <ChevronDown className="w-3 h-3 ml-auto flex-shrink-0" />
                     </SelectTrigger>
                     <SelectContent>
                       {filter.options.map((option) => (
@@ -154,17 +154,17 @@ export default function FiltersBar({ selectedEntity, onEntityChange, filters, on
           </div>
 
           {/* Clear All Filters Button */}
-          <div className="ml-auto flex items-center space-x-2">
+          <div className="flex items-center space-x-2 lg:ml-auto">
             {activeFiltersCount > 0 && (
               <div className="flex items-center space-x-2">
-                <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full font-medium">
+                <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full font-medium flex-shrink-0">
                   {activeFiltersCount} filtre{activeFiltersCount > 1 ? 's' : ''}
                 </span>
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={clearAllFilters}
-                  className="text-sm text-gray-500 hover:text-gray-700 h-7"
+                  className="text-xs sm:text-sm text-gray-500 hover:text-gray-700 h-7 flex-shrink-0"
                   data-testid="button-clear-filters"
                 >
                   Effacer tout

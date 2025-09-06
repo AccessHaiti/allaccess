@@ -43,20 +43,20 @@ export default function DashboardHeader({
     <header className="bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-lg">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-2 sm:space-x-4">
             <div className="flex-shrink-0">
-              <h1 className="text-xl font-bold tracking-tight">HTV Group Analytics</h1>
+              <h1 className="text-lg sm:text-xl font-bold tracking-tight">HTV Group Analytics</h1>
             </div>
-            <div className="hidden md:block">
+            <div className="hidden lg:block">
               <span className="text-blue-100 text-sm">Business Intelligence Dashboard</span>
             </div>
           </div>
           
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-2 sm:space-x-4">
             {/* Entity Selector */}
             <Select value={selectedEntity} onValueChange={onEntityChange}>
               <SelectTrigger 
-                className="bg-white/10 text-white border-white/20 w-40" 
+                className="bg-white/10 text-white border-white/20 w-32 sm:w-40 text-sm" 
                 data-testid="select-entity"
               >
                 <SelectValue />
@@ -72,7 +72,7 @@ export default function DashboardHeader({
             <Button 
               variant="ghost" 
               size="sm"
-              className="bg-white/10 hover:bg-white/20 text-white"
+              className="bg-white/10 hover:bg-white/20 text-white hidden sm:flex"
               onClick={handleExport}
               data-testid="button-export"
             >

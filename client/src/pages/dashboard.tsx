@@ -40,19 +40,19 @@ export default function Dashboard() {
       
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Date Range Info */}
-        <div className="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-4 sm:space-y-0">
+        <div className="mb-8 flex flex-col lg:flex-row lg:items-center lg:justify-between space-y-4 lg:space-y-0">
           <div>
-            <h2 className="text-2xl font-bold text-foreground">Dashboard Overview</h2>
-            <p className="text-muted-foreground mt-1">Real-time analytics and business metrics</p>
+            <h2 className="text-xl sm:text-2xl font-bold text-foreground">Dashboard Overview</h2>
+            <p className="text-muted-foreground mt-1 text-sm sm:text-base">Real-time analytics and business metrics</p>
           </div>
           
-          <div className="flex items-center space-x-4">
+          <div className="flex flex-col sm:flex-row sm:items-center space-y-2 sm:space-y-0 sm:space-x-4">
             <div className="flex items-center space-x-2">
-              <label className="text-sm font-medium text-foreground">Date Range:</label>
+              <label className="text-sm font-medium text-foreground whitespace-nowrap">Date Range:</label>
               <select 
                 value={dateRange}
                 onChange={(e) => setDateRange(e.target.value)}
-                className="border border-border rounded-md px-3 py-2 text-sm bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+                className="border border-border rounded-md px-3 py-2 text-sm bg-card focus:outline-none focus:ring-2 focus:ring-ring w-full sm:w-auto min-w-[120px]"
                 data-testid="select-date-range"
               >
                 <option value="Last 30 Days">Last 30 Days</option>
@@ -64,7 +64,7 @@ export default function Dashboard() {
             </div>
             <div className="flex items-center space-x-2 text-sm text-muted-foreground">
               <i className="w-4 h-4">📅</i>
-              <span data-testid="text-current-date-range">Jan 1, 2024 - Jan 31, 2024</span>
+              <span data-testid="text-current-date-range" className="hidden sm:inline">Jan 1, 2024 - Jan 31, 2024</span>
             </div>
           </div>
         </div>
@@ -101,13 +101,13 @@ export default function Dashboard() {
         </div>
 
         {/* Charts Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 lg:gap-8 mb-8">
           <MonthlyTrendsChart entity={selectedEntity} />
           <GeographicalChart entity={selectedEntity} />
         </div>
 
         {/* Detailed Analytics Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 lg:gap-8">
           <TopCitiesTable entity={selectedEntity} />
           <QuickStatsSidebar entity={selectedEntity} />
         </div>

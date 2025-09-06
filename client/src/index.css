@@ -107,3 +107,34 @@
     @apply font-sans antialiased bg-background text-foreground;
   }
 }
+
+/* Responsive utilities */
+@media (max-width: 640px) {
+  .container {
+    @apply px-4;
+  }
+  
+  /* Smaller cards on mobile */
+  .card-mobile {
+    @apply p-3;
+  }
+  
+  /* Hide certain elements on mobile */
+  .hide-mobile {
+    @apply hidden sm:block;
+  }
+  
+  /* Show only on mobile */
+  .show-mobile {
+    @apply block sm:hidden;
+  }
+  
+  /* Responsive tables */
+  .table-responsive {
+    @apply overflow-x-auto;
+  }
+  
+  .table-responsive table {
+    @apply min-w-full text-sm;
+  }
+}

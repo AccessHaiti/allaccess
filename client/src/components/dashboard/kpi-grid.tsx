@@ -15,7 +15,7 @@ export default function KPIGrid({ entity }: KPIGridProps) {
 
   if (isLoading) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-8">
         {Array.from({ length: 4 }).map((_, i) => (
           <Card key={i} className="animate-pulse">
             <CardContent className="p-6">
@@ -35,10 +35,12 @@ export default function KPIGrid({ entity }: KPIGridProps) {
     );
   }
 
+  const metricsData = metrics as any;
+  
   const kpiCards = [
     {
       title: "Total Transactions",
-      value: formatNumber(metrics.totalTransactions),
+      value: formatNumber(metricsData?.totalTransactions || 0),
       change: "+12.5% from last month",
       changeType: "positive" as const,
       icon: Activity,
@@ -48,7 +50,7 @@ export default function KPIGrid({ entity }: KPIGridProps) {
     },
     {
       title: "Total Revenue",
-      value: formatCurrency(metrics.totalRevenue),
+      value: formatCurrency(metricsData?.totalRevenue || 0),
       change: "+8.3% from last month",
       changeType: "positive" as const,
       icon: DollarSign,
@@ -58,7 +60,7 @@ export default function KPIGrid({ entity }: KPIGridProps) {
     },
     {
       title: "Unique Customers",
-      value: formatNumber(metrics.uniqueCustomers),
+      value: formatNumber(metricsData?.uniqueCustomers || 0),
       change: "+15.2% from last month",
       changeType: "positive" as const,
       icon: Users,
@@ -68,7 +70,7 @@ export default function KPIGrid({ entity }: KPIGridProps) {
     },
     {
       title: "ARPU",
-      value: formatCurrency(metrics.arpu),
+      value: formatCurrency(metricsData?.arpu || 0),
       change: "-2.1% from last month",
       changeType: "negative" as const,
       icon: TrendingUp,

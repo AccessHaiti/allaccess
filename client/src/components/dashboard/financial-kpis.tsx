@@ -199,7 +199,7 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
         </div>
 
         {/* KPI Grid */}
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
           {kpis.map((kpi) => {
             const IconComponent = kpi.icon;
             
@@ -214,10 +214,10 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
                   </div>
                   
                   <div className="mb-2">
-                    <div className="text-xl font-bold text-foreground">{kpi.value}</div>
+                    <div className="text-lg sm:text-xl font-bold text-foreground break-all">{kpi.value}</div>
                   </div>
                   
-                  <div className="text-xs text-muted-foreground mb-2 line-clamp-2">
+                  <div className="text-xs text-muted-foreground mb-2 line-clamp-3 sm:line-clamp-2">
                     {kpi.subtitle}
                   </div>
                   
@@ -244,7 +244,7 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
         </div>
 
         {/* Additional KPIs Row */}
-        <div className="grid grid-cols-3 gap-4 mt-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mt-4">
           <Card className="border-l-4 border-l-blue-200" data-testid="kpi-alez-14">
             <CardContent className="p-4">
               <div className="flex items-center space-x-2 mb-2">
