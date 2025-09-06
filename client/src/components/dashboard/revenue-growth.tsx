@@ -142,39 +142,41 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
           </div>
         </div>
 
-        {/* KPI Cards */}
-        <div className="grid grid-cols-4 gap-4 mb-6">
-          <div className="text-center p-4 bg-green-50 rounded-lg" data-testid="kpi-growth-total">
-            <div className="text-2xl font-bold text-green-600 mb-1">+{totalGrowth.toFixed(1)}%</div>
-            <div className="text-sm font-medium text-green-700 mb-1">Croissance Totale</div>
-            <div className="text-xs text-muted-foreground">Sur 32 mois</div>
-          </div>
-
-          <div className="text-center p-4 bg-blue-50 rounded-lg" data-testid="kpi-growth-monthly">
-            <div className="text-2xl font-bold text-blue-600 mb-1">+{monthlyAvgGrowth.toFixed(1)}%</div>
-            <div className="text-sm font-medium text-blue-700 mb-1">Croissance Mensuelle Moy.</div>
-            <div className="text-xs text-muted-foreground">Par mois en moyenne</div>
-          </div>
-
-          <div className="text-center p-4 bg-purple-50 rounded-lg" data-testid="kpi-peak-month">
-            <div className="text-2xl font-bold text-purple-600 mb-1">
-              {new Date(peakMonth.month + '-01').toLocaleDateString('en-US', { 
-                month: 'short', 
-                year: 'numeric' 
-              })}
+        {/* KPI Cards - Hidden per user request */}
+        {false && (
+          <div className="grid grid-cols-4 gap-4 mb-6">
+            <div className="text-center p-4 bg-green-50 rounded-lg" data-testid="kpi-growth-total">
+              <div className="text-2xl font-bold text-green-600 mb-1">+{totalGrowth.toFixed(1)}%</div>
+              <div className="text-sm font-medium text-green-700 mb-1">Croissance Totale</div>
+              <div className="text-xs text-muted-foreground">Sur 32 mois</div>
             </div>
-            <div className="text-sm font-medium text-purple-700 mb-1">Pic de Performance</div>
-            <div className="text-xs text-muted-foreground">{formatCurrency(peakMonth.revenue)}</div>
-          </div>
 
-          <div className="text-center p-4 bg-orange-50 rounded-lg" data-testid="kpi-analysis-period">
-            <div className="text-2xl font-bold text-orange-600 mb-1">{trendsArray.length} mois</div>
-            <div className="text-sm font-medium text-orange-700 mb-1">Période d'Analyse</div>
-            <div className="text-xs text-muted-foreground">
-              {new Date(firstMonth.month + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {new Date(lastMonth.month + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+            <div className="text-center p-4 bg-blue-50 rounded-lg" data-testid="kpi-growth-monthly">
+              <div className="text-2xl font-bold text-blue-600 mb-1">+{monthlyAvgGrowth.toFixed(1)}%</div>
+              <div className="text-sm font-medium text-blue-700 mb-1">Croissance Mensuelle Moy.</div>
+              <div className="text-xs text-muted-foreground">Par mois en moyenne</div>
+            </div>
+
+            <div className="text-center p-4 bg-purple-50 rounded-lg" data-testid="kpi-peak-month">
+              <div className="text-2xl font-bold text-purple-600 mb-1">
+                {new Date(peakMonth.month + '-01').toLocaleDateString('en-US', { 
+                  month: 'short', 
+                  year: 'numeric' 
+                })}
+              </div>
+              <div className="text-sm font-medium text-purple-700 mb-1">Pic de Performance</div>
+              <div className="text-xs text-muted-foreground">{formatCurrency(peakMonth.revenue)}</div>
+            </div>
+
+            <div className="text-center p-4 bg-orange-50 rounded-lg" data-testid="kpi-analysis-period">
+              <div className="text-2xl font-bold text-orange-600 mb-1">{trendsArray.length} mois</div>
+              <div className="text-sm font-medium text-orange-700 mb-1">Période d'Analyse</div>
+              <div className="text-xs text-muted-foreground">
+                {new Date(firstMonth.month + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {new Date(lastMonth.month + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Section Title */}
         <div className="flex items-center space-x-2 mb-4">
