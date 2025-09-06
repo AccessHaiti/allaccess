@@ -69,7 +69,7 @@ export class BigQueryService {
       
       // Add filter conditions
       if (filters.vendeur) {
-        whereConditions.push(`vendor = '${filters.vendeur}'`);
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
       }
       if (filters.plan) {
         whereConditions.push(`service_plan = '${filters.plan}'`);
@@ -139,7 +139,7 @@ export class BigQueryService {
       
       // Add filter conditions
       if (filters.vendeur) {
-        whereConditions.push(`vendor = '${filters.vendeur}'`);
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
       }
       if (filters.plan) {
         whereConditions.push(`service_plan = '${filters.plan}'`);
@@ -193,9 +193,9 @@ export class BigQueryService {
     if (entity === 'alez') {
       let whereConditions = ["status = 'Active'"];
       
-      // Add filter conditions for sales_alez table
+      // Add filter conditions for sales_alez table  
       if (filters.vendeur) {
-        whereConditions.push(`vendor = '${filters.vendeur}'`);
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
       }
       if (filters.plan) {
         whereConditions.push(`service_plan = '${filters.plan}'`);
@@ -213,14 +213,15 @@ export class BigQueryService {
           FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
           COUNT(DISTINCT account_id) as newCustomers,
           COUNT(*) as newTransactions,
-          SUM(total) as newCustomerRevenue,
+          SUM(plan_value) as newCustomerRevenue,
           ROUND(COUNT(DISTINCT account_id) * 100.0 / (
             SELECT COUNT(DISTINCT account_id) 
             FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\` 
             WHERE status = 'Active'
           ), 1) as percentageOfTotal
         FROM \`${this.projectId}.prepaid_alez.sales_alez\`
-        WHERE ${whereConditions.join(' AND ')}
+        WHERE 1=1
+        ${whereConditions.length > 0 ? 'AND ' + whereConditions.join(' AND ') : ''}
         GROUP BY month
         ORDER BY month ASC
       `;
@@ -351,7 +352,7 @@ export class BigQueryService {
       
       // Add filter conditions for sales_alez table
       if (filters.vendeur) {
-        whereConditions.push(`vendor = '${filters.vendeur}'`);
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
       }
       if (filters.plan) {
         whereConditions.push(`service_plan = '${filters.plan}'`);
@@ -367,10 +368,11 @@ export class BigQueryService {
         WITH new_sales_summary AS (
           SELECT 
             COUNT(DISTINCT account_id) as totalNewCustomers,
-            SUM(total) as totalNewSalesRevenue,
+            SUM(plan_value) as totalNewSalesRevenue,
             COUNT(*) as totalNewTransactions
           FROM \`${this.projectId}.prepaid_alez.sales_alez\`
-          WHERE ${whereConditions.join(' AND ')}
+          WHERE 1=1
+          ${whereConditions.length > 0 ? 'AND ' + whereConditions.join(' AND ') : ''}
         ),
         total_customers AS (
           SELECT COUNT(DISTINCT account_id) as totalCustomers
@@ -435,10 +437,10 @@ export class BigQueryService {
       `;
       
       const salesQuery = `
-        SELECT vendor, service_plan
+        SELECT sold_by as vendor, service_plan
         FROM \`${this.projectId}.prepaid_alez.sales_alez\`
         WHERE status = 'Active' 
-          AND vendor IS NOT NULL 
+          AND sold_by IS NOT NULL 
         LIMIT 2000
       `;
       
