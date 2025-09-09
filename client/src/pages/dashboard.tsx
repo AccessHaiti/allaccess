@@ -15,6 +15,7 @@ import RegionalPerformance from "@/components/dashboard/regional-performance";
 import DepartmentComparisonChart from "@/components/dashboard/department-comparison-chart";
 import RegionComparisonChart from "@/components/dashboard/region-comparison-chart";
 import TopCitiesTable from "@/components/dashboard/top-cities-table";
+import TopPlansTable from "@/components/dashboard/top-plans-table";
 import QuickStatsSidebar from "@/components/dashboard/quick-stats-sidebar";
 import NewSalesSection from "@/components/dashboard/new-sales-section";
 import type { Entity, Filters } from "@shared/schema";
@@ -126,6 +127,7 @@ export default function Dashboard() {
         {/* Detailed Analytics Section */}
         <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 lg:gap-8">
           <TopCitiesTable entity={selectedEntity} />
+          <TopPlansTable entity={selectedEntity} />
           <QuickStatsSidebar entity={selectedEntity} />
         </div>
       </main>
