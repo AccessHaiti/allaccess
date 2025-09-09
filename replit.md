@@ -7,6 +7,7 @@ This is a web-based analytics dashboard for the HTV Group, specifically designed
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
+Number formatting preference: English format (1,999.00) with comma thousands separator and dot decimal separator.
 
 ## System Architecture
 
@@ -23,11 +24,46 @@ Currently, the storage layer is implemented with an in-memory storage adapter fo
 ### Data Visualization
 The application uses Recharts for creating interactive data visualizations including line charts for trends, bar charts for geographical data, and various chart types for different analytics views. Charts are responsive and include tooltips, legends, and interactive features for better user experience.
 
+**Enhanced Chart Features:**
+- **Responsive Data Filtering**: Mobile displays last 12 months only, desktop shows complete historical data
+- **Improved Readability**: Abbreviated number formats ($1.5M, 25.3K), inclined axis labels, optimized spacing
+- **Chart Sizing**: Increased height (h-96) with proper margins for mobile touch interaction
+- **Number Formatting**: Consistent English format (1,999.00) across all charts and tooltips
+
 ### Development and Build System
 The project uses a monorepo structure with shared types and schemas between frontend and backend. TypeScript is used throughout for type safety, with path aliases configured for clean imports. The build system supports both development and production modes, with Vite handling frontend builds and esbuild for backend compilation.
 
 ### Component Architecture
 The UI components are organized in a hierarchical structure with reusable base components from shadcn/ui, specialized dashboard components for analytics views, and page-level components that compose the overall user experience. Components are designed to be responsive and accessible, with proper loading states, error handling, and user feedback mechanisms.
+
+**Recent Enhancements:**
+- **Embla Carousel Implementation**: KPIs Financiers with 3 thematic slides for better mobile UX
+- **Mobile-Optimized Filters**: Sheet component with horizontal scroll chips for touch interfaces
+- **Month-to-Date (MTD) Performance**: Equitable period comparison (current month to-date vs same period previous month)
+- **Responsive Hook**: useMediaQuery for detecting mobile vs desktop breakpoints
+- **Enhanced Typography**: Adaptive text sizes (larger on mobile, compact on desktop)
+
+## Key Features
+
+### Analytics Capabilities
+- **Complete Metrics**: Total transactions, revenue, customers, ARPU calculations
+- **Monthly Trends**: Historical data visualization with responsive filtering
+- **Geographical Analysis**: Revenue distribution by departments and cities
+- **New Customer Tracking**: Monthly acquisition trends from sales_alez table
+- **Month-to-Date Performance**: Equitable period comparisons with percentage changes
+
+### User Interface
+- **Responsive Design**: Mobile-first approach with adaptive data display
+- **Interactive Charts**: Touch-optimized with zoom, pan, and tooltip interactions
+- **Carousel Navigation**: Swipe-enabled KPI browsing with visual indicators
+- **Filter System**: Dynamic filtering by vendor, plan, department, city, and period
+- **Real-time Updates**: Live data refresh with loading states and error handling
+
+### Data Processing
+- **BigQuery Integration**: Direct connection to Google Cloud analytics database
+- **Smart Caching**: TanStack Query for efficient data fetching and cache management
+- **Number Formatting**: Consistent English format (1,999.00) with abbreviated displays
+- **Date Calculations**: Precise MTD logic with timezone-aware comparisons
 
 ## External Dependencies
 
@@ -63,3 +99,38 @@ The UI components are organized in a hierarchical structure with reusable base c
 - **connect-pg-simple**: PostgreSQL session store for Express sessions (configured but not actively used in current implementation)
 
 The application is designed to be scalable and maintainable, with clear separation of concerns, type safety, and modern development practices throughout the stack.
+
+## Recent Updates
+
+### September 2025 - Major Analytics Enhancements
+
+**Month-to-Date (MTD) Performance Analysis:**
+- Implemented equitable period comparison logic
+- Added `/api/analytics/:entity/mtd-performance` endpoint
+- BigQuery queries with date filtering for fair comparison (e.g., Sept 1-9 vs Aug 1-9)
+- Enhanced UI showing both current and previous period values
+- Real-time calculation of daily averages based on actual days elapsed
+
+**Responsive Chart Optimization:**
+- Mobile charts show last 12 months only for better readability
+- Desktop charts display complete historical dataset
+- Geographic charts limited to top 6 departments on mobile
+- Automatic data filtering based on screen size detection
+
+**User Experience Improvements:**
+- Number formatting standardized to English format (1,999.00) across entire application
+- Chart readability enhanced with abbreviated formats ($1.5M, 25.3K)
+- Mobile-first carousel implementation for KPIs with touch gestures
+- Improved axis labels with inclined text to prevent overlap
+
+**Technical Implementation:**
+- Created `useMediaQuery` and `useIsMobile` hooks for responsive behavior
+- Enhanced BigQuery service with MTD-specific queries
+- Improved chart spacing and typography for mobile devices
+- Added comprehensive error handling for MTD data fetching
+
+**Data Sources:**
+- Primary: `prepaid_alez.prepaid_consolidated` for global metrics
+- Secondary: `prepaid_alez.sales_alez` for new sales analytics
+- MTD calculations use precise date extraction with `EXTRACT()` functions
+- All data displayed in English number format for consistency
