@@ -111,16 +111,21 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
 
   // Format chart data using already filtered data
   const chartData: ChartData[] = trendsArray
-    .map((trend: any) => ({
-    month: trend.month,
-    monthLabel: new Date(trend.month + '-01').toLocaleDateString('en-US', { 
-      month: 'short', 
-      year: '2-digit' 
-    }),
-    transactions: trend.transactions, // Exact figures
-    revenue: trend.revenue, // Exact figures
-    customers: trend.uniqueCustomers || trend.customers // Exact figures
-  }));
+    .map((trend: any) => {
+      // Parse the month string (e.g., '2024-01' -> January 2024)
+      const [year, monthNum] = trend.month.split('-');
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
+                         'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const monthLabel = `${monthNames[parseInt(monthNum) - 1]} ${year.slice(-2)}`;
+      
+      return {
+        month: trend.month,
+        monthLabel: monthLabel,
+        transactions: trend.transactions, // Exact figures
+        revenue: trend.revenue, // Exact figures
+        customers: trend.uniqueCustomers || trend.customers // Exact figures
+      };
+    });
 
   return (
     <Card data-testid="card-revenue-growth">
