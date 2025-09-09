@@ -8,15 +8,23 @@ interface SalesToDateProps {
   entity: Entity;
 }
 
+interface ServiceSalesData {
+  service: string;
+  revenueActual: number;
+  revenueTarget: number;
+  subscriptionsActual: number;
+  subscriptionsTarget: number;
+  revenuePercentage: number;
+  subscriptionsPercentage: number;
+  growth: number;
+}
+
 interface SalesData {
-  subscriptionSales: number;
-  cashSales: number;
-  totalSales: number;
-  subscriptionCount: number;
-  cashCount: number;
-  totalCount: number;
-  subscriptionGrowth: number;
-  cashGrowth: number;
+  services: ServiceSalesData[];
+  totalRevenue: number;
+  totalSubscriptions: number;
+  totalRevenueTarget: number;
+  totalSubscriptionsTarget: number;
 }
 
 export default function SalesToDate({ entity }: SalesToDateProps) {
@@ -48,14 +56,72 @@ export default function SalesToDate({ entity }: SalesToDateProps) {
 
   // Mock data for demonstration - replace with real data from API
   const data: SalesData = {
-    subscriptionSales: 145670.85,
-    cashSales: 89432.40,
-    totalSales: 235103.25,
-    subscriptionCount: 1847,
-    cashCount: 892,
-    totalCount: 2739,
-    subscriptionGrowth: 12.4,
-    cashGrowth: -3.2
+    services: [
+      {
+        service: "Air Filter",
+        revenueActual: 2446.53,
+        revenueTarget: 5000,
+        subscriptionsActual: 44,
+        subscriptionsTarget: 100,
+        revenuePercentage: 48.9,
+        subscriptionsPercentage: 44.0,
+        growth: 12.5
+      },
+      {
+        service: "Fiber",
+        revenueActual: 1786.11,
+        revenueTarget: 4000,
+        subscriptionsActual: 39,
+        subscriptionsTarget: 80,
+        revenuePercentage: 44.7,
+        subscriptionsPercentage: 48.8,
+        growth: -5.2
+      },
+      {
+        service: "LTE",
+        revenueActual: 4551.06,
+        revenueTarget: 4500,
+        subscriptionsActual: 125,
+        subscriptionsTarget: 120,
+        revenuePercentage: 101.1,
+        subscriptionsPercentage: 104.2,
+        growth: 18.7
+      },
+      {
+        service: "TV",
+        revenueActual: 1079.50,
+        revenueTarget: 5000,
+        subscriptionsActual: 256,
+        subscriptionsTarget: 400,
+        revenuePercentage: 21.6,
+        subscriptionsPercentage: 64.0,
+        growth: -8.3
+      },
+      {
+        service: "Young Line",
+        revenueActual: 0,
+        revenueTarget: 3000,
+        subscriptionsActual: 0,
+        subscriptionsTarget: 50,
+        revenuePercentage: 0,
+        subscriptionsPercentage: 0,
+        growth: 0
+      },
+      {
+        service: "Xiaomi",
+        revenueActual: 15.00,
+        revenueTarget: 2000,
+        subscriptionsActual: 1,
+        subscriptionsTarget: 30,
+        revenuePercentage: 0.8,
+        subscriptionsPercentage: 3.3,
+        growth: -45.6
+      }
+    ],
+    totalRevenue: 9878.20,
+    totalSubscriptions: 465,
+    totalRevenueTarget: 23500,
+    totalSubscriptionsTarget: 780
   };
 
   const currentMonth = new Date().toLocaleDateString('en-US', { 
@@ -77,177 +143,150 @@ export default function SalesToDate({ entity }: SalesToDateProps) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          
-          {/* Subscription Sales Card */}
-          <div className="bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-950 dark:to-blue-900 rounded-lg p-6 border border-blue-200 dark:border-blue-800">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center space-x-3">
-                <div className="bg-blue-600 p-3 rounded-full">
-                  <CreditCard className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-blue-900 dark:text-blue-100">
-                    Subscription Sales
-                  </h3>
-                  <p className="text-sm text-blue-600 dark:text-blue-300">
-                    Recurring revenue
-                  </p>
-                </div>
+        {/* Services Performance Table */}
+        <div className="space-y-6">
+          {/* Header Stats */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+            <div className="bg-blue-50 dark:bg-blue-950 rounded-lg p-4 text-center">
+              <div className="text-2xl font-bold text-blue-600" data-testid="total-revenue">
+                {formatCurrency(data.totalRevenue)}
               </div>
-              <div className={`flex items-center space-x-1 px-2 py-1 rounded-full text-xs font-medium ${
-                data.subscriptionGrowth >= 0 
-                  ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' 
-                  : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
-              }`}>
-                <TrendingUp className={`w-3 h-3 ${data.subscriptionGrowth < 0 ? 'rotate-180' : ''}`} />
-                <span>{data.subscriptionGrowth > 0 ? '+' : ''}{data.subscriptionGrowth}%</span>
+              <div className="text-sm text-blue-600">Total Revenue</div>
+              <div className="text-xs text-muted-foreground mt-1">
+                Target: {formatCurrency(data.totalRevenueTarget)}
               </div>
             </div>
-            
-            <div className="space-y-4">
-              <div>
-                <div className="text-3xl font-bold text-blue-900 dark:text-blue-100" data-testid="subscription-sales-amount">
-                  {formatCurrency(data.subscriptionSales)}
-                </div>
-                <div className="text-sm text-blue-600 dark:text-blue-300 mt-1">
-                  Total subscription revenue
-                </div>
+            <div className="bg-green-50 dark:bg-green-950 rounded-lg p-4 text-center">
+              <div className="text-2xl font-bold text-green-600" data-testid="total-subscriptions">
+                {data.totalSubscriptions}
               </div>
-              
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="text-2xl font-bold text-blue-800 dark:text-blue-200" data-testid="subscription-sales-count">
-                    {data.subscriptionCount.toLocaleString()}
-                  </div>
-                  <div className="text-xs text-blue-600 dark:text-blue-400">
-                    Transactions
-                  </div>
-                </div>
-                <div>
-                  <div className="text-lg font-semibold text-blue-800 dark:text-blue-200">
-                    {formatCurrency(data.subscriptionSales / data.subscriptionCount)}
-                  </div>
-                  <div className="text-xs text-blue-600 dark:text-blue-400">
-                    Avg per transaction
-                  </div>
-                </div>
+              <div className="text-sm text-green-600">Total Subscriptions</div>
+              <div className="text-xs text-muted-foreground mt-1">
+                Target: {data.totalSubscriptionsTarget}
               </div>
-
-              {/* Progress bar showing subscription vs total */}
-              <div className="mt-4">
-                <div className="flex justify-between text-xs text-blue-600 dark:text-blue-400 mb-1">
-                  <span>Share of total sales</span>
-                  <span>{Math.round((data.subscriptionSales / data.totalSales) * 100)}%</span>
-                </div>
-                <div className="w-full bg-blue-200 dark:bg-blue-800 rounded-full h-2">
-                  <div 
-                    className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                    style={{ width: `${(data.subscriptionSales / data.totalSales) * 100}%` }}
-                  ></div>
-                </div>
+            </div>
+            <div className="bg-orange-50 dark:bg-orange-950 rounded-lg p-4 text-center">
+              <div className="text-2xl font-bold text-orange-600">
+                {Math.round((data.totalRevenue / data.totalRevenueTarget) * 100)}%
               </div>
+              <div className="text-sm text-orange-600">Revenue Progress</div>
+            </div>
+            <div className="bg-purple-50 dark:bg-purple-950 rounded-lg p-4 text-center">
+              <div className="text-2xl font-bold text-purple-600">
+                {Math.round((data.totalSubscriptions / data.totalSubscriptionsTarget) * 100)}%
+              </div>
+              <div className="text-sm text-purple-600">Subscription Progress</div>
             </div>
           </div>
 
-          {/* Cash Sales Card */}
-          <div className="bg-gradient-to-br from-green-50 to-green-100 dark:from-green-950 dark:to-green-900 rounded-lg p-6 border border-green-200 dark:border-green-800">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center space-x-3">
-                <div className="bg-green-600 p-3 rounded-full">
-                  <Banknote className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-green-900 dark:text-green-100">
-                    Cash Sales
+          {/* Services Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            {data.services.map((service) => (
+              <div 
+                key={service.service}
+                className="bg-muted/30 rounded-lg p-6 border border-border hover:bg-muted/50 transition-colors"
+                data-testid={`service-card-${service.service.toLowerCase().replace(' ', '-')}`}
+              >
+                {/* Service Header */}
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-semibold text-foreground">
+                    {service.service}
                   </h3>
-                  <p className="text-sm text-green-600 dark:text-green-300">
-                    One-time payments
-                  </p>
-                </div>
-              </div>
-              <div className={`flex items-center space-x-1 px-2 py-1 rounded-full text-xs font-medium ${
-                data.cashGrowth >= 0 
-                  ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' 
-                  : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
-              }`}>
-                <TrendingUp className={`w-3 h-3 ${data.cashGrowth < 0 ? 'rotate-180' : ''}`} />
-                <span>{data.cashGrowth > 0 ? '+' : ''}{data.cashGrowth}%</span>
-              </div>
-            </div>
-            
-            <div className="space-y-4">
-              <div>
-                <div className="text-3xl font-bold text-green-900 dark:text-green-100" data-testid="cash-sales-amount">
-                  {formatCurrency(data.cashSales)}
-                </div>
-                <div className="text-sm text-green-600 dark:text-green-300 mt-1">
-                  Total cash revenue
-                </div>
-              </div>
-              
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="text-2xl font-bold text-green-800 dark:text-green-200" data-testid="cash-sales-count">
-                    {data.cashCount.toLocaleString()}
-                  </div>
-                  <div className="text-xs text-green-600 dark:text-green-400">
-                    Transactions
+                  <div className={`flex items-center space-x-1 px-2 py-1 rounded-full text-xs font-medium ${
+                    service.growth >= 0 
+                      ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' 
+                      : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+                  }`}>
+                    <TrendingUp className={`w-3 h-3 ${service.growth < 0 ? 'rotate-180' : ''}`} />
+                    <span>{service.growth > 0 ? '+' : ''}{service.growth}%</span>
                   </div>
                 </div>
-                <div>
-                  <div className="text-lg font-semibold text-green-800 dark:text-green-200">
-                    {formatCurrency(data.cashSales / data.cashCount)}
-                  </div>
-                  <div className="text-xs text-green-600 dark:text-green-400">
-                    Avg per transaction
-                  </div>
-                </div>
-              </div>
 
-              {/* Progress bar showing cash vs total */}
-              <div className="mt-4">
-                <div className="flex justify-between text-xs text-green-600 dark:text-green-400 mb-1">
-                  <span>Share of total sales</span>
-                  <span>{Math.round((data.cashSales / data.totalSales) * 100)}%</span>
+                {/* Revenue Section */}
+                <div className="mb-4">
+                  <div className="flex items-center space-x-2 mb-2">
+                    <CreditCard className="w-4 h-4 text-blue-600" />
+                    <span className="text-sm font-medium text-foreground">Revenue</span>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center">
+                      <span className="text-lg font-bold text-foreground" data-testid={`revenue-actual-${service.service.toLowerCase().replace(' ', '-')}`}>
+                        {formatCurrency(service.revenueActual)}
+                      </span>
+                      <span className="text-sm text-muted-foreground">
+                        / {formatCurrency(service.revenueTarget)}
+                      </span>
+                    </div>
+                    <div className="w-full bg-gray-200 rounded-full h-2">
+                      <div 
+                        className={`h-2 rounded-full transition-all duration-300 ${
+                          service.revenuePercentage >= 100 ? 'bg-green-500' : 
+                          service.revenuePercentage >= 75 ? 'bg-orange-500' : 'bg-red-500'
+                        }`}
+                        style={{ width: `${Math.min(service.revenuePercentage, 100)}%` }}
+                      ></div>
+                    </div>
+                    <div className="text-right text-sm text-muted-foreground">
+                      {Math.round(service.revenuePercentage)}%
+                    </div>
+                  </div>
                 </div>
-                <div className="w-full bg-green-200 dark:bg-green-800 rounded-full h-2">
-                  <div 
-                    className="bg-green-600 h-2 rounded-full transition-all duration-300"
-                    style={{ width: `${(data.cashSales / data.totalSales) * 100}%` }}
-                  ></div>
+
+                {/* Subscriptions Section */}
+                <div>
+                  <div className="flex items-center space-x-2 mb-2">
+                    <Banknote className="w-4 h-4 text-green-600" />
+                    <span className="text-sm font-medium text-foreground">Subscriptions</span>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center">
+                      <span className="text-lg font-bold text-foreground" data-testid={`subscriptions-actual-${service.service.toLowerCase().replace(' ', '-')}`}>
+                        {service.subscriptionsActual}
+                      </span>
+                      <span className="text-sm text-muted-foreground">
+                        / {service.subscriptionsTarget}
+                      </span>
+                    </div>
+                    <div className="w-full bg-gray-200 rounded-full h-2">
+                      <div 
+                        className={`h-2 rounded-full transition-all duration-300 ${
+                          service.subscriptionsPercentage >= 100 ? 'bg-green-500' : 
+                          service.subscriptionsPercentage >= 75 ? 'bg-orange-500' : 'bg-red-500'
+                        }`}
+                        style={{ width: `${Math.min(service.subscriptionsPercentage, 100)}%` }}
+                      ></div>
+                    </div>
+                    <div className="text-right text-sm text-muted-foreground">
+                      {Math.round(service.subscriptionsPercentage)}%
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
+            ))}
           </div>
         </div>
 
-        {/* Combined Summary */}
+        {/* Performance Summary */}
         <div className="mt-6 pt-6 border-t border-border">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-            <div className="bg-muted/30 rounded-lg p-4">
-              <div className="text-2xl font-bold text-foreground" data-testid="total-sales-amount">
-                {formatCurrency(data.totalSales)}
+          <h4 className="text-lg font-semibold text-foreground mb-4">Service Performance Summary</h4>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-green-50 dark:bg-green-950 rounded-lg p-4 text-center">
+              <div className="text-xl font-bold text-green-600">
+                {data.services.filter(s => s.revenuePercentage >= 100).length}
               </div>
-              <div className="text-sm text-muted-foreground">Total Sales</div>
+              <div className="text-sm text-green-600">Services Above Revenue Target</div>
             </div>
-            <div className="bg-muted/30 rounded-lg p-4">
-              <div className="text-2xl font-bold text-foreground" data-testid="total-sales-count">
-                {data.totalCount.toLocaleString()}
+            <div className="bg-blue-50 dark:bg-blue-950 rounded-lg p-4 text-center">
+              <div className="text-xl font-bold text-blue-600">
+                {data.services.filter(s => s.subscriptionsPercentage >= 100).length}
               </div>
-              <div className="text-sm text-muted-foreground">Total Transactions</div>
+              <div className="text-sm text-blue-600">Services Above Subscription Target</div>
             </div>
-            <div className="bg-muted/30 rounded-lg p-4">
-              <div className="text-2xl font-bold text-foreground">
-                {formatCurrency(data.totalSales / data.totalCount)}
+            <div className="bg-orange-50 dark:bg-orange-950 rounded-lg p-4 text-center">
+              <div className="text-xl font-bold text-orange-600">
+                {formatCurrency(data.totalRevenue / data.totalSubscriptions)}
               </div>
-              <div className="text-sm text-muted-foreground">Average Transaction</div>
-            </div>
-            <div className="bg-muted/30 rounded-lg p-4">
-              <div className="text-2xl font-bold text-blue-600">
-                {Math.round((data.subscriptionSales / data.totalSales) * 100)}%
-              </div>
-              <div className="text-sm text-muted-foreground">Subscription Mix</div>
+              <div className="text-sm text-orange-600">Average Revenue per Subscription</div>
             </div>
           </div>
         </div>
