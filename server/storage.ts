@@ -8,6 +8,7 @@ export interface IStorage {
   getCompleteMetrics(entity: Entity, filters?: any): Promise<AnalyticsMetrics>;
   getMonthlyTrends(entity: Entity, filters?: any): Promise<MonthlyTrend[]>;
   getGeographicalData(entity: Entity, filters?: any): Promise<GeographicalData[]>;
+  getPlanData(entity: Entity): Promise<any[]>;
   getCityTrends(entity: Entity): Promise<any[]>;
   getDepartmentTrends(entity: Entity): Promise<any[]>;
   getRegionTrends(entity: Entity): Promise<any[]>;
@@ -136,6 +137,32 @@ export class MemStorage implements IStorage {
     };
 
     return baseGeoData[entity];
+  }
+
+  async getPlanData(entity: Entity): Promise<any[]> {
+    // Mock plan performance data for development
+    const basePlanData = {
+      alez: [
+        { plan: "Plan Premium", revenue: 892340, transactions: 15678, customers: 8234, arpu: 56.89 },
+        { plan: "Plan Standard", revenue: 678950, transactions: 12345, customers: 6543, arpu: 45.67 },
+        { plan: "Plan Basique", revenue: 456780, transactions: 9876, customers: 5432, arpu: 34.56 },
+        { plan: "Plan Business", revenue: 345890, transactions: 7890, customers: 4321, arpu: 67.89 },
+        { plan: "Plan Familial", revenue: 234560, transactions: 6789, customers: 3456, arpu: 42.34 }
+      ],
+      hainet: [
+        { plan: "Plan Premium", revenue: 89234, transactions: 1567, customers: 823, arpu: 56.89 },
+        { plan: "Plan Standard", revenue: 67895, transactions: 1234, customers: 654, arpu: 45.67 },
+        { plan: "Plan Basique", revenue: 45678, transactions: 987, customers: 543, arpu: 34.56 }
+      ],
+      telehaiti: [
+        { plan: "Plan Premium", revenue: 134560, transactions: 2345, customers: 1234, arpu: 56.89 },
+        { plan: "Plan Standard", revenue: 98765, transactions: 1876, customers: 987, arpu: 45.67 },
+        { plan: "Plan Basique", revenue: 67890, transactions: 1456, customers: 765, arpu: 34.56 },
+        { plan: "Plan Business", revenue: 56789, transactions: 1234, customers: 654, arpu: 67.89 }
+      ]
+    };
+
+    return basePlanData[entity] || [];
   }
 
   async getCityTrends(entity: Entity): Promise<any[]> {

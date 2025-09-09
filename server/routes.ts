@@ -42,6 +42,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get plan performance data for an entity
+  app.get("/api/analytics/:entity/plans", async (req, res) => {
+    try {
+      const entity = entitySchema.parse(req.params.entity);
+      const planData = await storage.getPlanData(entity);
+      res.json(planData);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid entity or failed to fetch plan data" });
+    }
+  });
+
   // Get city trends comparison data
   app.get("/api/analytics/:entity/city-trends", async (req, res) => {
     try {

@@ -100,6 +100,24 @@ export class BigQueryStorage implements IStorage {
     }
   }
 
+  async getPlanData(entity: Entity): Promise<any[]> {
+    try {
+      const rawPlanData = await bigQueryService.getPlanData(entity);
+      
+      return rawPlanData.map(data => ({
+        plan: data.plan,
+        revenue: data.revenue,
+        transactions: data.transactions,
+        customers: data.customers,
+        arpu: data.arpu
+      }));
+    } catch (error) {
+      console.error(`Failed to get plan data for ${entity}:`, error);
+      // Return empty array if BigQuery fails
+      return [];
+    }
+  }
+
   private async getVendorCount(entity: string): Promise<number> {
     if (entity === 'alez') {
       try {

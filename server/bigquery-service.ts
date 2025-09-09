@@ -289,6 +289,50 @@ export class BigQueryService {
     }
   }
 
+  async getPlanData(entity: string) {
+    this.initializeBigQuery();
+    
+    let query: string;
+    
+    if (entity === 'alez') {
+      query = `
+        SELECT 
+          service_plan as plan,
+          SUM(total) as revenue,
+          COUNT(*) as transactions,
+          COUNT(DISTINCT account_id) as customers,
+          AVG(total) as arpu
+        FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+        WHERE status = 'Active'
+          AND service_plan IS NOT NULL 
+          AND service_plan != ''
+        GROUP BY service_plan
+        ORDER BY revenue DESC
+      `;
+    } else {
+      return [];
+    }
+
+    const options = {
+      query,
+      params: {},
+    };
+
+    try {
+      const [rows] = await this.bigquery!.query(options);
+      return rows.map(row => ({
+        plan: row.plan,
+        revenue: parseFloat(row.revenue),
+        transactions: parseInt(row.transactions),
+        customers: parseInt(row.customers),
+        arpu: parseFloat(row.arpu)
+      }));
+    } catch (error) {
+      console.error('BigQuery plan data query failed:', error);
+      throw error;
+    }
+  }
+
   async getCityTrends(entity: string) {
     this.initializeBigQuery();
     
