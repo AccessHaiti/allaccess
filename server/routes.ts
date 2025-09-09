@@ -34,8 +34,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // BigQuery Authentication Routes
   app.post("/api/bigquery/login", async (req, res) => {
     try {
+      console.log('BigQuery login attempt:', req.body);
       const { username, password } = bigQueryAdminSchema.parse(req.body);
+      console.log('Parsed credentials:', { username, password: password ? '[HIDDEN]' : 'undefined' });
+      
       const isValid = await storage.validateBigQueryAdmin(username, password);
+      console.log('Validation result:', isValid);
       
       if (!isValid) {
         return res.status(401).json({ error: 'Invalid credentials' });
@@ -61,6 +65,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         expiresAt: expiresAt.toISOString()
       });
     } catch (error) {
+      console.error('BigQuery login error:', error);
       res.status(400).json({ error: 'Invalid login data' });
     }
   });

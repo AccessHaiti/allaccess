@@ -259,4 +259,12 @@ export class BigQueryStorage implements IStorage {
       return [];
     }
   }
+
+  async validateBigQueryAdmin(username: string, password: string): Promise<boolean> {
+    // Hardcoded BigQuery admin credentials
+    const BIGQUERY_ADMIN_USERNAME = "Admin";
+    const BIGQUERY_ADMIN_PASSWORD = "accesshaiti44";
+    
+    return username === BIGQUERY_ADMIN_USERNAME && password === BIGQUERY_ADMIN_PASSWORD;
+  }
 }
