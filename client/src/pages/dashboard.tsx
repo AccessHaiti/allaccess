@@ -11,6 +11,7 @@ import AnnualComparison from "@/components/dashboard/annual-comparison";
 import BigQueryStatus from "@/components/dashboard/bigquery-status";
 import MonthlyTrendsChart from "@/components/dashboard/monthly-trends-chart";
 import GeographicalChart from "@/components/dashboard/geographical-chart";
+import RegionalPerformance from "@/components/dashboard/regional-performance";
 import TopCitiesTable from "@/components/dashboard/top-cities-table";
 import QuickStatsSidebar from "@/components/dashboard/quick-stats-sidebar";
 import NewSalesSection from "@/components/dashboard/new-sales-section";
@@ -104,6 +105,11 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 lg:gap-8 mb-8">
           <MonthlyTrendsChart entity={selectedEntity} />
           <GeographicalChart entity={selectedEntity} />
+        </div>
+
+        {/* Regional Performance Section */}
+        <div className="mb-8">
+          <RegionalPerformance entity={selectedEntity} />
         </div>
 
         {/* Detailed Analytics Section */}

@@ -89,9 +89,9 @@ export default function GeographicalChart({ entity }: GeographicalChartProps) {
       <CardContent className="p-6">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h3 className="text-lg font-semibold text-foreground">Top Performing Regions</h3>
+            <h3 className="text-lg font-semibold text-foreground">Top Performing States</h3>
             <p className="text-sm text-muted-foreground">
-              {isMobile ? 'Top 6 departments - Current year' : 'All departments - Complete data'}
+              {isMobile ? 'Top 6 states - Current year' : 'All states - Complete data'}
             </p>
           </div>
           <Button 
