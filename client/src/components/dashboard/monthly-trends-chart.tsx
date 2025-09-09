@@ -49,15 +49,16 @@ export default function MonthlyTrendsChart({ entity }: MonthlyTrendsChartProps) 
     return date.toLocaleDateString("en-US", { month: "short", year: "numeric" });
   };
 
-  // Filtrer les données selon la taille d'écran
+  // Filter data based on screen size and exclude 2022 data
   const filterDataForMobile = (data: any[]) => {
     if (!data?.length) return [];
     
-    // Trier par date
-    const sorted = [...data].sort((a, b) => new Date(a.month + '-01').getTime() - new Date(b.month + '-01').getTime());
+    // Filter out 2022 data first, then sort by date
+    const filtered = data.filter(item => !item.month.startsWith('2022'));
+    const sorted = [...filtered].sort((a, b) => new Date(a.month + '-01').getTime() - new Date(b.month + '-01').getTime());
     
-    // Sur mobile : prendre les 12 derniers mois
-    // Sur desktop : tout afficher
+    // On mobile: take the last 12 months
+    // On desktop: show all data
     return isMobile ? sorted.slice(-12) : sorted;
   };
 

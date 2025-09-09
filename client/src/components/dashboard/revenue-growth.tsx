@@ -108,16 +108,18 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
     month.revenue > peak.revenue ? month : peak, trendsArray[0]
   );
 
-  // Format chart data
-  const chartData: ChartData[] = trendsArray.map((trend: any) => ({
+  // Format chart data - filter out 2022 data to start from January 2023
+  const chartData: ChartData[] = trendsArray
+    .filter(data => !data.month.startsWith('2022')) // Remove 2022 data
+    .map((trend: any) => ({
     month: trend.month,
     monthLabel: new Date(trend.month + '-01').toLocaleDateString('en-US', { 
       month: 'short', 
       year: '2-digit' 
     }),
-    transactions: trend.transactions, // Chiffres exacts
-    revenue: trend.revenue, // Chiffres exacts
-    customers: trend.uniqueCustomers || trend.customers // Chiffres exacts
+    transactions: trend.transactions, // Exact figures
+    revenue: trend.revenue, // Exact figures
+    customers: trend.uniqueCustomers || trend.customers // Exact figures
   }));
 
   return (
@@ -128,16 +130,16 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
           <div className="flex items-center space-x-3">
             <TrendingUp className="w-5 h-5 text-blue-600" />
             <div>
-              <h3 className="text-lg font-semibold text-foreground">Revenus & Croissance</h3>
+              <h3 className="text-lg font-semibold text-foreground">Revenue & Growth</h3>
               <p className="text-sm text-muted-foreground">
-                Analyse des tendances temporelles | {trendsArray.length} mois de données
+                Temporal trend analysis | {trendsArray.filter(data => !data.month.startsWith('2022')).length} months of data
               </p>
             </div>
           </div>
           <div className="flex items-center space-x-4">
-            <span className="text-xs bg-gray-100 px-2 py-1 rounded">{trendsArray.length} mois</span>
+            <span className="text-xs bg-gray-100 px-2 py-1 rounded">{trendsArray.filter(data => !data.month.startsWith('2022')).length} months</span>
             <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded font-medium">
-              +{totalGrowth.toFixed(1)}% croissance totale
+              +{totalGrowth.toFixed(1)}% total growth
             </span>
           </div>
         </div>
@@ -147,14 +149,14 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
           <div className="grid grid-cols-4 gap-4 mb-6">
             <div className="text-center p-4 bg-green-50 rounded-lg" data-testid="kpi-growth-total">
               <div className="text-2xl font-bold text-green-600 mb-1">+{totalGrowth.toFixed(1)}%</div>
-              <div className="text-sm font-medium text-green-700 mb-1">Croissance Totale</div>
-              <div className="text-xs text-muted-foreground">Sur 32 mois</div>
+              <div className="text-sm font-medium text-green-700 mb-1">Total Growth</div>
+              <div className="text-xs text-muted-foreground">Over 32 months</div>
             </div>
 
             <div className="text-center p-4 bg-blue-50 rounded-lg" data-testid="kpi-growth-monthly">
               <div className="text-2xl font-bold text-blue-600 mb-1">+{monthlyAvgGrowth.toFixed(1)}%</div>
-              <div className="text-sm font-medium text-blue-700 mb-1">Croissance Mensuelle Moy.</div>
-              <div className="text-xs text-muted-foreground">Par mois en moyenne</div>
+              <div className="text-sm font-medium text-blue-700 mb-1">Average Monthly Growth</div>
+              <div className="text-xs text-muted-foreground">Per month on average</div>
             </div>
 
             <div className="text-center p-4 bg-purple-50 rounded-lg" data-testid="kpi-peak-month">
@@ -164,13 +166,13 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
                   year: 'numeric' 
                 })}
               </div>
-              <div className="text-sm font-medium text-purple-700 mb-1">Pic de Performance</div>
+              <div className="text-sm font-medium text-purple-700 mb-1">Performance Peak</div>
               <div className="text-xs text-muted-foreground">{formatCurrency(peakMonth.revenue)}</div>
             </div>
 
             <div className="text-center p-4 bg-orange-50 rounded-lg" data-testid="kpi-analysis-period">
-              <div className="text-2xl font-bold text-orange-600 mb-1">{trendsArray.length} mois</div>
-              <div className="text-sm font-medium text-orange-700 mb-1">Période d'Analyse</div>
+              <div className="text-2xl font-bold text-orange-600 mb-1">{trendsArray.length} months</div>
+              <div className="text-sm font-medium text-orange-700 mb-1">Analysis Period</div>
               <div className="text-xs text-muted-foreground">
                 {new Date(firstMonth.month + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {new Date(lastMonth.month + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
               </div>
@@ -181,9 +183,9 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
         {/* Section Title */}
         <div className="flex items-center space-x-2 mb-4">
           <BarChart3 className="w-4 h-4 text-foreground" />
-          <h4 className="font-semibold text-foreground">Évolution Mensuelle : Transactions, Clients & Revenus</h4>
+          <h4 className="font-semibold text-foreground">Monthly Evolution: Transactions, Customers & Revenue</h4>
           <span className="text-sm text-muted-foreground">
-            Nombre de transactions totales, clients totaux, et revenus totaux par mois
+            Total number of transactions, customers, and revenue by month
           </span>
         </div>
 
@@ -205,7 +207,7 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
                 tick={{ fill: "hsl(215.4 16.3% 46.9%)", fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
-                label={{ value: 'Revenus ($) & Clients', angle: -90, position: 'insideLeft' }}
+                label={{ value: 'Revenue ($) & Customers', angle: -90, position: 'insideLeft' }}
               />
               <YAxis 
                 yAxisId="right"
@@ -217,12 +219,12 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
               />
               <Tooltip 
                 formatter={(value, name) => {
-                  if (name === 'Transactions Totales') return [`${formatNumber(Number(value))} transactions`, name];
-                  if (name === 'Revenus Totaux') return [`${formatCurrency(Number(value))}`, name];
-                  if (name === 'Clients Totaux') return [`${formatNumber(Number(value))} clients`, name];
+                  if (name === 'Total Transactions') return [`${formatNumber(Number(value))} transactions`, name];
+                  if (name === 'Total Revenue') return [`${formatCurrency(Number(value))}`, name];
+                  if (name === 'Total Customers') return [`${formatNumber(Number(value))} customers`, name];
                   return [value, name];
                 }}
-                labelFormatter={(label) => `Mois: ${label}`}
+                labelFormatter={(label) => `Month: ${label}`}
                 contentStyle={{ 
                   backgroundColor: 'white', 
                   border: '1px solid #e5e7eb',
@@ -239,7 +241,7 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
                 fill="hsl(142 76% 36%)" 
                 fillOpacity={0.8}
                 radius={[2, 2, 0, 0]}
-                name="Transactions Totales"
+                name="Total Transactions"
               />
               <Line 
                 yAxisId="left"
@@ -248,7 +250,7 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
                 stroke="hsl(220 70% 50%)" 
                 strokeWidth={3}
                 dot={{ fill: "hsl(220 70% 50%)", strokeWidth: 2, r: 4 }}
-                name="Revenus Totaux"
+                name="Total Revenue"
               />
               <Line 
                 yAxisId="left"
@@ -258,7 +260,7 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
                 strokeWidth={2}
                 strokeDasharray="5 5"
                 dot={{ fill: "hsl(45 93% 47%)", strokeWidth: 2, r: 3 }}
-                name="Clients Totaux"
+                name="Total Customers"
               />
             </ComposedChart>
           </ResponsiveContainer>
