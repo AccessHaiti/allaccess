@@ -94,28 +94,28 @@ export default function MonthlyPerformance({ entity }: MonthlyPerformanceProps) 
     {
       label: "Transactions ce mois (MTD)",
       value: formatNumber(currentMTD.transactions),
-      change: `${transactionChange.change} vs même période mois dernier`,
+      change: `${transactionChange.change} vs même période mois dernier (${formatNumber(previousMTD.transactions)})`,
       changeType: transactionChange.type,
       icon: "📊"
     },
     {
       label: "Revenus ce mois (MTD)",
       value: `${formatCurrency(currentMTD.revenue)} USD`,
-      change: `${revenueChange.change} vs même période mois dernier`,
+      change: `${revenueChange.change} vs même période mois dernier (${formatCurrency(previousMTD.revenue)})`,
       changeType: revenueChange.type,
       icon: "$"
     },
     {
       label: "Clients actifs ce mois (MTD)",
       value: formatNumber(currentMTD.customers),
-      change: `${customerChange.change} vs même période mois dernier`,
+      change: `${customerChange.change} vs même période mois dernier (${formatNumber(previousMTD.customers)})`,
       changeType: customerChange.type,
       icon: "👥"
     },
     {
       label: "Moyenne Quotidienne (MTD)",
       value: dailyAverage.toString(),
-      change: `${avgTransactionChange.change} vs même période mois dernier`,
+      change: `${avgTransactionChange.change} vs même période mois dernier (${previousDailyAverage})`,
       changeType: avgTransactionChange.type,
       icon: "🎯"
     }
