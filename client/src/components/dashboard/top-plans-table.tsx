@@ -62,14 +62,14 @@ export default function TopPlansTable({ entity }: TopPlansTableProps) {
         <CardContent className="p-6">
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h3 className="text-lg font-semibold text-foreground">Top Performance par Plan</h3>
-              <p className="text-sm text-muted-foreground">Classé par chiffre d'affaires total</p>
+              <h3 className="text-lg font-semibold text-foreground">Top Performance by Plan</h3>
+              <p className="text-sm text-muted-foreground">Ranked by total revenue</p>
             </div>
             <div className="flex items-center space-x-2">
               <div className="relative">
                 <Input
                   type="text"
-                  placeholder="Rechercher plans..."
+                  placeholder="Search plans..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="text-sm pr-8"
@@ -84,11 +84,11 @@ export default function TopPlansTable({ entity }: TopPlansTableProps) {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="text-left py-3 px-2 font-medium text-muted-foreground">Rang</th>
-                  <th className="text-left py-3 px-2 font-medium text-muted-foreground">Plan de Service</th>
+                  <th className="text-left py-3 px-2 font-medium text-muted-foreground">Rank</th>
+                  <th className="text-left py-3 px-2 font-medium text-muted-foreground">Service Plan</th>
                   <th className="text-right py-3 px-2 font-medium text-muted-foreground">Transactions</th>
-                  <th className="text-right py-3 px-2 font-medium text-muted-foreground">Clients</th>
-                  <th className="text-right py-3 px-2 font-medium text-muted-foreground">Chiffre d'Affaires</th>
+                  <th className="text-right py-3 px-2 font-medium text-muted-foreground">Customers</th>
+                  <th className="text-right py-3 px-2 font-medium text-muted-foreground">Revenue</th>
                   <th className="text-right py-3 px-2 font-medium text-muted-foreground">ARPU</th>
                 </tr>
               </thead>
@@ -113,11 +113,11 @@ export default function TopPlansTable({ entity }: TopPlansTableProps) {
           
           <div className="mt-4 flex items-center justify-between">
             <p className="text-sm text-muted-foreground">
-              Affichage de {displayedPlans.length} sur {planData.length} plans
+              Showing {displayedPlans.length} of {planData.length} plans
             </p>
             {!searchTerm && planData.length > 10 && (
               <Button variant="link" className="text-sm font-medium" data-testid="button-show-all-plans">
-                Voir Tous les Plans →
+                View All Plans →
               </Button>
             )}
           </div>

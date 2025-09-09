@@ -117,7 +117,7 @@ export default function Dashboard() {
 
         {/* Comparison Charts Section */}
         <div className="mb-8">
-          <h2 className="text-xl font-bold text-foreground mb-6">Comparaisons Annuelles</h2>
+          <h2 className="text-xl font-bold text-foreground mb-6">Annual Comparisons</h2>
           <div className="space-y-8">
             <DepartmentComparisonChart entity={selectedEntity} />
             <RegionComparisonChart entity={selectedEntity} />

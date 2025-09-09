@@ -46,53 +46,53 @@ export default function FiltersBar({ selectedEntity, onEntityChange, filters, on
   const filterOptions: FilterOption[] = [
     {
       id: "periode",
-      label: "Période",
+      label: "Period",
       icon: "📅",
-      options: ["Toute la période", "Aujourd'hui", "Cette semaine", "Ce mois", "Ce trimestre", "Cette année"],
-      defaultValue: "Toute la période"
+      options: ["All time", "Today", "This week", "This month", "This quarter", "This year"],
+      defaultValue: "All time"
     },
     {
       id: "departement", 
-      label: departments.length > 0 ? `Départements (${departments.length})` : "Départements",
+      label: departments.length > 0 ? `Departments (${departments.length})` : "Departments",
       icon: "🏛️",
-      options: ["Tous les départements", ...departments.sort()],
-      defaultValue: "Tous les départements"
+      options: ["All departments", ...departments.sort()],
+      defaultValue: "All departments"
     },
     {
       id: "ville",
-      label: cities.length > 0 ? `Villes (${cities.length})` : "Villes",
+      label: cities.length > 0 ? `Cities (${cities.length})` : "Cities",
       icon: "🏙️", 
-      options: ["Toutes les villes", ...cities.sort()],
-      defaultValue: "Toutes les villes"
+      options: ["All cities", ...cities.sort()],
+      defaultValue: "All cities"
     },
     {
       id: "vendeur",
-      label: ((filterData as any)?.vendors?.length || 0) > 0 ? `Vendeurs (${((filterData as any)?.vendors?.length || 0)})` : "Vendeurs",
+      label: ((filterData as any)?.vendors?.length || 0) > 0 ? `Vendors (${((filterData as any)?.vendors?.length || 0)})` : "Vendors",
       icon: "👤",
-      options: ["Tous les vendeurs", ...((filterData as any)?.vendors || [])],
-      defaultValue: "Tous les vendeurs"
+      options: ["All vendors", ...((filterData as any)?.vendors || [])],
+      defaultValue: "All vendors"
     },
     {
       id: "plan",
       label: ((filterData as any)?.plans?.length || 0) > 0 ? `Plans (${((filterData as any)?.plans?.length || 0)})` : "Plans",
       icon: "📋",
-      options: ["Tous les plans", ...((filterData as any)?.plans || [])],
-      defaultValue: "Tous les plans"
+      options: ["All plans", ...((filterData as any)?.plans || [])],
+      defaultValue: "All plans"
     }
   ];
   
   // Simplified labels for mobile
   const mobileFilterOptions = filterOptions.map(filter => ({
     ...filter,
-    label: filter.id === "periode" ? "Période" :
-           filter.id === "departement" ? "Départements" :
-           filter.id === "ville" ? "Villes" :
-           filter.id === "vendeur" ? "Vendeurs" :
+    label: filter.id === "periode" ? "Period" :
+           filter.id === "departement" ? "Departments" :
+           filter.id === "ville" ? "Cities" :
+           filter.id === "vendeur" ? "Vendors" :
            filter.id === "plan" ? "Plans" : filter.label
   }));
 
   const handleFilterChange = (filterId: string, value: string) => {
-    const isDefaultValue = value.startsWith("Tous") || value.startsWith("Toute");
+    const isDefaultValue = value.startsWith("All");
     onFiltersChange({
       ...filters,
       [filterId]: isDefaultValue ? undefined : value
@@ -186,7 +186,7 @@ export default function FiltersBar({ selectedEntity, onEntityChange, filters, on
           {/* Filter Icon and Label */}
           <div className="flex items-center space-x-2 text-gray-600 flex-shrink-0">
             <Filter className="w-4 h-4" />
-            <span className="text-sm font-medium">Filtres</span>
+            <span className="text-sm font-medium">Filters</span>
           </div>
 
           {/* Filter Dropdowns */}
@@ -199,7 +199,7 @@ export default function FiltersBar({ selectedEntity, onEntityChange, filters, on
             {activeFiltersCount > 0 && (
               <div className="flex items-center space-x-2">
                 <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full font-medium flex-shrink-0">
-                  {activeFiltersCount} filtre{activeFiltersCount > 1 ? 's' : ''}
+                  {activeFiltersCount} filter{activeFiltersCount > 1 ? 's' : ''}
                 </span>
                 <Button
                   variant="ghost"
@@ -208,7 +208,7 @@ export default function FiltersBar({ selectedEntity, onEntityChange, filters, on
                   className="text-sm text-gray-500 hover:text-gray-700 h-7 flex-shrink-0"
                   data-testid="button-clear-filters"
                 >
-                  Effacer tout
+                  Clear all
                 </Button>
               </div>
             )}
@@ -221,7 +221,7 @@ export default function FiltersBar({ selectedEntity, onEntityChange, filters, on
             {/* Filter Icon and Label */}
             <div className="flex items-center space-x-2 text-gray-600">
               <Filter className="w-4 h-4" />
-              <span className="text-sm font-medium">Filtres</span>
+              <span className="text-sm font-medium">Filters</span>
               {activeFiltersCount > 0 && (
                 <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full font-medium ml-2">
                   {activeFiltersCount}
@@ -238,14 +238,14 @@ export default function FiltersBar({ selectedEntity, onEntityChange, filters, on
                   className="bg-white border-gray-200 text-gray-700 h-8"
                 >
                   <Settings className="w-4 h-4 mr-2" />
-                  Configurer
+                  Configure
                 </Button>
               </SheetTrigger>
               <SheetContent side="bottom" className="h-[80vh] p-0">
                 <div className="p-6 h-full overflow-y-auto">
                   <SheetTitle className="text-lg font-semibold mb-6 flex items-center">
                     <Filter className="w-5 h-5 mr-2" />
-                    Configuration des filtres
+                    Filter Configuration
                   </SheetTitle>
                   
                   <div className="space-y-6">
@@ -266,7 +266,7 @@ export default function FiltersBar({ selectedEntity, onEntityChange, filters, on
                         data-testid="button-clear-filters-mobile"
                       >
                         <X className="w-4 h-4 mr-2" />
-                        Effacer tous les filtres
+                        Clear all filters
                       </Button>
                     </div>
                   )}

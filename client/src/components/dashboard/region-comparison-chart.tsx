@@ -143,9 +143,9 @@ export default function RegionComparisonChart({ entity }: RegionComparisonChartP
       <CardContent className="p-6">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h3 className="text-lg font-semibold text-foreground">Comparaison des Régions sur l'Année</h3>
+            <h3 className="text-lg font-semibold text-foreground">Regions Comparison by Year</h3>
             <p className="text-sm text-muted-foreground">
-              {isMobile ? `5 régions business - Année ${currentYear}` : `5 régions business - Année ${currentYear}`}
+              {isMobile ? `5 business regions - Year ${currentYear}` : `5 business regions - Year ${currentYear}`}
             </p>
           </div>
         </div>

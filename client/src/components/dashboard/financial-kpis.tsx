@@ -157,24 +157,24 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
   const kpiSlides = [
     // Slide 1: Core Financial Metrics
     {
-      title: "Métriques Financières",
-      subtitle: "Revenus et performance globale",
+      title: "Financial Metrics",
+      subtitle: "Revenue and overall performance",
       kpis: [
         {
           id: "ca-total",
-          title: "CA Total",
+          title: "Total Revenue",
           value: formatCurrency(caTotal),
-          subtitle: `Revenus totaux de toute la période (${trends.length} mois)`,
+          subtitle: `Total revenue for the entire period (${trends.length} months)`,
           change: -17.6,
-          changeText: "vs mois dernier",
+          changeText: "vs last month",
           icon: DollarSign,
           color: "text-green-600"
         },
         {
           id: "clients-uniques",
-          title: "Clients Uniques",
+          title: "Unique Customers",
           value: formatNumber(clientsUniques),
-          subtitle: `Nombre total de clients uniques (${entity}) sur la période`,
+          subtitle: `Total number of unique customers (${entity}) for the period`,
           change: null,
           changeText: "",
           icon: Users,
@@ -194,14 +194,14 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
     },
     // Slide 2: Growth & Performance
     {
-      title: "Croissance & Performance",
-      subtitle: "Analyses de tendances et valeur client",
+      title: "Growth & Performance",
+      subtitle: "Trend analysis and customer value",
       kpis: [
         {
           id: "croissance-annuelle",
-          title: "Croissance Annuelle",
+          title: "Annual Growth",
           value: `${croissanceAnnuelle.toFixed(1)}%`,
-          subtitle: "Croissance calculée depuis les données BigQuery",
+          subtitle: "Growth calculated from BigQuery data",
           change: null,
           changeText: `Proj. 2025: ${(croissanceAnnuelle + 10).toFixed(1)}%`,
           icon: TrendingUp,
@@ -211,7 +211,7 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
           id: "ltv",
           title: "LTV",
           value: formatCurrency(ltv),
-          subtitle: `Lifetime Value = ARPU × Durée de vie (12 mois)`,
+          subtitle: `Lifetime Value = ARPU × Lifetime (12 months)`,
           change: null,
           changeText: "",
           icon: Activity,
@@ -219,9 +219,9 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
         },
         {
           id: "top-ups",
-          title: "Top-ups/An",
+          title: "Top-ups/Year",
           value: formatNumber(topUpsPerYear),
-          subtitle: `Nombre moyen de recharges par compte par année`,
+          subtitle: `Average number of top-ups per account per year`,
           change: null,
           changeText: "",
           icon: BarChart3,
@@ -229,16 +229,16 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
         }
       ]
     },
-    // Slide 3: Plans Alèz
+    // Slide 3: Alèz Plans
     {
-      title: "Plans Alèz",
-      subtitle: "Répartition des revenus par type de plan",
+      title: "Alèz Plans",
+      subtitle: "Revenue breakdown by plan type",
       kpis: [
         {
           id: "alez-30",
-          title: "Alèz 30 Jours",
+          title: "Alèz 30 Days",
           value: formatCurrency(alez30Jours),
-          subtitle: `78.7% CA total • 61.3% transactions total`,
+          subtitle: `78.7% total revenue • 61.3% total transactions`,
           change: null,
           changeText: "",
           icon: Calendar,
@@ -246,9 +246,9 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
         },
         {
           id: "alez-14",
-          title: "Alèz 14 Jours",
+          title: "Alèz 14 Days",
           value: formatCurrency(alez14Jours),
-          subtitle: `11.4% CA total • 18.1% transactions total`,
+          subtitle: `11.4% total revenue • 18.1% total transactions`,
           change: null,
           changeText: "",
           icon: Calendar,
@@ -256,9 +256,9 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
         },
         {
           id: "alez-7",
-          title: "Alèz 7 Jours",
+          title: "Alèz 7 Days",
           value: formatCurrency(alez7Jours),
-          subtitle: `3.7% CA total • 10.5% transactions total`,
+          subtitle: `3.7% total revenue • 10.5% total transactions`,
           change: null,
           changeText: "",
           icon: Calendar,
@@ -266,20 +266,20 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
         }
       ]
     },
-    // Slide 4: Objectifs & Targets
+    // Slide 4: Goals & Targets
     {
-      title: "Objectifs & Targets",
-      subtitle: "Cibles stratégiques et indicateurs de performance",
+      title: "Goals & Targets",
+      subtitle: "Strategic targets and performance indicators",
       kpis: [
         {
           id: "target-new-sub",
           title: "New Sub",
           value: `${targets.newSubTarget}`,
-          subtitle: `Objectif ${targets.newSubTarget} sub • Total à date ${newSubsMonthly} • ${Math.round((targets.newSubTarget - newSubsMonthly) / targets.newSubTarget * 100)}% below`,
+          subtitle: `Target ${targets.newSubTarget} sub • To date ${newSubsMonthly} • ${Math.round((targets.newSubTarget - newSubsMonthly) / targets.newSubTarget * 100)}% below`,
           change: newSubsMonthly >= targets.newSubTarget ? 
             Math.round((newSubsMonthly - targets.newSubTarget) / targets.newSubTarget * 100) : 
             -Math.round((targets.newSubTarget - newSubsMonthly) / targets.newSubTarget * 100),
-          changeText: newSubsMonthly >= targets.newSubTarget ? "✅ Objectif atteint" : "⚠️ En dessous de l'objectif",
+          changeText: newSubsMonthly >= targets.newSubTarget ? "✅ Target achieved" : "⚠️ Below target",
           icon: TrendingUp,
           color: newSubsMonthly >= targets.newSubTarget ? "text-emerald-600" : "text-red-600",
           target: targets.newSubTarget,
@@ -287,13 +287,13 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
         },
         {
           id: "target-monthly-rev",
-          title: "Revenus Mensuels",
+          title: "Monthly Revenue",
           value: `${formatCurrency(targets.monthlyRevTarget)}`,
-          subtitle: `Objectif ${formatCurrency(targets.monthlyRevTarget)} • Total à date ${formatCurrency(monthlyRevenue)} • ${Math.round((targets.monthlyRevTarget - monthlyRevenue) / targets.monthlyRevTarget * 100)}% below`,
+          subtitle: `Target ${formatCurrency(targets.monthlyRevTarget)} • To date ${formatCurrency(monthlyRevenue)} • ${Math.round((targets.monthlyRevTarget - monthlyRevenue) / targets.monthlyRevTarget * 100)}% below`,
           change: monthlyRevenue >= targets.monthlyRevTarget ? 
             Math.round((monthlyRevenue - targets.monthlyRevTarget) / targets.monthlyRevTarget * 100) : 
             -Math.round((targets.monthlyRevTarget - monthlyRevenue) / targets.monthlyRevTarget * 100),
-          changeText: monthlyRevenue >= targets.monthlyRevTarget ? "✅ Objectif atteint" : "⚠️ En dessous de l'objectif",
+          changeText: monthlyRevenue >= targets.monthlyRevTarget ? "✅ Target achieved" : "⚠️ Below target",
           icon: DollarSign,
           color: monthlyRevenue >= targets.monthlyRevTarget ? "text-emerald-600" : "text-red-600",
           target: targets.monthlyRevTarget,
@@ -301,13 +301,13 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
         },
         {
           id: "target-active-percentage",
-          title: "Pourcentage Actif",
+          title: "Active Percentage",
           value: `${targets.activePercentTarget}%`,
-          subtitle: `Objectif ${targets.activePercentTarget}% • Total à date ${activePercentage.toFixed(1)}% • ${Math.round(targets.activePercentTarget - activePercentage)}% below`,
+          subtitle: `Target ${targets.activePercentTarget}% • To date ${activePercentage.toFixed(1)}% • ${Math.round(targets.activePercentTarget - activePercentage)}% below`,
           change: activePercentage >= targets.activePercentTarget ? 
             Math.round(activePercentage - targets.activePercentTarget) : 
             -Math.round(targets.activePercentTarget - activePercentage),
-          changeText: activePercentage >= targets.activePercentTarget ? "✅ Objectif atteint" : "⚠️ En dessous de l'objectif",
+          changeText: activePercentage >= targets.activePercentTarget ? "✅ Target achieved" : "⚠️ Below target",
           icon: Target,
           color: activePercentage >= targets.activePercentTarget ? "text-emerald-600" : "text-red-600",
           target: targets.activePercentTarget,
@@ -325,9 +325,9 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
           <div>
             <h3 className="text-lg font-semibold text-foreground flex items-center space-x-2">
               <DollarSign className="w-5 h-5 text-green-600" />
-              <span>KPIs Financiers Clés</span>
+              <span>Key Financial KPIs</span>
             </h3>
-            <p className="text-sm text-muted-foreground">Métriques financières essentielles pour le pilotage stratégique</p>
+            <p className="text-sm text-muted-foreground">Essential financial metrics for strategic management</p>
           </div>
           
           {/* Navigation Controls */}
