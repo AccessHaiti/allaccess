@@ -201,7 +201,7 @@ export class BigQueryService {
       
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(sale_date)) as month,
+          FORMAT_DATE('%Y-%m', DATE(date)) as month,
           SUM(amount) as revenue,
           COUNT(*) as transactions,
           COUNT(DISTINCT salesperson) as customers
@@ -289,7 +289,7 @@ export class BigQueryService {
       
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(sale_date)) as month,
+          FORMAT_DATE('%Y-%m', DATE(date)) as month,
           COUNT(DISTINCT customer_id) as newCustomers,
           COUNT(*) as newTransactions,
           SUM(amount) as newCustomerRevenue,
@@ -457,7 +457,7 @@ export class BigQueryService {
     } else if (entity === 'retails') {
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(sale_date)) as month,
+          FORMAT_DATE('%Y-%m', DATE(date)) as month,
           city,
           department,
           SUM(amount) as revenue,
@@ -513,7 +513,7 @@ export class BigQueryService {
     } else if (entity === 'retails') {
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(sale_date)) as month,
+          FORMAT_DATE('%Y-%m', DATE(date)) as month,
           department,
           SUM(amount) as revenue,
           COUNT(*) as transactions,
@@ -570,7 +570,7 @@ export class BigQueryService {
       // First get city trends then we'll group them by region in the frontend
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(sale_date)) as month,
+          FORMAT_DATE('%Y-%m', DATE(date)) as month,
           city,
           department,
           SUM(amount) as revenue,
