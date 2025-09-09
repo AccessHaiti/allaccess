@@ -92,30 +92,30 @@ export default function MonthlyPerformance({ entity }: MonthlyPerformanceProps) 
 
   const performanceMetrics: PerformanceMetric[] = [
     {
-      label: "Transactions ce mois (MTD)",
+      label: "Transactions this month (MTD)",
       value: formatNumber(currentMTD.transactions),
-      change: `${transactionChange.change} vs même période mois dernier (${formatNumber(previousMTD.transactions)})`,
+      change: `${transactionChange.change} vs same period last month (${formatNumber(previousMTD.transactions)})`,
       changeType: transactionChange.type,
       icon: "📊"
     },
     {
-      label: "Revenus ce mois (MTD)",
+      label: "Revenue this month (MTD)",
       value: `${formatCurrency(currentMTD.revenue)} USD`,
-      change: `${revenueChange.change} vs même période mois dernier (${formatCurrency(previousMTD.revenue)})`,
+      change: `${revenueChange.change} vs same period last month (${formatCurrency(previousMTD.revenue)})`,
       changeType: revenueChange.type,
       icon: "$"
     },
     {
-      label: "Clients actifs ce mois (MTD)",
+      label: "Active customers this month (MTD)",
       value: formatNumber(currentMTD.customers),
-      change: `${customerChange.change} vs même période mois dernier (${formatNumber(previousMTD.customers)})`,
+      change: `${customerChange.change} vs same period last month (${formatNumber(previousMTD.customers)})`,
       changeType: customerChange.type,
       icon: "👥"
     },
     {
-      label: "Moyenne Quotidienne (MTD)",
+      label: "Daily Average (MTD)",
       value: dailyAverage.toString(),
-      change: `${avgTransactionChange.change} vs même période mois dernier (${previousDailyAverage})`,
+      change: `${avgTransactionChange.change} vs same period last month (${previousDailyAverage})`,
       changeType: avgTransactionChange.type,
       icon: "🎯"
     }
@@ -130,7 +130,7 @@ export default function MonthlyPerformance({ entity }: MonthlyPerformanceProps) 
             <div>
               <h3 className="text-lg font-semibold text-foreground">Performance Month-to-Date</h3>
               <p className="text-xs text-muted-foreground">
-                {period?.dayOfMonth ? `Jour ${period.dayOfMonth} du mois - Comparaison équitable` : 'Comparaison MTD'}
+                {period?.dayOfMonth ? `Day ${period.dayOfMonth} of month - Fair comparison` : 'MTD Comparison'}
               </p>
             </div>
           </div>

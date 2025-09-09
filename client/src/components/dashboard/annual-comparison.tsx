@@ -129,8 +129,8 @@ export default function AnnualComparison({ entity }: AnnualComparisonProps) {
           <div className="flex items-center space-x-3">
             <Calendar className="w-5 h-5 text-purple-600" />
             <div>
-              <h3 className="text-lg font-semibold text-foreground">Comparaison Annuelle</h3>
-              <p className="text-sm text-muted-foreground">Évolution des métriques clés par année</p>
+              <h3 className="text-lg font-semibold text-foreground">Annual Comparison</h3>
+              <p className="text-sm text-muted-foreground">Evolution of key metrics by year</p>
             </div>
           </div>
           <div className="flex items-center space-x-2">
@@ -143,9 +143,9 @@ export default function AnnualComparison({ entity }: AnnualComparisonProps) {
 
         {/* Annual Comparison Table */}
         <div className="mb-6">
-          <h4 className="text-sm font-medium text-foreground mb-3">Tableau de Comparaison Annuelle</h4>
+          <h4 className="text-sm font-medium text-foreground mb-3">Annual Comparison Table</h4>
           <p className="text-xs text-muted-foreground mb-4">
-            Données agrégées par année avec calcul de croissance YoY
+            Data aggregated by year with YoY growth calculation
           </p>
           
           <div className="overflow-hidden rounded-lg border" data-testid="annual-table">
