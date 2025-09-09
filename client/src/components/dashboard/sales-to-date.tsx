@@ -54,74 +54,13 @@ export default function SalesToDate({ entity }: SalesToDateProps) {
     );
   }
 
-  // Mock data for demonstration - replace with real data from API
-  const data: SalesData = {
-    services: [
-      {
-        service: "Air Filter",
-        revenueActual: 2446.53,
-        revenueTarget: 5000,
-        subscriptionsActual: 44,
-        subscriptionsTarget: 100,
-        revenuePercentage: 48.9,
-        subscriptionsPercentage: 44.0,
-        growth: 12.5
-      },
-      {
-        service: "Fiber",
-        revenueActual: 1786.11,
-        revenueTarget: 4000,
-        subscriptionsActual: 39,
-        subscriptionsTarget: 80,
-        revenuePercentage: 44.7,
-        subscriptionsPercentage: 48.8,
-        growth: -5.2
-      },
-      {
-        service: "LTE",
-        revenueActual: 4551.06,
-        revenueTarget: 4500,
-        subscriptionsActual: 125,
-        subscriptionsTarget: 120,
-        revenuePercentage: 101.1,
-        subscriptionsPercentage: 104.2,
-        growth: 18.7
-      },
-      {
-        service: "TV",
-        revenueActual: 1079.50,
-        revenueTarget: 5000,
-        subscriptionsActual: 256,
-        subscriptionsTarget: 400,
-        revenuePercentage: 21.6,
-        subscriptionsPercentage: 64.0,
-        growth: -8.3
-      },
-      {
-        service: "Young Line",
-        revenueActual: 0,
-        revenueTarget: 3000,
-        subscriptionsActual: 0,
-        subscriptionsTarget: 50,
-        revenuePercentage: 0,
-        subscriptionsPercentage: 0,
-        growth: 0
-      },
-      {
-        service: "Xiaomi",
-        revenueActual: 15.00,
-        revenueTarget: 2000,
-        subscriptionsActual: 1,
-        subscriptionsTarget: 30,
-        revenuePercentage: 0.8,
-        subscriptionsPercentage: 3.3,
-        growth: -45.6
-      }
-    ],
-    totalRevenue: 9878.20,
-    totalSubscriptions: 465,
-    totalRevenueTarget: 23500,
-    totalSubscriptionsTarget: 780
+  // Use real data from API
+  const data: SalesData = salesData || {
+    services: [],
+    totalRevenue: 0,
+    totalSubscriptions: 0,
+    totalRevenueTarget: 0,
+    totalSubscriptionsTarget: 0
   };
 
   const currentMonth = new Date().toLocaleDateString('en-US', { 

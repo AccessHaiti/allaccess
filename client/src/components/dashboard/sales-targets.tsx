@@ -57,15 +57,8 @@ export default function SalesTargets({ entity }: SalesTargetsProps) {
     );
   }
 
-  // Mock data for demonstration - replace with real data from API
-  const targetData: TargetData[] = [
-    { category: "Air Filter", actualSales: 2446.53, target: 5000, percentage: 48.9, salesCount: 44 },
-    { category: "Fiber", actualSales: 1786.11, target: 4000, percentage: 44.7, salesCount: 39 },
-    { category: "LTE", actualSales: 4551.06, target: 4500, percentage: 101.1, salesCount: 125 },
-    { category: "TV", actualSales: 1079.50, target: 5000, percentage: 21.6, salesCount: 256 },
-    { category: "Young Line", actualSales: 0, target: 3000, percentage: 0, salesCount: 0 },
-    { category: "Xiaomi", actualSales: 15.00, target: 2000, percentage: 0.8, salesCount: 1 }
-  ];
+  // Use real data from API
+  const targetData: TargetData[] = salesData?.services || [];
 
   const CircularProgress = ({ percentage, size = 80 }: { percentage: number; size?: number }) => {
     const circumference = 2 * Math.PI * (size / 2 - 8);
@@ -182,28 +175,25 @@ export default function SalesTargets({ entity }: SalesTargetsProps) {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
             <div>
               <div className="text-2xl font-bold text-foreground">
-                {formatCurrency(targetData.reduce((sum, item) => sum + item.actualSales, 0))}
+                {formatCurrency(salesData?.totalRevenue || 0)}
               </div>
               <div className="text-sm text-muted-foreground">Total Sales</div>
             </div>
             <div>
               <div className="text-2xl font-bold text-foreground">
-                {formatCurrency(Object.values(CATEGORY_TARGETS).reduce((sum, target) => sum + target, 0))}
+                {formatCurrency(salesData?.totalTarget || 0)}
               </div>
               <div className="text-sm text-muted-foreground">Total Targets</div>
             </div>
             <div>
               <div className="text-2xl font-bold text-foreground">
-                {targetData.reduce((sum, item) => sum + item.salesCount, 0)}
+                {salesData?.totalSalesCount || 0}
               </div>
               <div className="text-sm text-muted-foreground">Total Transactions</div>
             </div>
             <div>
               <div className="text-2xl font-bold text-green-600">
-                {Math.round(
-                  (targetData.reduce((sum, item) => sum + item.actualSales, 0) / 
-                   Object.values(CATEGORY_TARGETS).reduce((sum, target) => sum + target, 0)) * 100
-                )}%
+                {salesData?.totalTarget > 0 ? Math.round((salesData.totalRevenue / salesData.totalTarget) * 100) : 0}%
               </div>
               <div className="text-sm text-muted-foreground">Overall Progress</div>
             </div>

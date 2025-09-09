@@ -135,6 +135,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get sales targets data for retails
+  app.get("/api/analytics/:entity/current-month-targets", async (req, res) => {
+    try {
+      const entity = entitySchema.parse(req.params.entity);
+      const filters = req.query;
+      const salesTargets = await bigQueryService.getSalesTargets(entity, filters);
+      res.json(salesTargets);
+    } catch (error) {
+      console.error('Error fetching sales targets:', error);
+      res.status(500).json({ error: "Failed to fetch sales targets" });
+    }
+  });
+
+  // Get sales to date data for retails
+  app.get("/api/analytics/:entity/sales-to-date", async (req, res) => {
+    try {
+      const entity = entitySchema.parse(req.params.entity);
+      const filters = req.query;
+      const salesToDate = await bigQueryService.getSalesToDate(entity, filters);
+      res.json(salesToDate);
+    } catch (error) {
+      console.error('Error fetching sales to date:', error);
+      res.status(500).json({ error: "Failed to fetch sales to date" });
+    }
+  });
+
   // Get plan performance data for an entity
   app.get("/api/analytics/:entity/plans", async (req, res) => {
     try {
