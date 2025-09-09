@@ -52,6 +52,40 @@ export default function RegionalPerformance({ entity }: RegionalPerformanceProps
     );
   }
 
+  // Regional mapping based on business logic
+  const regionMapping: { [key: string]: string } = {
+    // Southeastern Focus
+    'Jacmel': 'Southeastern Focus',
+    'Miragoâne': 'Southeastern Focus', 
+    'Petit-Goâve': 'Southeastern Focus',
+    'Grand-Goâve': 'Southeastern Focus',
+    'Léogâne': 'Southeastern Focus',
+    
+    // Southern Expansion
+    'Les Cayes': 'Southern Expansion',
+    'Port-Salut': 'Southern Expansion',
+    'Aquin': 'Southern Expansion',
+    'Jérémie': 'Southern Expansion',
+    'Camp-Perrin': 'Southern Expansion',
+    
+    // Northern Excellence
+    'Gonaïves': 'Northern Excellence',
+    'Saint-Marc': 'Northern Excellence',
+    'Montrouis': 'Northern Excellence',
+    'Port-de-Paix': 'Northern Excellence',
+    
+    // Central Plateau
+    'Cap-Haitien': 'Central Plateau',
+    'Ouanaminthe': 'Central Plateau',
+    'Fort-Liberté': 'Central Plateau',
+    
+    // Central Progress
+    'Hinche': 'Central Progress',
+    'Maissade': 'Central Progress',
+    'Mirebalais': 'Central Progress',
+    'Pignon': 'Central Progress'
+  };
+
   // Filter data for mobile (current year equivalent)
   const filterRegionalDataForMobile = (data: any[]) => {
     if (!isMobile || !data?.length) return data || [];
@@ -63,18 +97,31 @@ export default function RegionalPerformance({ entity }: RegionalPerformanceProps
     }));
   };
 
-  // Use city data directly (no grouping by department)
-  const regionalData = filterRegionalDataForMobile(geoData as any[])?.map((city: any) => ({
-    region: city.city,
-    revenue: city.revenue,
-    transactions: city.transactions,
-    department: city.department
-  })) || [];
+  // Group cities by region and sum revenue/transactions
+  const filteredData = filterRegionalDataForMobile(geoData as any[]) || [];
+  const regionalData = filteredData.reduce((acc: any[], city: any) => {
+    const region = regionMapping[city.city] || 'Other Region';
+    
+    const existing = acc.find((r: any) => r.region === region);
+    if (existing) {
+      existing.revenue += city.revenue;
+      existing.transactions += city.transactions;
+      existing.cities.push(city.city);
+    } else {
+      acc.push({
+        region,
+        revenue: city.revenue,
+        transactions: city.transactions,
+        cities: [city.city]
+      });
+    }
+    return acc;
+  }, []);
 
   // Sort by revenue descending and limit on mobile
   regionalData.sort((a: any, b: any) => b.revenue - a.revenue);
   if (isMobile) {
-    regionalData.splice(8); // Keep top 8 regions on mobile
+    regionalData.splice(3); // Keep top 3 regions on mobile for better readability
   }
 
   return (
@@ -122,8 +169,15 @@ export default function RegionalPerformance({ entity }: RegionalPerformanceProps
               <Tooltip
                 formatter={(value: number, name: string, props: any) => [
                   formatCurrency(value), 
-                  `Revenue - ${props.payload.department}`
+                  `Revenue (${props.payload.cities.length} cities)`
                 ]}
+                labelFormatter={(label: string, payload: any) => {
+                  if (payload && payload.length > 0) {
+                    const cities = payload[0].payload.cities.join(', ');
+                    return `${label}: ${cities}`;
+                  }
+                  return label;
+                }}
                 labelStyle={{ color: "hsl(222.2 84% 4.9%)" }}
                 contentStyle={{ 
                   backgroundColor: "hsl(0 0% 100%)",
