@@ -59,3 +59,17 @@ export type User = {
   username: string;
   password: string;
 };
+
+// BigQuery Admin Authentication
+export const bigQueryAdminSchema = z.object({
+  username: z.string(),
+  password: z.string(),
+});
+
+export const bigQuerySessionSchema = z.object({
+  authenticated: z.boolean(),
+  expiresAt: z.date().optional(),
+});
+
+export type BigQueryAdmin = z.infer<typeof bigQueryAdminSchema>;
+export type BigQuerySession = z.infer<typeof bigQuerySessionSchema>;
