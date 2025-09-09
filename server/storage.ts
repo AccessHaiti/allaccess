@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type AnalyticsMetrics, type MonthlyTrend, type GeographicalData, type Entity } from "@shared/schema";
+import { type User, type InsertUser, type AnalyticsMetrics, type MonthlyTrend, type GeographicalData, type Entity, type BigQueryAdmin } from "@shared/schema";
 import { randomUUID } from "crypto";
 
 export interface IStorage {
@@ -12,6 +12,8 @@ export interface IStorage {
   getCityTrends(entity: Entity): Promise<any[]>;
   getDepartmentTrends(entity: Entity): Promise<any[]>;
   getRegionTrends(entity: Entity): Promise<any[]>;
+  // BigQuery Authentication
+  validateBigQueryAdmin(username: string, password: string): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -193,6 +195,14 @@ export class MemStorage implements IStorage {
       { month: "2024-02", city: "Jacmel", department: "Sud-Est", revenue: 72000, transactions: 256, customers: 167 },
       { month: "2024-02", city: "Gonaïves", department: "Artibonite", revenue: 95000, transactions: 345, customers: 203 }
     ];
+  }
+
+  async validateBigQueryAdmin(username: string, password: string): Promise<boolean> {
+    // Hardcoded BigQuery admin credentials
+    const BIGQUERY_ADMIN_USERNAME = "Admin";
+    const BIGQUERY_ADMIN_PASSWORD = "accesshaiti44";
+    
+    return username === BIGQUERY_ADMIN_USERNAME && password === BIGQUERY_ADMIN_PASSWORD;
   }
 }
 
