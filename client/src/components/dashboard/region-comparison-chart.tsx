@@ -86,17 +86,25 @@ export default function RegionComparisonChart({ entity }: RegionComparisonChartP
     );
   }
 
-  // Group cities by regions and aggregate revenue by month
+  // Get the most recent year from the data
+  const availableYears = Array.from(new Set(regionTrendsData.map((item: any) => item.month.substring(0, 4))));
+  const currentYear = Math.max(...availableYears.map(year => parseInt(year))).toString();
+  
+  // Filter data for current year only (12 months)
+  const currentYearData = regionTrendsData.filter((item: any) => item.month.startsWith(currentYear));
+  
+  // Group cities by regions and aggregate revenue by month for current year
   const regionData = new Map();
   
-  regionTrendsData.forEach((item: any) => {
+  currentYearData.forEach((item: any) => {
     const region = regionMapping[item.city];
     if (!region) return; // Skip unmapped cities
     
-    const key = `${item.month}-${region}`;
+    const monthDisplay = item.month.substring(5); // Get MM part for display
+    const key = `${monthDisplay}-${region}`;
     if (!regionData.has(key)) {
       regionData.set(key, {
-        month: item.month,
+        month: monthDisplay,
         region: region,
         revenue: item.revenue,
         transactions: item.transactions,
@@ -110,7 +118,7 @@ export default function RegionComparisonChart({ entity }: RegionComparisonChartP
     }
   });
 
-  // Transform data to have months as x-axis and regions as separate lines
+  // Transform data to have months as x-axis and regions as separate bars
   const monthsMap = new Map();
   regionData.forEach((item) => {
     if (!monthsMap.has(item.month)) {
@@ -130,11 +138,6 @@ export default function RegionComparisonChart({ entity }: RegionComparisonChartP
     'Central Progress'
   ];
 
-  // Filter chart data for mobile (last 12 months)
-  if (isMobile && chartData.length > 12) {
-    chartData = chartData.slice(-12);
-  }
-
   return (
     <Card data-testid="card-region-comparison">
       <CardContent className="p-6">
@@ -142,7 +145,7 @@ export default function RegionComparisonChart({ entity }: RegionComparisonChartP
           <div>
             <h3 className="text-lg font-semibold text-foreground">Comparaison des Régions sur l'Année</h3>
             <p className="text-sm text-muted-foreground">
-              {isMobile ? '5 régions business - 12 derniers mois' : '5 régions business - Données complètes'}
+              {isMobile ? `5 régions business - Année ${currentYear}` : `5 régions business - Année ${currentYear}`}
             </p>
           </div>
         </div>

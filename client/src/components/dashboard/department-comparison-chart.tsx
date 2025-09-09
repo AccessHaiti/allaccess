@@ -55,25 +55,29 @@ export default function DepartmentComparisonChart({ entity }: DepartmentComparis
     );
   }
 
-  // Transform data to have months as x-axis and departments as separate lines
+  // Get the most recent year from the data
+  const availableYears = Array.from(new Set(departmentTrendsData.map((item: any) => item.month.substring(0, 4))));
+  const currentYear = Math.max(...availableYears.map(year => parseInt(year))).toString();
+  
+  // Filter data for current year only (12 months)
+  const currentYearData = departmentTrendsData.filter((item: any) => item.month.startsWith(currentYear));
+  
+  // Transform data to have months as x-axis and departments as separate bars
   const monthsMap = new Map();
-  departmentTrendsData.forEach((item: any) => {
-    if (!monthsMap.has(item.month)) {
-      monthsMap.set(item.month, { month: item.month });
+  currentYearData.forEach((item: any) => {
+    // Format month to show only MM format for better display
+    const monthDisplay = item.month.substring(5); // Get MM part
+    if (!monthsMap.has(monthDisplay)) {
+      monthsMap.set(monthDisplay, { month: monthDisplay });
     }
-    monthsMap.get(item.month)[item.department] = item.revenue;
+    monthsMap.get(monthDisplay)[item.department] = item.revenue;
   });
 
   let chartData = Array.from(monthsMap.values()).sort((a, b) => a.month.localeCompare(b.month));
 
   // Get unique departments and apply mobile filtering
-  const allDepartments = Array.from(new Set(departmentTrendsData.map((item: any) => item.department)));
+  const allDepartments = Array.from(new Set(currentYearData.map((item: any) => item.department)));
   const displayDepartments = isMobile ? allDepartments.slice(0, 4) : allDepartments; // Top 4 departments on mobile
-
-  // Filter chart data for mobile (last 12 months)
-  if (isMobile && chartData.length > 12) {
-    chartData = chartData.slice(-12);
-  }
 
   return (
     <Card data-testid="card-department-comparison">
@@ -82,7 +86,7 @@ export default function DepartmentComparisonChart({ entity }: DepartmentComparis
           <div>
             <h3 className="text-lg font-semibold text-foreground">Comparaison des États sur l'Année</h3>
             <p className="text-sm text-muted-foreground">
-              {isMobile ? 'Top 4 états - 12 derniers mois' : 'Tous les états - Données complètes'}
+              {isMobile ? `Top 4 états - Année ${currentYear}` : `Tous les états - Année ${currentYear}`}
             </p>
           </div>
         </div>

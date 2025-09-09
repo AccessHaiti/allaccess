@@ -55,25 +55,29 @@ export default function CityComparisonChart({ entity }: CityComparisonChartProps
     );
   }
 
-  // Transform data to have months as x-axis and cities as separate lines
+  // Get the most recent year from the data
+  const availableYears = Array.from(new Set(cityTrendsData.map((item: any) => item.month.substring(0, 4))));
+  const currentYear = Math.max(...availableYears.map(year => parseInt(year))).toString();
+  
+  // Filter data for current year only (12 months)
+  const currentYearData = cityTrendsData.filter((item: any) => item.month.startsWith(currentYear));
+  
+  // Transform data to have months as x-axis and cities as separate bars
   const monthsMap = new Map();
-  cityTrendsData.forEach((item: any) => {
-    if (!monthsMap.has(item.month)) {
-      monthsMap.set(item.month, { month: item.month });
+  currentYearData.forEach((item: any) => {
+    // Format month to show only MM format for better display
+    const monthDisplay = item.month.substring(5); // Get MM part
+    if (!monthsMap.has(monthDisplay)) {
+      monthsMap.set(monthDisplay, { month: monthDisplay });
     }
-    monthsMap.get(item.month)[item.city] = item.revenue;
+    monthsMap.get(monthDisplay)[item.city] = item.revenue;
   });
 
   let chartData = Array.from(monthsMap.values()).sort((a, b) => a.month.localeCompare(b.month));
 
   // Get unique cities and apply mobile filtering
-  const allCities = Array.from(new Set(cityTrendsData.map((item: any) => item.city)));
+  const allCities = Array.from(new Set(currentYearData.map((item: any) => item.city)));
   const displayCities = isMobile ? allCities.slice(0, 5) : allCities; // Top 5 cities on mobile
-
-  // Filter chart data for mobile (last 12 months)
-  if (isMobile && chartData.length > 12) {
-    chartData = chartData.slice(-12);
-  }
 
   return (
     <Card data-testid="card-city-comparison">
@@ -82,7 +86,7 @@ export default function CityComparisonChart({ entity }: CityComparisonChartProps
           <div>
             <h3 className="text-lg font-semibold text-foreground">Comparaison des Villes sur l'Année</h3>
             <p className="text-sm text-muted-foreground">
-              {isMobile ? 'Top 5 villes - 12 derniers mois' : 'Toutes les villes - Données complètes'}
+              {isMobile ? `Top 5 villes - Année ${currentYear}` : `Toutes les villes - Année ${currentYear}`}
             </p>
           </div>
         </div>
