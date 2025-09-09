@@ -8,6 +8,9 @@ export interface IStorage {
   getCompleteMetrics(entity: Entity, filters?: any): Promise<AnalyticsMetrics>;
   getMonthlyTrends(entity: Entity, filters?: any): Promise<MonthlyTrend[]>;
   getGeographicalData(entity: Entity, filters?: any): Promise<GeographicalData[]>;
+  getCityTrends(entity: Entity): Promise<any[]>;
+  getDepartmentTrends(entity: Entity): Promise<any[]>;
+  getRegionTrends(entity: Entity): Promise<any[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -133,6 +136,36 @@ export class MemStorage implements IStorage {
     };
 
     return baseGeoData[entity];
+  }
+
+  async getCityTrends(entity: Entity): Promise<any[]> {
+    // Mock monthly data by city for development
+    return [
+      { month: "2024-01", city: "Port-au-Prince", department: "Ouest", revenue: 125000, transactions: 450, customers: 234 },
+      { month: "2024-01", city: "Cap-Haïtien", department: "Nord", revenue: 89000, transactions: 320, customers: 187 },
+      { month: "2024-02", city: "Port-au-Prince", department: "Ouest", revenue: 134000, transactions: 478, customers: 256 },
+      { month: "2024-02", city: "Cap-Haïtien", department: "Nord", revenue: 95000, transactions: 345, customers: 198 }
+    ];
+  }
+
+  async getDepartmentTrends(entity: Entity): Promise<any[]> {
+    // Mock monthly data by department for development
+    return [
+      { month: "2024-01", department: "Ouest", revenue: 145000, transactions: 523, customers: 289 },
+      { month: "2024-01", department: "Nord", revenue: 98000, transactions: 356, customers: 201 },
+      { month: "2024-02", department: "Ouest", revenue: 156000, transactions: 567, customers: 312 },
+      { month: "2024-02", department: "Nord", revenue: 104000, transactions: 378, customers: 215 }
+    ];
+  }
+
+  async getRegionTrends(entity: Entity): Promise<any[]> {
+    // Mock monthly data by city (will be grouped into regions in frontend)
+    return [
+      { month: "2024-01", city: "Jacmel", department: "Sud-Est", revenue: 67000, transactions: 234, customers: 145 },
+      { month: "2024-01", city: "Gonaïves", department: "Artibonite", revenue: 89000, transactions: 312, customers: 189 },
+      { month: "2024-02", city: "Jacmel", department: "Sud-Est", revenue: 72000, transactions: 256, customers: 167 },
+      { month: "2024-02", city: "Gonaïves", department: "Artibonite", revenue: 95000, transactions: 345, customers: 203 }
+    ];
   }
 }
 

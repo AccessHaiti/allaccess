@@ -289,6 +289,137 @@ export class BigQueryService {
     }
   }
 
+  async getCityTrends(entity: string) {
+    this.initializeBigQuery();
+    
+    let query: string;
+    
+    if (entity === 'alez') {
+      query = `
+        SELECT 
+          FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
+          city,
+          departement as department,
+          SUM(total) as revenue,
+          COUNT(*) as transactions,
+          COUNT(DISTINCT account_id) as customers
+        FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+        WHERE status = 'Active'
+        GROUP BY month, city, departement
+        ORDER BY month ASC, revenue DESC
+      `;
+    } else {
+      return [];
+    }
+
+    const options = {
+      query,
+      params: {},
+    };
+
+    try {
+      const [rows] = await this.bigquery!.query(options);
+      return rows.map(row => ({
+        month: row.month,
+        city: row.city,
+        department: row.department,
+        revenue: parseFloat(row.revenue),
+        transactions: parseInt(row.transactions),
+        customers: parseInt(row.customers)
+      }));
+    } catch (error) {
+      console.error('BigQuery city trends query failed:', error);
+      throw error;
+    }
+  }
+
+  async getDepartmentTrends(entity: string) {
+    this.initializeBigQuery();
+    
+    let query: string;
+    
+    if (entity === 'alez') {
+      query = `
+        SELECT 
+          FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
+          departement as department,
+          SUM(total) as revenue,
+          COUNT(*) as transactions,
+          COUNT(DISTINCT account_id) as customers
+        FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+        WHERE status = 'Active'
+        GROUP BY month, departement
+        ORDER BY month ASC, revenue DESC
+      `;
+    } else {
+      return [];
+    }
+
+    const options = {
+      query,
+      params: {},
+    };
+
+    try {
+      const [rows] = await this.bigquery!.query(options);
+      return rows.map(row => ({
+        month: row.month,
+        department: row.department,
+        revenue: parseFloat(row.revenue),
+        transactions: parseInt(row.transactions),
+        customers: parseInt(row.customers)
+      }));
+    } catch (error) {
+      console.error('BigQuery department trends query failed:', error);
+      throw error;
+    }
+  }
+
+  async getRegionTrends(entity: string) {
+    this.initializeBigQuery();
+    
+    let query: string;
+    
+    if (entity === 'alez') {
+      // First get city trends then we'll group them by region in the frontend
+      query = `
+        SELECT 
+          FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
+          city,
+          departement as department,
+          SUM(total) as revenue,
+          COUNT(*) as transactions,
+          COUNT(DISTINCT account_id) as customers
+        FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+        WHERE status = 'Active'
+        GROUP BY month, city, departement
+        ORDER BY month ASC, revenue DESC
+      `;
+    } else {
+      return [];
+    }
+
+    const options = {
+      query,
+      params: {},
+    };
+
+    try {
+      const [rows] = await this.bigquery!.query(options);
+      return rows.map(row => ({
+        month: row.month,
+        city: row.city,
+        department: row.department,
+        revenue: parseFloat(row.revenue),
+        transactions: parseInt(row.transactions),
+        customers: parseInt(row.customers)
+      }));
+    } catch (error) {
+      console.error('BigQuery region trends query failed:', error);
+      throw error;
+    }
+  }
+
   async testConnection() {
     try {
       this.initializeBigQuery();

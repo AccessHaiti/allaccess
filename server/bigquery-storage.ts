@@ -211,4 +211,34 @@ export class BigQueryStorage implements IStorage {
     }
     return 0;
   }
+
+  async getCityTrends(entity: Entity): Promise<any[]> {
+    try {
+      const rawData = await bigQueryService.getCityTrends(entity);
+      return rawData;
+    } catch (error) {
+      console.error(`Failed to get city trends for ${entity}:`, error);
+      return [];
+    }
+  }
+
+  async getDepartmentTrends(entity: Entity): Promise<any[]> {
+    try {
+      const rawData = await bigQueryService.getDepartmentTrends(entity);
+      return rawData;
+    } catch (error) {
+      console.error(`Failed to get department trends for ${entity}:`, error);
+      return [];
+    }
+  }
+
+  async getRegionTrends(entity: Entity): Promise<any[]> {
+    try {
+      const rawData = await bigQueryService.getRegionTrends(entity);
+      return rawData;
+    } catch (error) {
+      console.error(`Failed to get region trends for ${entity}:`, error);
+      return [];
+    }
+  }
 }

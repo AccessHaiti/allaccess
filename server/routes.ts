@@ -42,6 +42,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get city trends comparison data
+  app.get("/api/analytics/:entity/city-trends", async (req, res) => {
+    try {
+      const entity = entitySchema.parse(req.params.entity);
+      const data = await storage.getCityTrends(entity);
+      res.json(data);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid entity or failed to fetch city trends data" });
+    }
+  });
+
+  // Get department trends comparison data
+  app.get("/api/analytics/:entity/department-trends", async (req, res) => {
+    try {
+      const entity = entitySchema.parse(req.params.entity);
+      const data = await storage.getDepartmentTrends(entity);
+      res.json(data);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid entity or failed to fetch department trends data" });
+    }
+  });
+
+  // Get region trends comparison data
+  app.get("/api/analytics/:entity/region-trends", async (req, res) => {
+    try {
+      const entity = entitySchema.parse(req.params.entity);
+      const data = await storage.getRegionTrends(entity);
+      res.json(data);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid entity or failed to fetch region trends data" });
+    }
+  });
+
   // Get new customer trends for an entity
   app.get("/api/analytics/:entity/new-customers", async (req, res) => {
     try {
