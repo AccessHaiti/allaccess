@@ -90,6 +90,29 @@ export class BigQueryService {
         FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
         WHERE ${whereConditions.join(' AND ')}
       `;
+    } else if (entity === 'retails') {
+      let whereConditions = ["TRUE"]; // Base condition for retails
+      
+      // Add filter conditions for retails
+      if (filters.vendeur) {
+        whereConditions.push(`salesperson = '${filters.vendeur}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`department = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      query = `
+        SELECT 
+          COUNT(*) as totalTransactions,
+          SUM(amount) as totalRevenue,
+          COUNT(DISTINCT customer_id) as totalCustomers,
+          AVG(amount) as averageRevenuePerUser
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE ${whereConditions.join(' AND ')}
+      `;
     } else {
       // For other entities, return empty query for now
       return {
@@ -162,6 +185,31 @@ export class BigQueryService {
         GROUP BY month
         ORDER BY month ASC
       `;
+    } else if (entity === 'retails') {
+      let whereConditions = ["TRUE"];
+      
+      // Add filter conditions for retails
+      if (filters.vendeur) {
+        whereConditions.push(`salesperson = '${filters.vendeur}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`department = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      query = `
+        SELECT 
+          FORMAT_DATE('%Y-%m', DATE(sale_date)) as month,
+          SUM(amount) as revenue,
+          COUNT(*) as transactions,
+          COUNT(DISTINCT customer_id) as customers
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE ${whereConditions.join(' AND ')}
+        GROUP BY month
+        ORDER BY month ASC
+      `;
     } else {
       return [];
     }
@@ -225,6 +273,35 @@ export class BigQueryService {
         GROUP BY month
         ORDER BY month ASC
       `;
+    } else if (entity === 'retails') {
+      let whereConditions = ["TRUE"];
+      
+      // Add filter conditions for retails
+      if (filters.vendeur) {
+        whereConditions.push(`salesperson = '${filters.vendeur}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`department = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      query = `
+        SELECT 
+          FORMAT_DATE('%Y-%m', DATE(sale_date)) as month,
+          COUNT(DISTINCT customer_id) as newCustomers,
+          COUNT(*) as newTransactions,
+          SUM(amount) as newCustomerRevenue,
+          ROUND(COUNT(DISTINCT customer_id) * 100.0 / (
+            SELECT COUNT(DISTINCT customer_id) 
+            FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+          ), 1) as percentageOfTotal
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE ${whereConditions.join(' AND ')}
+        GROUP BY month
+        ORDER BY month ASC
+      `;
     } else {
       return [];
     }
@@ -264,6 +341,17 @@ export class BigQueryService {
         FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
         WHERE status = 'Active'
         GROUP BY city, departement
+        ORDER BY revenue DESC
+      `;
+    } else if (entity === 'retails') {
+      query = `
+        SELECT 
+          city,
+          department,
+          SUM(amount) as revenue,
+          COUNT(*) as transactions
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        GROUP BY city, department
         ORDER BY revenue DESC
       `;
     } else {
@@ -309,6 +397,20 @@ export class BigQueryService {
         GROUP BY service_plan
         ORDER BY revenue DESC
       `;
+    } else if (entity === 'retails') {
+      query = `
+        SELECT 
+          product_category as plan,
+          SUM(amount) as revenue,
+          COUNT(*) as transactions,
+          COUNT(DISTINCT customer_id) as customers,
+          AVG(amount) as arpu
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE product_category IS NOT NULL 
+          AND product_category != ''
+        GROUP BY product_category
+        ORDER BY revenue DESC
+      `;
     } else {
       return [];
     }
@@ -350,6 +452,19 @@ export class BigQueryService {
         FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
         WHERE status = 'Active'
         GROUP BY month, city, departement
+        ORDER BY month ASC, revenue DESC
+      `;
+    } else if (entity === 'retails') {
+      query = `
+        SELECT 
+          FORMAT_DATE('%Y-%m', DATE(sale_date)) as month,
+          city,
+          department,
+          SUM(amount) as revenue,
+          COUNT(*) as transactions,
+          COUNT(DISTINCT customer_id) as customers
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        GROUP BY month, city, department
         ORDER BY month ASC, revenue DESC
       `;
     } else {
@@ -395,6 +510,18 @@ export class BigQueryService {
         GROUP BY month, departement
         ORDER BY month ASC, revenue DESC
       `;
+    } else if (entity === 'retails') {
+      query = `
+        SELECT 
+          FORMAT_DATE('%Y-%m', DATE(sale_date)) as month,
+          department,
+          SUM(amount) as revenue,
+          COUNT(*) as transactions,
+          COUNT(DISTINCT customer_id) as customers
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        GROUP BY month, department
+        ORDER BY month ASC, revenue DESC
+      `;
     } else {
       return [];
     }
@@ -437,6 +564,20 @@ export class BigQueryService {
         FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
         WHERE status = 'Active'
         GROUP BY month, city, departement
+        ORDER BY month ASC, revenue DESC
+      `;
+    } else if (entity === 'retails') {
+      // First get city trends then we'll group them by region in the frontend
+      query = `
+        SELECT 
+          FORMAT_DATE('%Y-%m', DATE(sale_date)) as month,
+          city,
+          department,
+          SUM(amount) as revenue,
+          COUNT(*) as transactions,
+          COUNT(DISTINCT customer_id) as customers
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        GROUP BY month, city, department
         ORDER BY month ASC, revenue DESC
       `;
     } else {

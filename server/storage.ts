@@ -53,7 +53,7 @@ export class MemStorage implements IStorage {
         totalCities: 47,
         totalDepartments: 10,
       },
-      hainet: {
+      retails: {
         totalTransactions: 8542,
         totalRevenue: 185634,
         uniqueCustomers: 3421,
@@ -89,7 +89,7 @@ export class MemStorage implements IStorage {
         { month: "2023-12", transactions: 11200, revenue: 387400, uniqueCustomers: 4234, avgTransaction: 34.59 },
         { month: "2024-01", transactions: 12340, revenue: 423850, uniqueCustomers: 4567, avgTransaction: 34.36 },
       ],
-      hainet: [
+      retails: [
         { month: "2023-07", transactions: 567, revenue: 19234, uniqueCustomers: 234, avgTransaction: 33.92 },
         { month: "2023-08", transactions: 623, revenue: 21456, uniqueCustomers: 267, avgTransaction: 34.44 },
         { month: "2023-09", transactions: 598, revenue: 20567, uniqueCustomers: 251, avgTransaction: 34.39 },
@@ -123,7 +123,7 @@ export class MemStorage implements IStorage {
         { city: "Fort-Liberté", department: "Nord-Est", transactions: 5634, revenue: 198234, uniqueCustomers: 2145, avgTransaction: 35.19, vendorCount: 2 },
         { city: "Hinche", department: "Centre", transactions: 4567, revenue: 156789, uniqueCustomers: 1678, avgTransaction: 34.34, vendorCount: 2 },
       ],
-      hainet: [
+      retails: [
         { city: "Port-au-Prince", department: "Ouest", transactions: 2145, revenue: 73456, uniqueCustomers: 789, avgTransaction: 34.25, vendorCount: 2 },
         { city: "Cap-Haïtien", department: "Nord", transactions: 1567, revenue: 53789, uniqueCustomers: 567, avgTransaction: 34.32, vendorCount: 1 },
         { city: "Gonaïves", department: "Artibonite", transactions: 1234, revenue: 42345, uniqueCustomers: 456, avgTransaction: 34.31, vendorCount: 1 },
@@ -151,7 +151,7 @@ export class MemStorage implements IStorage {
         { plan: "Plan Business", revenue: 345890, transactions: 7890, customers: 4321, arpu: 67.89 },
         { plan: "Plan Familial", revenue: 234560, transactions: 6789, customers: 3456, arpu: 42.34 }
       ],
-      hainet: [
+      retails: [
         { plan: "Plan Premium", revenue: 89234, transactions: 1567, customers: 823, arpu: 56.89 },
         { plan: "Plan Standard", revenue: 67895, transactions: 1234, customers: 654, arpu: 45.67 },
         { plan: "Plan Basique", revenue: 45678, transactions: 987, customers: 543, arpu: 34.56 }

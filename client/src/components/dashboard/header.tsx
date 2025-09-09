@@ -13,7 +13,7 @@ interface DashboardHeaderProps {
 
 const entityLabels = {
   alez: "Alèz (Active)",
-  hainet: "Hainet (Test)",
+  retails: "Retails (Active)",
   telehaiti: "Tele Haiti (Test)",
 };
 
@@ -63,7 +63,7 @@ export default function DashboardHeader({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="alez">Alèz (Active)</SelectItem>
-                <SelectItem value="hainet">Hainet (Test)</SelectItem>
+                <SelectItem value="retails">Retails (Active)</SelectItem>
                 <SelectItem value="telehaiti">Tele Haiti (Test)</SelectItem>
               </SelectContent>
             </Select>
