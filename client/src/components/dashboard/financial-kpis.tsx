@@ -141,6 +141,18 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
   const alez14Jours = currentRevenue * 0.114;
   const alez7Jours = currentRevenue * 0.037;
 
+  // Calculate actual values for targets comparison
+  const newSalesMonthly = currentRevenue; // Current monthly revenue as proxy for new sales
+  const monthlyRevenue = currentRevenue; // Actual monthly revenue
+  const activePercentage = clientsUniques > 0 ? Math.min(100, (totalTransactions / clientsUniques * 5)) : 0; // Estimated activity rate
+  
+  // Target values
+  const targets = {
+    newSalesTarget: 500,
+    monthlyRevTarget: 150000,
+    activePercentTarget: 40
+  };
+
   // Organize KPIs into themed slides
   const kpiSlides = [
     // Slide 1: Core Financial Metrics
@@ -251,6 +263,55 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
           changeText: "",
           icon: Calendar,
           color: "text-purple-600"
+        }
+      ]
+    },
+    // Slide 4: Objectifs & Targets
+    {
+      title: "Objectifs & Targets",
+      subtitle: "Cibles stratégiques et indicateurs de performance",
+      kpis: [
+        {
+          id: "target-new-sales",
+          title: "Nouvelles Ventes",
+          value: `$${targets.newSalesTarget}`,
+          subtitle: `Objectif: $${targets.newSalesTarget} • Actuel: ${formatCurrency(newSalesMonthly)}`,
+          change: newSalesMonthly >= targets.newSalesTarget ? 
+            Math.round((newSalesMonthly - targets.newSalesTarget) / targets.newSalesTarget * 100) : 
+            -Math.round((targets.newSalesTarget - newSalesMonthly) / targets.newSalesTarget * 100),
+          changeText: newSalesMonthly >= targets.newSalesTarget ? "✅ Objectif atteint" : "⚠️ En dessous de l'objectif",
+          icon: TrendingUp,
+          color: newSalesMonthly >= targets.newSalesTarget ? "text-emerald-600" : "text-red-600",
+          target: targets.newSalesTarget,
+          current: newSalesMonthly
+        },
+        {
+          id: "target-monthly-rev",
+          title: "Revenus Mensuels",
+          value: `$${targets.monthlyRevTarget.toLocaleString()}`,
+          subtitle: `Objectif: ${formatCurrency(targets.monthlyRevTarget)} • Actuel: ${formatCurrency(monthlyRevenue)}`,
+          change: monthlyRevenue >= targets.monthlyRevTarget ? 
+            Math.round((monthlyRevenue - targets.monthlyRevTarget) / targets.monthlyRevTarget * 100) : 
+            -Math.round((targets.monthlyRevTarget - monthlyRevenue) / targets.monthlyRevTarget * 100),
+          changeText: monthlyRevenue >= targets.monthlyRevTarget ? "✅ Objectif atteint" : "⚠️ En dessous de l'objectif",
+          icon: DollarSign,
+          color: monthlyRevenue >= targets.monthlyRevTarget ? "text-emerald-600" : "text-red-600",
+          target: targets.monthlyRevTarget,
+          current: monthlyRevenue
+        },
+        {
+          id: "target-active-percentage",
+          title: "Pourcentage Actif",
+          value: `${targets.activePercentTarget}%`,
+          subtitle: `Objectif: ${targets.activePercentTarget}% • Actuel: ${activePercentage.toFixed(1)}%`,
+          change: activePercentage >= targets.activePercentTarget ? 
+            Math.round(activePercentage - targets.activePercentTarget) : 
+            -Math.round(targets.activePercentTarget - activePercentage),
+          changeText: activePercentage >= targets.activePercentTarget ? "✅ Objectif atteint" : "⚠️ En dessous de l'objectif",
+          icon: Target,
+          color: activePercentage >= targets.activePercentTarget ? "text-emerald-600" : "text-red-600",
+          target: targets.activePercentTarget,
+          current: activePercentage
         }
       ]
     }
