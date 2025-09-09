@@ -1,10 +1,98 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage, switchToBigQuery } from "./storage";
-import { entitySchema } from "@shared/schema";
+import { entitySchema, bigQueryAdminSchema } from "@shared/schema";
 import { bigQueryService } from "./bigquery-service";
 
+// Simple in-memory session store for BigQuery authentication
+const bigQuerySessions = new Map<string, { authenticated: boolean; expiresAt: Date }>();
+
+// Middleware to check BigQuery authentication
+function requireBigQueryAuth(req: Request & { bigQuerySession?: any }, res: Response, next: NextFunction) {
+  const sessionToken = req.headers.authorization?.replace('Bearer ', '') || req.cookies?.bigQuerySession;
+  
+  if (!sessionToken) {
+    return res.status(401).json({ error: 'Authentication required' });
+  }
+  
+  const session = bigQuerySessions.get(sessionToken);
+  if (!session || !session.authenticated || new Date() > session.expiresAt) {
+    bigQuerySessions.delete(sessionToken);
+    return res.status(401).json({ error: 'Session expired or invalid' });
+  }
+  
+  req.bigQuerySession = session;
+  next();
+}
+
+// Generate a simple session token
+function generateSessionToken(): string {
+  return Math.random().toString(36).substring(2) + Date.now().toString(36);
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
+  // BigQuery Authentication Routes
+  app.post("/api/bigquery/login", async (req, res) => {
+    try {
+      const { username, password } = bigQueryAdminSchema.parse(req.body);
+      const isValid = await storage.validateBigQueryAdmin(username, password);
+      
+      if (!isValid) {
+        return res.status(401).json({ error: 'Invalid credentials' });
+      }
+      
+      const sessionToken = generateSessionToken();
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+      
+      bigQuerySessions.set(sessionToken, {
+        authenticated: true,
+        expiresAt
+      });
+      
+      res.cookie('bigQuerySession', sessionToken, {
+        httpOnly: true,
+        secure: true,
+        maxAge: 24 * 60 * 60 * 1000 // 24 hours
+      });
+      
+      res.json({ 
+        success: true, 
+        sessionToken,
+        expiresAt: expiresAt.toISOString()
+      });
+    } catch (error) {
+      res.status(400).json({ error: 'Invalid login data' });
+    }
+  });
+
+  app.post("/api/bigquery/logout", (req, res) => {
+    const sessionToken = req.headers.authorization?.replace('Bearer ', '') || req.cookies?.bigQuerySession;
+    if (sessionToken) {
+      bigQuerySessions.delete(sessionToken);
+    }
+    res.clearCookie('bigQuerySession');
+    res.json({ success: true });
+  });
+
+  app.get("/api/bigquery/session", (req, res) => {
+    const sessionToken = req.headers.authorization?.replace('Bearer ', '') || req.cookies?.bigQuerySession;
+    
+    if (!sessionToken) {
+      return res.json({ authenticated: false });
+    }
+    
+    const session = bigQuerySessions.get(sessionToken);
+    if (!session || !session.authenticated || new Date() > session.expiresAt) {
+      bigQuerySessions.delete(sessionToken);
+      return res.json({ authenticated: false });
+    }
+    
+    res.json({ 
+      authenticated: true,
+      expiresAt: session.expiresAt.toISOString()
+    });
+  });
+
   // Analytics API Routes
   
   // Get complete metrics for an entity
@@ -186,7 +274,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // List BigQuery datasets
-  app.get('/api/bigquery/datasets', async (req, res) => {
+  app.get('/api/bigquery/datasets', requireBigQueryAuth, async (req, res) => {
     try {
       const datasets = await bigQueryService.listDatasets();
       res.json({ datasets });
@@ -197,7 +285,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // List tables in a dataset
-  app.get('/api/bigquery/datasets/:datasetId/tables', async (req, res) => {
+  app.get('/api/bigquery/datasets/:datasetId/tables', requireBigQueryAuth, async (req, res) => {
     try {
       const { datasetId } = req.params;
       const tables = await bigQueryService.listTables(datasetId);
@@ -209,7 +297,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get table schema
-  app.get('/api/bigquery/datasets/:datasetId/tables/:tableId/schema', async (req, res) => {
+  app.get('/api/bigquery/datasets/:datasetId/tables/:tableId/schema', requireBigQueryAuth, async (req, res) => {
     try {
       const { datasetId, tableId } = req.params;
       const schema = await bigQueryService.getTableSchema(datasetId, tableId);
@@ -221,7 +309,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Preview table data
-  app.get('/api/bigquery/datasets/:datasetId/tables/:tableId/preview', async (req, res) => {
+  app.get('/api/bigquery/datasets/:datasetId/tables/:tableId/preview', requireBigQueryAuth, async (req, res) => {
     try {
       const { datasetId, tableId } = req.params;
       const limit = parseInt(req.query.limit as string) || 10;
@@ -234,7 +322,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Debug credentials endpoint
-  app.get('/api/bigquery/debug', async (req, res) => {
+  app.get('/api/bigquery/debug', requireBigQueryAuth, async (req, res) => {
     try {
       const credentials = process.env.GOOGLE_APPLICATION_CREDENTIALS || process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
       const projectId = process.env.GOOGLE_CLOUD_PROJECT_ID;
