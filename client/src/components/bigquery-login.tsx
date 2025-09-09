@@ -19,11 +19,8 @@ export default function BigQueryLogin({ onLoginSuccess }: BigQueryLoginProps) {
 
   const loginMutation = useMutation({
     mutationFn: async (credentials: { username: string; password: string }) => {
-      const response = await apiRequest("/api/bigquery/login", {
-        method: "POST",
-        body: JSON.stringify(credentials),
-      });
-      return response;
+      const response = await apiRequest("POST", "/api/bigquery/login", credentials);
+      return response.json();
     },
     onSuccess: () => {
       setError("");

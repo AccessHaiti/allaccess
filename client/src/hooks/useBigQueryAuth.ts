@@ -20,11 +20,8 @@ export function useBigQueryAuth() {
   // Login mutation
   const loginMutation = useMutation({
     mutationFn: async (credentials: { username: string; password: string }) => {
-      const response = await apiRequest("/api/bigquery/login", {
-        method: "POST",
-        body: JSON.stringify(credentials),
-      });
-      return response;
+      const response = await apiRequest("POST", "/api/bigquery/login", credentials);
+      return response.json();
     },
     onSuccess: (data) => {
       setSessionToken(data.sessionToken);
@@ -35,10 +32,8 @@ export function useBigQueryAuth() {
   // Logout mutation
   const logoutMutation = useMutation({
     mutationFn: async () => {
-      const response = await apiRequest("/api/bigquery/logout", {
-        method: "POST",
-      });
-      return response;
+      const response = await apiRequest("POST", "/api/bigquery/logout");
+      return response.json();
     },
     onSuccess: () => {
       setSessionToken(null);
