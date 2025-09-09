@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip, Legend } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatCurrency } from "@/lib/formatters";
 import { useToast } from "@/hooks/use-toast";
@@ -89,7 +89,7 @@ export default function CityComparisonChart({ entity }: CityComparisonChartProps
         
         <div className="h-96">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 80 }}>
+            <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 80 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(214.3 31.8% 91.4%)" />
               <XAxis 
                 dataKey="month"
@@ -121,21 +121,18 @@ export default function CityComparisonChart({ entity }: CityComparisonChartProps
               />
               <Legend 
                 wrapperStyle={{ paddingTop: "20px" }}
-                iconType="line"
+                iconType="rect"
               />
               
               {displayCities.map((city, index) => (
-                <Line 
+                <Bar 
                   key={city}
-                  type="monotone" 
                   dataKey={city} 
-                  stroke={cityColors[index % cityColors.length]}
-                  strokeWidth={2}
-                  dot={{ r: 4 }}
-                  activeDot={{ r: 6 }}
+                  fill={cityColors[index % cityColors.length]}
+                  radius={[2, 2, 0, 0]}
                 />
               ))}
-            </LineChart>
+            </BarChart>
           </ResponsiveContainer>
         </div>
       </CardContent>
