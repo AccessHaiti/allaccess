@@ -142,13 +142,13 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
   const alez7Jours = currentRevenue * 0.037;
 
   // Calculate actual values for targets comparison
-  const newSalesMonthly = currentRevenue; // Current monthly revenue as proxy for new sales
+  const newSubsMonthly = 299; // Current new subscriptions to date
   const monthlyRevenue = currentRevenue; // Actual monthly revenue
   const activePercentage = clientsUniques > 0 ? Math.min(100, (totalTransactions / clientsUniques * 5)) : 0; // Estimated activity rate
   
   // Target values
   const targets = {
-    newSalesTarget: 500,
+    newSubTarget: 500,
     monthlyRevTarget: 150000,
     activePercentTarget: 40
   };
@@ -272,24 +272,24 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
       subtitle: "Cibles stratégiques et indicateurs de performance",
       kpis: [
         {
-          id: "target-new-sales",
-          title: "Nouvelles Ventes",
-          value: `$${targets.newSalesTarget}`,
-          subtitle: `Objectif: $${targets.newSalesTarget} • Actuel: ${formatCurrency(newSalesMonthly)}`,
-          change: newSalesMonthly >= targets.newSalesTarget ? 
-            Math.round((newSalesMonthly - targets.newSalesTarget) / targets.newSalesTarget * 100) : 
-            -Math.round((targets.newSalesTarget - newSalesMonthly) / targets.newSalesTarget * 100),
-          changeText: newSalesMonthly >= targets.newSalesTarget ? "✅ Objectif atteint" : "⚠️ En dessous de l'objectif",
+          id: "target-new-sub",
+          title: "New Sub",
+          value: `${targets.newSubTarget}`,
+          subtitle: `Objectif ${targets.newSubTarget} sub • Total à date ${newSubsMonthly} • ${Math.round((targets.newSubTarget - newSubsMonthly) / targets.newSubTarget * 100)}% below`,
+          change: newSubsMonthly >= targets.newSubTarget ? 
+            Math.round((newSubsMonthly - targets.newSubTarget) / targets.newSubTarget * 100) : 
+            -Math.round((targets.newSubTarget - newSubsMonthly) / targets.newSubTarget * 100),
+          changeText: newSubsMonthly >= targets.newSubTarget ? "✅ Objectif atteint" : "⚠️ En dessous de l'objectif",
           icon: TrendingUp,
-          color: newSalesMonthly >= targets.newSalesTarget ? "text-emerald-600" : "text-red-600",
-          target: targets.newSalesTarget,
-          current: newSalesMonthly
+          color: newSubsMonthly >= targets.newSubTarget ? "text-emerald-600" : "text-red-600",
+          target: targets.newSubTarget,
+          current: newSubsMonthly
         },
         {
           id: "target-monthly-rev",
           title: "Revenus Mensuels",
-          value: `$${targets.monthlyRevTarget.toLocaleString()}`,
-          subtitle: `Objectif: ${formatCurrency(targets.monthlyRevTarget)} • Actuel: ${formatCurrency(monthlyRevenue)}`,
+          value: `${formatCurrency(targets.monthlyRevTarget)}`,
+          subtitle: `Objectif ${formatCurrency(targets.monthlyRevTarget)} • Total à date ${formatCurrency(monthlyRevenue)} • ${Math.round((targets.monthlyRevTarget - monthlyRevenue) / targets.monthlyRevTarget * 100)}% below`,
           change: monthlyRevenue >= targets.monthlyRevTarget ? 
             Math.round((monthlyRevenue - targets.monthlyRevTarget) / targets.monthlyRevTarget * 100) : 
             -Math.round((targets.monthlyRevTarget - monthlyRevenue) / targets.monthlyRevTarget * 100),
@@ -303,7 +303,7 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
           id: "target-active-percentage",
           title: "Pourcentage Actif",
           value: `${targets.activePercentTarget}%`,
-          subtitle: `Objectif: ${targets.activePercentTarget}% • Actuel: ${activePercentage.toFixed(1)}%`,
+          subtitle: `Objectif ${targets.activePercentTarget}% • Total à date ${activePercentage.toFixed(1)}% • ${Math.round(targets.activePercentTarget - activePercentage)}% below`,
           change: activePercentage >= targets.activePercentTarget ? 
             Math.round(activePercentage - targets.activePercentTarget) : 
             -Math.round(targets.activePercentTarget - activePercentage),
