@@ -18,6 +18,7 @@ import TopCitiesTable from "@/components/dashboard/top-cities-table";
 import TopPlansTable from "@/components/dashboard/top-plans-table";
 import QuickStatsSidebar from "@/components/dashboard/quick-stats-sidebar";
 import NewSalesSection from "@/components/dashboard/new-sales-section";
+import SalesTargets from "@/components/dashboard/sales-targets";
 import type { Entity, Filters } from "@shared/schema";
 
 export default function Dashboard() {
@@ -78,6 +79,13 @@ export default function Dashboard() {
 
         {/* KPI Grid */}
         <KPIGrid entity={selectedEntity} />
+
+        {/* Sales Targets - Only show for retails */}
+        {selectedEntity === "retails" && (
+          <div className="mb-8">
+            <SalesTargets entity={selectedEntity} />
+          </div>
+        )}
 
         {/* Financial KPIs */}
         <FinancialKPIs entity={selectedEntity} filters={filters} />

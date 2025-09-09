@@ -108,7 +108,7 @@ export class BigQueryService {
         SELECT 
           COUNT(*) as totalTransactions,
           SUM(amount) as totalRevenue,
-          COUNT(DISTINCT customer_id) as totalCustomers,
+          COUNT(DISTINCT salesperson) as totalCustomers,
           AVG(amount) as averageRevenuePerUser
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
@@ -204,7 +204,7 @@ export class BigQueryService {
           FORMAT_DATE('%Y-%m', DATE(sale_date)) as month,
           SUM(amount) as revenue,
           COUNT(*) as transactions,
-          COUNT(DISTINCT customer_id) as customers
+          COUNT(DISTINCT salesperson) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
         GROUP BY month
@@ -462,7 +462,7 @@ export class BigQueryService {
           department,
           SUM(amount) as revenue,
           COUNT(*) as transactions,
-          COUNT(DISTINCT customer_id) as customers
+          COUNT(DISTINCT salesperson) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         GROUP BY month, city, department
         ORDER BY month ASC, revenue DESC
@@ -517,7 +517,7 @@ export class BigQueryService {
           department,
           SUM(amount) as revenue,
           COUNT(*) as transactions,
-          COUNT(DISTINCT customer_id) as customers
+          COUNT(DISTINCT salesperson) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         GROUP BY month, department
         ORDER BY month ASC, revenue DESC
@@ -575,7 +575,7 @@ export class BigQueryService {
           department,
           SUM(amount) as revenue,
           COUNT(*) as transactions,
-          COUNT(DISTINCT customer_id) as customers
+          COUNT(DISTINCT salesperson) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         GROUP BY month, city, department
         ORDER BY month ASC, revenue DESC
