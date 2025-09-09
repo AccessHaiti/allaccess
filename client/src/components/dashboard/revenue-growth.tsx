@@ -79,11 +79,12 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
     );
   }
 
-  // Type guard and data extraction
-  const trendsArray = Array.isArray(trends) ? trends : [];
+  // Type guard and data extraction - filter out 2022 data first
+  const allTrendsArray = Array.isArray(trends) ? trends : [];
+  const trendsArray = allTrendsArray.filter(data => !data.month.startsWith('2022')); // Remove 2022 data
   const metricsData = metrics as any;
 
-  // Calculate growth metrics
+  // Calculate growth metrics using filtered data
   const firstMonth = trendsArray[0];
   const lastMonth = trendsArray[trendsArray.length - 1];
   const totalGrowth = firstMonth && lastMonth 
@@ -103,14 +104,13 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
   }
   const monthlyAvgGrowth = validMonths > 0 ? totalMonthlyGrowth / validMonths : 0;
 
-  // Find peak performance month
-  const peakMonth = trendsArray.reduce((peak, month) => 
+  // Find peak performance month using filtered data
+  const peakMonth = trendsArray.length > 0 ? trendsArray.reduce((peak, month) => 
     month.revenue > peak.revenue ? month : peak, trendsArray[0]
-  );
+  ) : null;
 
-  // Format chart data - filter out 2022 data to start from January 2023
+  // Format chart data using already filtered data
   const chartData: ChartData[] = trendsArray
-    .filter(data => !data.month.startsWith('2022')) // Remove 2022 data
     .map((trend: any) => ({
     month: trend.month,
     monthLabel: new Date(trend.month + '-01').toLocaleDateString('en-US', { 
@@ -132,12 +132,12 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
             <div>
               <h3 className="text-lg font-semibold text-foreground">Revenue & Growth</h3>
               <p className="text-sm text-muted-foreground">
-                Temporal trend analysis | {trendsArray.filter(data => !data.month.startsWith('2022')).length} months of data
+                Temporal trend analysis | {trendsArray.length} months of data
               </p>
             </div>
           </div>
           <div className="flex items-center space-x-4">
-            <span className="text-xs bg-gray-100 px-2 py-1 rounded">{trendsArray.filter(data => !data.month.startsWith('2022')).length} months</span>
+            <span className="text-xs bg-gray-100 px-2 py-1 rounded">{trendsArray.length} months</span>
             <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded font-medium">
               +{totalGrowth.toFixed(1)}% total growth
             </span>
@@ -167,14 +167,14 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
                 })}
               </div>
               <div className="text-sm font-medium text-purple-700 mb-1">Performance Peak</div>
-              <div className="text-xs text-muted-foreground">{formatCurrency(peakMonth.revenue)}</div>
+              <div className="text-xs text-muted-foreground">{peakMonth ? formatCurrency(peakMonth.revenue) : 'N/A'}</div>
             </div>
 
             <div className="text-center p-4 bg-orange-50 rounded-lg" data-testid="kpi-analysis-period">
               <div className="text-2xl font-bold text-orange-600 mb-1">{trendsArray.length} months</div>
               <div className="text-sm font-medium text-orange-700 mb-1">Analysis Period</div>
               <div className="text-xs text-muted-foreground">
-                {new Date(firstMonth.month + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {new Date(lastMonth.month + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                {firstMonth && lastMonth ? `${new Date(firstMonth.month + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - ${new Date(lastMonth.month + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}` : 'N/A'}
               </div>
             </div>
           </div>
