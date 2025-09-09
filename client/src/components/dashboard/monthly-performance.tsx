@@ -17,8 +17,15 @@ interface PerformanceMetric {
 }
 
 export default function MonthlyPerformance({ entity }: MonthlyPerformanceProps) {
-  const { data: mtdData, isLoading } = useQuery({
+  const { data: mtdData, isLoading, error } = useQuery({
     queryKey: ["/api/analytics", entity, "mtd-performance"],
+    queryFn: async () => {
+      const response = await fetch(`/api/analytics/${entity}/mtd-performance`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch MTD data');
+      }
+      return await response.json();
+    }
   });
 
   if (isLoading) {
@@ -32,6 +39,18 @@ export default function MonthlyPerformance({ entity }: MonthlyPerformanceProps) 
                 <div key={i} className="h-24 bg-muted rounded"></div>
               ))}
             </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card>
+        <CardContent className="p-6">
+          <div className="text-center py-8 text-red-500">
+            Error loading MTD data: {(error as Error).message}
           </div>
         </CardContent>
       </Card>
