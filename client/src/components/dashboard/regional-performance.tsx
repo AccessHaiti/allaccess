@@ -97,23 +97,26 @@ export default function RegionalPerformance({ entity }: RegionalPerformanceProps
     }));
   };
 
-  // Group cities by region and sum revenue/transactions
+  // Group cities by region and sum revenue/transactions (exclude unmapped cities)
   const filteredData = filterRegionalDataForMobile(geoData as any[]) || [];
   const regionalData = filteredData.reduce((acc: any[], city: any) => {
-    const region = regionMapping[city.city] || 'Other Region';
+    const region = regionMapping[city.city];
     
-    const existing = acc.find((r: any) => r.region === region);
-    if (existing) {
-      existing.revenue += city.revenue;
-      existing.transactions += city.transactions;
-      existing.cities.push(city.city);
-    } else {
-      acc.push({
-        region,
-        revenue: city.revenue,
-        transactions: city.transactions,
-        cities: [city.city]
-      });
+    // Only include cities that have a region mapping
+    if (region) {
+      const existing = acc.find((r: any) => r.region === region);
+      if (existing) {
+        existing.revenue += city.revenue;
+        existing.transactions += city.transactions;
+        existing.cities.push(city.city);
+      } else {
+        acc.push({
+          region,
+          revenue: city.revenue,
+          transactions: city.transactions,
+          cities: [city.city]
+        });
+      }
     }
     return acc;
   }, []);
