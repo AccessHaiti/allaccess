@@ -491,6 +491,99 @@ export class BigQueryService {
       throw error;
     }
   }
+
+  async getMTDPerformance(entity: string, filters: any = {}) {
+    this.initializeBigQuery();
+    
+    if (entity !== 'alez') {
+      return {
+        currentMTD: { transactions: 0, revenue: 0, customers: 0 },
+        previousMTD: { transactions: 0, revenue: 0, customers: 0 }
+      };
+    }
+
+    // Get current date info
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth() + 1; // 1-based
+    const currentDay = now.getDate();
+    
+    // Calculate previous month
+    const previousDate = new Date(currentYear, currentMonth - 2, 1); // Go back 1 month
+    const previousYear = previousDate.getFullYear();
+    const previousMonth = previousDate.getMonth() + 1;
+    
+    let whereConditions = ["status = 'Active'"];
+    
+    // Add filter conditions
+    if (filters.vendeur) {
+      whereConditions.push(`sold_by = '${filters.vendeur}'`);
+    }
+    if (filters.plan) {
+      whereConditions.push(`service_plan = '${filters.plan}'`);
+    }
+    if (filters.departement) {
+      whereConditions.push(`department = '${filters.departement}'`);
+    }
+    if (filters.ville) {
+      whereConditions.push(`city = '${filters.ville}'`);
+    }
+
+    // Query for current month MTD (1st to current day)
+    const currentMTDQuery = `
+      SELECT 
+        COUNT(*) as transactions,
+        SUM(total) as revenue,
+        COUNT(DISTINCT account_id) as customers
+      FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+      WHERE ${whereConditions.join(' AND ')}
+        AND EXTRACT(YEAR FROM DATE(sold_date)) = ${currentYear}
+        AND EXTRACT(MONTH FROM DATE(sold_date)) = ${currentMonth}
+        AND EXTRACT(DAY FROM DATE(sold_date)) <= ${currentDay}
+    `;
+
+    // Query for previous month MTD (1st to same day of previous month)
+    const previousMTDQuery = `
+      SELECT 
+        COUNT(*) as transactions,
+        SUM(total) as revenue,
+        COUNT(DISTINCT account_id) as customers
+      FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+      WHERE ${whereConditions.join(' AND ')}
+        AND EXTRACT(YEAR FROM DATE(sold_date)) = ${previousYear}
+        AND EXTRACT(MONTH FROM DATE(sold_date)) = ${previousMonth}
+        AND EXTRACT(DAY FROM DATE(sold_date)) <= ${currentDay}
+    `;
+
+    try {
+      const [currentRows] = await this.bigquery!.query({ query: currentMTDQuery });
+      const [previousRows] = await this.bigquery!.query({ query: previousMTDQuery });
+      
+      const currentMTD = currentRows[0] || { transactions: 0, revenue: 0, customers: 0 };
+      const previousMTD = previousRows[0] || { transactions: 0, revenue: 0, customers: 0 };
+      
+      return {
+        currentMTD: {
+          transactions: parseInt(currentMTD.transactions) || 0,
+          revenue: parseFloat(currentMTD.revenue) || 0,
+          customers: parseInt(currentMTD.customers) || 0
+        },
+        previousMTD: {
+          transactions: parseInt(previousMTD.transactions) || 0,
+          revenue: parseFloat(previousMTD.revenue) || 0,
+          customers: parseInt(previousMTD.customers) || 0
+        },
+        period: {
+          currentPeriod: `${currentYear}-${currentMonth.toString().padStart(2, '0')}-01 to ${currentYear}-${currentMonth.toString().padStart(2, '0')}-${currentDay.toString().padStart(2, '0')}`,
+          previousPeriod: `${previousYear}-${previousMonth.toString().padStart(2, '0')}-01 to ${previousYear}-${previousMonth.toString().padStart(2, '0')}-${currentDay.toString().padStart(2, '0')}`,
+          dayOfMonth: currentDay
+        }
+      };
+    } catch (error) {
+      console.error('BigQuery MTD query failed:', error);
+      throw error;
+    }
+  }
 }
 
 export const bigQueryService = new BigQueryService();

@@ -17,8 +17,8 @@ interface PerformanceMetric {
 }
 
 export default function MonthlyPerformance({ entity }: MonthlyPerformanceProps) {
-  const { data: trends, isLoading } = useQuery({
-    queryKey: ["/api/analytics", entity, "trends"],
+  const { data: mtdData, isLoading } = useQuery({
+    queryKey: ["/api/analytics", entity, "mtd-performance"],
   });
 
   if (isLoading) {
@@ -38,24 +38,23 @@ export default function MonthlyPerformance({ entity }: MonthlyPerformanceProps) 
     );
   }
 
-  if (!trends || trends.length === 0) {
+  if (!mtdData) {
     return (
       <Card>
         <CardContent className="p-6">
           <div className="text-center py-8 text-muted-foreground">
-            No performance data available
+            No MTD performance data available
           </div>
         </CardContent>
       </Card>
     );
   }
 
-  // Get current month (latest) and previous month data
-  const currentMonth = trends[trends.length - 1];
-  const previousMonth = trends.length > 1 ? trends[trends.length - 2] : null;
+  // Extract MTD data
+  const { currentMTD, previousMTD, period } = mtdData as any;
 
-  const calculateChange = (current: number, previous: number | null): { change: string, type: "positive" | "negative" } => {
-    if (!previous) return { change: "N/A", type: "positive" };
+  const calculateChange = (current: number, previous: number): { change: string, type: "positive" | "negative" } => {
+    if (!previous || previous === 0) return { change: "N/A", type: "positive" };
     const percentChange = ((current - previous) / previous) * 100;
     return {
       change: `${percentChange > 0 ? '+' : ''}${percentChange.toFixed(1)}%`,
@@ -63,37 +62,41 @@ export default function MonthlyPerformance({ entity }: MonthlyPerformanceProps) 
     };
   };
 
-  const transactionChange = calculateChange(currentMonth.transactions, previousMonth?.transactions || null);
-  const revenueChange = calculateChange(currentMonth.revenue, previousMonth?.revenue || null);
-  const customerChange = calculateChange(currentMonth.uniqueCustomers, previousMonth?.uniqueCustomers || null);
-  const avgTransactionChange = calculateChange(currentMonth.avgTransaction, previousMonth?.avgTransaction || null);
+  const transactionChange = calculateChange(currentMTD.transactions, previousMTD.transactions);
+  const revenueChange = calculateChange(currentMTD.revenue, previousMTD.revenue);
+  const customerChange = calculateChange(currentMTD.customers, previousMTD.customers);
+  
+  // Calculate daily average for current MTD period
+  const dailyAverage = Math.round(currentMTD.transactions / (period?.dayOfMonth || 1));
+  const previousDailyAverage = Math.round(previousMTD.transactions / (period?.dayOfMonth || 1));
+  const avgTransactionChange = calculateChange(dailyAverage, previousDailyAverage);
 
   const performanceMetrics: PerformanceMetric[] = [
     {
-      label: "Transactions ce mois",
-      value: formatNumber(currentMonth.transactions),
-      change: `${transactionChange.change} vs mois dernier`,
+      label: "Transactions ce mois (MTD)",
+      value: formatNumber(currentMTD.transactions),
+      change: `${transactionChange.change} vs même période mois dernier`,
       changeType: transactionChange.type,
       icon: "📊"
     },
     {
-      label: "Revenus ce mois",
-      value: `${formatCurrency(currentMonth.revenue)} USD`,
-      change: `${revenueChange.change} vs mois dernier`,
+      label: "Revenus ce mois (MTD)",
+      value: `${formatCurrency(currentMTD.revenue)} USD`,
+      change: `${revenueChange.change} vs même période mois dernier`,
       changeType: revenueChange.type,
       icon: "$"
     },
     {
-      label: "Clients actifs ce mois",
-      value: formatNumber(currentMonth.uniqueCustomers),
-      change: `${customerChange.change} vs mois dernier`,
+      label: "Clients actifs ce mois (MTD)",
+      value: formatNumber(currentMTD.customers),
+      change: `${customerChange.change} vs même période mois dernier`,
       changeType: customerChange.type,
       icon: "👥"
     },
     {
-      label: "Moyenne Quotidienne",
-      value: Math.round(currentMonth.transactions / 30).toString(),
-      change: `${avgTransactionChange.change} vs mois dernier`,
+      label: "Moyenne Quotidienne (MTD)",
+      value: dailyAverage.toString(),
+      change: `${avgTransactionChange.change} vs même période mois dernier`,
       changeType: avgTransactionChange.type,
       icon: "🎯"
     }
@@ -102,9 +105,19 @@ export default function MonthlyPerformance({ entity }: MonthlyPerformanceProps) 
   return (
     <Card data-testid="card-monthly-performance">
       <CardContent className="p-6">
-        <div className="flex items-center space-x-2 mb-6">
-          <Calendar className="w-5 h-5 text-blue-600" />
-          <h3 className="text-lg font-semibold text-foreground">Performance du Dernier Mois</h3>
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center space-x-2">
+            <Calendar className="w-5 h-5 text-blue-600" />
+            <div>
+              <h3 className="text-lg font-semibold text-foreground">Performance Month-to-Date</h3>
+              <p className="text-xs text-muted-foreground">
+                {period?.dayOfMonth ? `Jour ${period.dayOfMonth} du mois - Comparaison équitable` : 'Comparaison MTD'}
+              </p>
+            </div>
+          </div>
+          <div className="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded font-medium">
+            MTD
+          </div>
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">

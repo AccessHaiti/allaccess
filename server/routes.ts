@@ -77,6 +77,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get Month-to-Date performance comparison
+  app.get("/api/analytics/:entity/mtd-performance", async (req, res) => {
+    try {
+      const entity = entitySchema.parse(req.params.entity);
+      const filters = req.query; // Get filters from query parameters
+      const mtdData = await bigQueryService.getMTDPerformance(entity, filters);
+      res.json(mtdData);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid entity or failed to fetch MTD performance" });
+    }
+  });
+
   // BigQuery connection and testing routes
   app.post("/api/bigquery/initialize", async (req, res) => {
     try {
