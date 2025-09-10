@@ -16,19 +16,7 @@ interface TargetData {
   salesCount: number;
 }
 
-// Mock targets for now - these would come from your targets configuration
-const CATEGORY_TARGETS = {
-  "Air Filter": 5000,
-  "Fiber": 8000,
-  "LTE": 4500,
-  "TV": 6000,
-  "Young Line": 3000,
-  "Xiaomi": 2000,
-  "Mobile": 7000,
-  "Internet": 9000,
-  "Equipment": 4000,
-  "Accessories": 1500
-};
+// Targets are now provided by the API response
 
 export default function SalesTargets({ entity }: SalesTargetsProps) {
   const { data: salesData, isLoading } = useQuery({

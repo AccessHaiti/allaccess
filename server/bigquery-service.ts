@@ -982,70 +982,73 @@ export class BigQueryService {
       };
     }
 
-    const currentMonth = new Date().getMonth() + 1;
-    const currentYear = new Date().getFullYear();
-    
     try {
-      // First, let's discover the table schema to see what columns we have
-      const schemaQuery = `
-        SELECT column_name, data_type 
-        FROM \`${this.projectId}.billing_data_dataset.INFORMATION_SCHEMA.COLUMNS\`
-        WHERE table_name = 'sales_htv'
-        ORDER BY ordinal_position
-      `;
-
-      console.log('Discovering sales_htv table schema...');
-      const [schemaRows] = await this.bigquery!.query({ query: schemaQuery });
-      console.log('Sales HTV table schema:', schemaRows);
-
-      // Let's also get some sample data to see what we have
-      const exploratoryQuery = `
-        SELECT *
+      // First, let's find the most recent month with data
+      const dateRangeQuery = `
+        SELECT 
+          EXTRACT(YEAR FROM close_date) as year,
+          EXTRACT(MONTH FROM close_date) as month,
+          COUNT(*) as record_count
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-        LIMIT 3
+        WHERE close_date IS NOT NULL
+        GROUP BY year, month
+        ORDER BY year DESC, month DESC
+        LIMIT 5
       `;
 
-      console.log('Exploring sales_htv data...');
-      const [exploratoryRows] = await this.bigquery!.query({ query: exploratoryQuery });
-      console.log('Sample data from sales_htv:', exploratoryRows);
+      console.log('Finding most recent month with data...');
+      const [dateRows] = await this.bigquery!.query({ query: dateRangeQuery });
+      console.log('Recent months with data:', dateRows);
 
-      // Now let's try to group by name without date filtering first
+      // Use the most recent month with data, fallback to current month
+      let targetYear = new Date().getFullYear();
+      let targetMonth = new Date().getMonth() + 1;
+      
+      if (dateRows.length > 0) {
+        const mostRecentMonth = dateRows[0];
+        targetYear = mostRecentMonth.year;
+        targetMonth = mostRecentMonth.month;
+      }
+
+      // Query for the target month data grouped by product
       const query = `
         SELECT 
-          name as product_category,
+          product,
           SUM(amount) as revenue,
-          COUNT(*) as sales_count
+          COUNT(DISTINCT account_name) as account_count
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-        GROUP BY name
+        WHERE EXTRACT(MONTH FROM close_date) = ${targetMonth}
+          AND EXTRACT(YEAR FROM close_date) = ${targetYear}
+          AND product IS NOT NULL
+        GROUP BY product
         ORDER BY revenue DESC
-        LIMIT 10
       `;
 
-      const options = { query };
-      const [rows] = await this.bigquery!.query(options);
+      console.log(`Fetching Sales Targets for month (${targetYear}-${targetMonth.toString().padStart(2, '0')})...`);
+      const [rows] = await this.bigquery!.query({ query });
       
-      // Define targets for each category
+      // Define targets for each product service
       const categoryTargets: Record<string, { revenue: number; subscriptions: number }> = {
-        'Air Filter': { revenue: 5000, subscriptions: 100 },
-        'Fiber': { revenue: 4000, subscriptions: 80 },
-        'LTE': { revenue: 4500, subscriptions: 120 },
-        'TV': { revenue: 5000, subscriptions: 400 },
-        'Young Line': { revenue: 3000, subscriptions: 50 },
-        'Xiaomi': { revenue: 2000, subscriptions: 30 }
+        'LTE': { revenue: 50000, subscriptions: 100 },
+        'Fiber': { revenue: 45000, subscriptions: 80 },
+        'Air Fiber': { revenue: 30000, subscriptions: 60 },
+        'TV': { revenue: 25000, subscriptions: 150 },
+        'VOIP': { revenue: 15000, subscriptions: 40 },
+        'IP Fixe': { revenue: 20000, subscriptions: 50 }
       };
 
       const services = rows.map((row: any) => {
-        const category = row.product_category || 'Unknown';
-        const targets = categoryTargets[category] || { revenue: 1000, subscriptions: 20 };
+        const category = row.product || 'Unknown';
+        const targets = categoryTargets[category] || { revenue: 10000, subscriptions: 20 };
         const revenue = parseFloat(row.revenue) || 0;
-        const salesCount = parseInt(row.sales_count) || 0;
+        const accountCount = parseInt(row.account_count) || 0;
         
         return {
           category,
           actualSales: revenue,
           target: targets.revenue,
           percentage: targets.revenue > 0 ? (revenue / targets.revenue) * 100 : 0,
-          salesCount
+          salesCount: accountCount
         };
       });
 
