@@ -1048,6 +1048,7 @@ export class BigQueryService {
       console.log('Type column values:', typeRows);
 
       // Query for NEW SALES only (new accounts) grouped by product
+      // Filter to MRC only to exclude bundles/add-ons for more accurate monthly revenue
       const query = `
         SELECT 
           product,
@@ -1059,6 +1060,7 @@ export class BigQueryService {
           AND EXTRACT(YEAR FROM close_date) = ${targetYear}
           AND product IS NOT NULL
           AND type = 'New Sales'
+          AND product_category = 'MRC'
         GROUP BY product
         ORDER BY revenue DESC
       `;
@@ -1067,13 +1069,13 @@ export class BigQueryService {
       const [rows] = await this.bigquery!.query({ query });
       
       // Define CORRECT business targets for each product service
-      const categoryTargets: Record<string, { revenue: number; subscriptions: number }> = {
-        'TV': { revenue: 9000, subscriptions: 520 },
-        'LTE': { revenue: 12000, subscriptions: 450 },
-        'Air Fiber': { revenue: 8000, subscriptions: 150 },
-        'Fiber': { revenue: 10000, subscriptions: 150 },
-        'IP Fixe': { revenue: 5000, subscriptions: 40 },
-        'Voice Line': { revenue: 6000, subscriptions: 40 }
+      const categoryTargets: Record<string, { revenueTarget: number; accountTarget: number }> = {
+        'TV': { revenueTarget: 9000, accountTarget: 520 },
+        'LTE': { revenueTarget: 12000, accountTarget: 450 },
+        'Air Fiber': { revenueTarget: 8000, accountTarget: 150 },
+        'Fiber': { revenueTarget: 10000, accountTarget: 150 },
+        'IP Fixe': { revenueTarget: 5000, accountTarget: 40 },
+        'Voice Line': { revenueTarget: 6000, accountTarget: 40 }
       };
 
       // Create a map of actual data from BigQuery (NEW SALES only)
@@ -1090,7 +1092,7 @@ export class BigQueryService {
 
       console.log('New Sales data by product:', rows);
 
-      // Generate services array including all target categories
+      // Generate services array including all target categories with dual targets
       const services = Object.keys(categoryTargets).map(category => {
         const targets = categoryTargets[category];
         const data = dataMap.get(category) || { revenue: 0, accountCount: 0 };
@@ -1098,9 +1100,14 @@ export class BigQueryService {
         return {
           category,
           actualSales: data.revenue,
-          target: targets.revenue,
-          percentage: targets.revenue > 0 ? (data.revenue / targets.revenue) * 100 : 0,
-          salesCount: data.accountCount
+          revenueTarget: targets.revenueTarget,
+          accountTarget: targets.accountTarget,
+          revenuePercentage: targets.revenueTarget > 0 ? (data.revenue / targets.revenueTarget) * 100 : 0,
+          accountPercentage: targets.accountTarget > 0 ? (data.accountCount / targets.accountTarget) * 100 : 0,
+          salesCount: data.accountCount,
+          // Legacy fields for backward compatibility
+          target: targets.revenueTarget,
+          percentage: targets.revenueTarget > 0 ? (data.revenue / targets.revenueTarget) * 100 : 0
         };
       }).sort((a, b) => b.actualSales - a.actualSales); // Sort by revenue descending
 
@@ -1108,7 +1115,10 @@ export class BigQueryService {
         services,
         totalRevenue: services.reduce((sum, s) => sum + s.actualSales, 0),
         totalSalesCount: services.reduce((sum, s) => sum + s.salesCount, 0),
-        totalTarget: Object.values(categoryTargets).reduce((sum, t) => sum + t.revenue, 0)
+        totalRevenueTarget: Object.values(categoryTargets).reduce((sum, t) => sum + t.revenueTarget, 0),
+        totalAccountTarget: Object.values(categoryTargets).reduce((sum, t) => sum + t.accountTarget, 0),
+        // Legacy field for backward compatibility
+        totalTarget: Object.values(categoryTargets).reduce((sum, t) => sum + t.revenueTarget, 0)
       };
     } catch (error) {
       console.error('BigQuery sales targets query failed:', error);

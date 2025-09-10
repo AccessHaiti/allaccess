@@ -11,16 +11,24 @@ interface SalesTargetsProps {
 interface TargetData {
   category: string;
   actualSales: number;
-  target: number;
-  percentage: number;
+  target: number; // Legacy field for backward compatibility
+  percentage: number; // Legacy field for backward compatibility
   salesCount: number;
+  // New dual targets structure
+  revenueTarget: number;
+  accountTarget: number;
+  revenuePercentage: number;
+  accountPercentage: number;
 }
 
 interface SalesTargetsResponse {
   services: TargetData[];
   totalRevenue: number;
   totalSalesCount: number;
-  totalTarget: number;
+  totalTarget: number; // Legacy field
+  // New dual targets structure
+  totalRevenueTarget: number;
+  totalAccountTarget: number;
 }
 
 // Targets are now provided by the API response
