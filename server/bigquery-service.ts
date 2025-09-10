@@ -901,6 +901,73 @@ export class BigQueryService {
     }
   }
 
+  // New method for Current Year Overview (2025)
+  async getCurrentYearOverview(entity: string) {
+    this.initializeBigQuery();
+    
+    if (entity !== 'retails') {
+      return {
+        totalServices: 0,
+        totalSales: 0,
+        totalAccounts: 0,
+        arpu: 0,
+        totalMRC: 0,
+        totalOTC: 0
+      };
+    }
+
+    try {
+      const query = `
+        SELECT 
+          COUNT(*) as total_services,
+          SUM(amount) as total_sales,
+          COUNT(DISTINCT account_name) as total_accounts,
+          SUM(CASE WHEN product_category = 'MRC' THEN amount ELSE 0 END) as total_mrc,
+          SUM(CASE WHEN product_category = 'OTC' THEN amount ELSE 0 END) as total_otc
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE EXTRACT(YEAR FROM close_date) = 2025
+      `;
+
+      console.log('Fetching Current Year Overview (2025)...');
+      const [rows] = await this.bigquery!.query({ query });
+      
+      if (rows.length === 0) {
+        return {
+          totalServices: 0,
+          totalSales: 0,
+          totalAccounts: 0,
+          arpu: 0,
+          totalMRC: 0,
+          totalOTC: 0
+        };
+      }
+
+      const data = rows[0];
+      const totalSales = parseFloat(data.total_sales) || 0;
+      const totalAccounts = parseInt(data.total_accounts) || 0;
+      const arpu = totalAccounts > 0 ? totalSales / totalAccounts : 0;
+
+      return {
+        totalServices: parseInt(data.total_services) || 0,
+        totalSales: totalSales,
+        totalAccounts: totalAccounts,
+        arpu: arpu,
+        totalMRC: parseFloat(data.total_mrc) || 0,
+        totalOTC: parseFloat(data.total_otc) || 0
+      };
+    } catch (error) {
+      console.error('BigQuery Current Year Overview query failed:', error);
+      return {
+        totalServices: 0,
+        totalSales: 0,
+        totalAccounts: 0,
+        arpu: 0,
+        totalMRC: 0,
+        totalOTC: 0
+      };
+    }
+  }
+
   // New method for sales targets data
   async getSalesTargets(entity: string, filters: any = {}) {
     this.initializeBigQuery();
@@ -919,13 +986,23 @@ export class BigQueryService {
     const currentYear = new Date().getFullYear();
     
     try {
-      // First, let's just get some data to see what we have
+      // First, let's discover the table schema to see what columns we have
+      const schemaQuery = `
+        SELECT column_name, data_type 
+        FROM \`${this.projectId}.billing_data_dataset.INFORMATION_SCHEMA.COLUMNS\`
+        WHERE table_name = 'sales_htv'
+        ORDER BY ordinal_position
+      `;
+
+      console.log('Discovering sales_htv table schema...');
+      const [schemaRows] = await this.bigquery!.query({ query: schemaQuery });
+      console.log('Sales HTV table schema:', schemaRows);
+
+      // Let's also get some sample data to see what we have
       const exploratoryQuery = `
-        SELECT 
-          name,
-          amount
+        SELECT *
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-        LIMIT 5
+        LIMIT 3
       `;
 
       console.log('Exploring sales_htv data...');

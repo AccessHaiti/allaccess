@@ -135,6 +135,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get current year overview data for retails  
+  app.get("/api/analytics/:entity/current-year-overview", async (req, res) => {
+    try {
+      const entity = entitySchema.parse(req.params.entity);
+      const overview = await bigQueryService.getCurrentYearOverview(entity);
+      res.json(overview);
+    } catch (error) {
+      console.error(`Failed to get current year overview for ${req.params.entity}:`, error);
+      res.status(500).json({ error: "Failed to fetch current year overview" });
+    }
+  });
+
   // Get sales targets data for retails
   app.get("/api/analytics/:entity/current-month-targets", async (req, res) => {
     try {

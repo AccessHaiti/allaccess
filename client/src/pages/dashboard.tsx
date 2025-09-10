@@ -20,6 +20,7 @@ import QuickStatsSidebar from "@/components/dashboard/quick-stats-sidebar";
 import NewSalesSection from "@/components/dashboard/new-sales-section";
 import SalesTargets from "@/components/dashboard/sales-targets";
 import SalesToDate from "@/components/dashboard/sales-to-date";
+import { CurrentYearOverview } from "@/components/dashboard/current-year-overview";
 import type { Entity, Filters } from "@shared/schema";
 
 export default function Dashboard() {
@@ -78,8 +79,15 @@ export default function Dashboard() {
         {/* BigQuery Status */}
         <BigQueryStatus />
 
-        {/* KPI Grid */}
-        <KPIGrid entity={selectedEntity} />
+        {/* Current Year Overview - Only show for retails */}
+        {selectedEntity === "retails" ? (
+          <div className="mb-8">
+            <CurrentYearOverview entity={selectedEntity} />
+          </div>
+        ) : (
+          /* KPI Grid for other entities */
+          <KPIGrid entity={selectedEntity} />
+        )}
 
         {/* Sales Targets - Only show for retails */}
         {selectedEntity === "retails" && (
