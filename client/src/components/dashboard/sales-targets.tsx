@@ -16,10 +16,17 @@ interface TargetData {
   salesCount: number;
 }
 
+interface SalesTargetsResponse {
+  services: TargetData[];
+  totalRevenue: number;
+  totalSalesCount: number;
+  totalTarget: number;
+}
+
 // Targets are now provided by the API response
 
 export default function SalesTargets({ entity }: SalesTargetsProps) {
-  const { data: salesData, isLoading } = useQuery({
+  const { data: salesData, isLoading } = useQuery<SalesTargetsResponse>({
     queryKey: ["/api/analytics", entity, "current-month-targets"],
   });
 
@@ -181,7 +188,7 @@ export default function SalesTargets({ entity }: SalesTargetsProps) {
             </div>
             <div>
               <div className="text-2xl font-bold text-green-600">
-                {salesData?.totalTarget > 0 ? Math.round((salesData.totalRevenue / salesData.totalTarget) * 100) : 0}%
+                {(salesData?.totalTarget && salesData?.totalRevenue) ? Math.round((salesData.totalRevenue / salesData.totalTarget) * 100) : 0}%
               </div>
               <div className="text-sm text-muted-foreground">Overall Progress</div>
             </div>
