@@ -1033,24 +1033,35 @@ export class BigQueryService {
         'Fiber': { revenue: 45000, subscriptions: 80 },
         'Air Fiber': { revenue: 30000, subscriptions: 60 },
         'TV': { revenue: 25000, subscriptions: 150 },
-        'VOIP': { revenue: 15000, subscriptions: 40 },
-        'IP Fixe': { revenue: 20000, subscriptions: 50 }
+        'IP Fixe': { revenue: 20000, subscriptions: 50 },
+        'Voice Line': { revenue: 18000, subscriptions: 45 }
       };
 
-      const services = rows.map((row: any) => {
-        const category = row.product || 'Unknown';
-        const targets = categoryTargets[category] || { revenue: 10000, subscriptions: 20 };
-        const revenue = parseFloat(row.revenue) || 0;
-        const accountCount = parseInt(row.account_count) || 0;
+      // Create a map of actual data from BigQuery
+      const dataMap = new Map();
+      rows.forEach((row: any) => {
+        const category = row.product;
+        if (category) {
+          dataMap.set(category, {
+            revenue: parseFloat(row.revenue) || 0,
+            accountCount: parseInt(row.account_count) || 0
+          });
+        }
+      });
+
+      // Generate services array including all target categories
+      const services = Object.keys(categoryTargets).map(category => {
+        const targets = categoryTargets[category];
+        const data = dataMap.get(category) || { revenue: 0, accountCount: 0 };
         
         return {
           category,
-          actualSales: revenue,
+          actualSales: data.revenue,
           target: targets.revenue,
-          percentage: targets.revenue > 0 ? (revenue / targets.revenue) * 100 : 0,
-          salesCount: accountCount
+          percentage: targets.revenue > 0 ? (data.revenue / targets.revenue) * 100 : 0,
+          salesCount: data.accountCount
         };
-      });
+      }).sort((a, b) => b.actualSales - a.actualSales); // Sort by revenue descending
 
       return {
         services,
