@@ -108,7 +108,7 @@ export class BigQueryService {
         SELECT 
           COUNT(*) as totalTransactions,
           SUM(amount) as totalRevenue,
-          COUNT(DISTINCT salesperson) as totalCustomers,
+          COUNT(DISTINCT name) as totalCustomers,
           AVG(amount) as averageRevenuePerUser
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
@@ -201,10 +201,10 @@ export class BigQueryService {
       
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(created_at)) as month,
+          FORMAT_DATE('%Y-%m', DATE(date)) as month,
           SUM(amount) as revenue,
           COUNT(*) as transactions,
-          COUNT(DISTINCT salesperson) as customers
+          COUNT(DISTINCT name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
         GROUP BY month
@@ -289,7 +289,7 @@ export class BigQueryService {
       
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(created_at)) as month,
+          FORMAT_DATE('%Y-%m', DATE(date)) as month,
           COUNT(DISTINCT customer_id) as newCustomers,
           COUNT(*) as newTransactions,
           SUM(amount) as newCustomerRevenue,
@@ -457,12 +457,12 @@ export class BigQueryService {
     } else if (entity === 'retails') {
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(created_at)) as month,
+          FORMAT_DATE('%Y-%m', DATE(date)) as month,
           city,
           department,
           SUM(amount) as revenue,
           COUNT(*) as transactions,
-          COUNT(DISTINCT salesperson) as customers
+          COUNT(DISTINCT name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         GROUP BY month, city, department
         ORDER BY month ASC, revenue DESC
@@ -513,11 +513,11 @@ export class BigQueryService {
     } else if (entity === 'retails') {
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(created_at)) as month,
+          FORMAT_DATE('%Y-%m', DATE(date)) as month,
           department,
           SUM(amount) as revenue,
           COUNT(*) as transactions,
-          COUNT(DISTINCT salesperson) as customers
+          COUNT(DISTINCT name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         GROUP BY month, department
         ORDER BY month ASC, revenue DESC
@@ -570,12 +570,12 @@ export class BigQueryService {
       // First get city trends then we'll group them by region in the frontend
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(created_at)) as month,
+          FORMAT_DATE('%Y-%m', DATE(date)) as month,
           city,
           department,
           SUM(amount) as revenue,
           COUNT(*) as transactions,
-          COUNT(DISTINCT salesperson) as customers
+          COUNT(DISTINCT name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         GROUP BY month, city, department
         ORDER BY month ASC, revenue DESC
@@ -918,34 +918,33 @@ export class BigQueryService {
     const currentMonth = new Date().getMonth() + 1;
     const currentYear = new Date().getFullYear();
     
-    let whereConditions = [
-      `EXTRACT(MONTH FROM DATE(created_at)) = ${currentMonth}`,
-      `EXTRACT(YEAR FROM DATE(created_at)) = ${currentYear}`
-    ];
-    
-    // Add filter conditions
-    if (filters.vendeur) {
-      whereConditions.push(`salesperson = '${filters.vendeur}'`);
-    }
-    if (filters.departement) {
-      whereConditions.push(`department = '${filters.departement}'`);
-    }
-
-    const query = `
-      SELECT 
-        product_category,
-        SUM(amount) as revenue,
-        COUNT(*) as sales_count,
-        COUNT(DISTINCT salesperson) as unique_salespeople
-      FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-      WHERE ${whereConditions.join(' AND ')}
-      GROUP BY product_category
-      ORDER BY revenue DESC
-    `;
-
-    const options = { query };
-
     try {
+      // First, let's just get some data to see what we have
+      const exploratoryQuery = `
+        SELECT 
+          name,
+          amount
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        LIMIT 5
+      `;
+
+      console.log('Exploring sales_htv data...');
+      const [exploratoryRows] = await this.bigquery!.query({ query: exploratoryQuery });
+      console.log('Sample data from sales_htv:', exploratoryRows);
+
+      // Now let's try to group by name without date filtering first
+      const query = `
+        SELECT 
+          name as product_category,
+          SUM(amount) as revenue,
+          COUNT(*) as sales_count
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        GROUP BY name
+        ORDER BY revenue DESC
+        LIMIT 10
+      `;
+
+      const options = { query };
       const [rows] = await this.bigquery!.query(options);
       
       // Define targets for each category
@@ -1007,29 +1006,17 @@ export class BigQueryService {
     const currentMonth = new Date().getMonth() + 1;
     const currentYear = new Date().getFullYear();
     
-    let whereConditions = [
-      `EXTRACT(MONTH FROM DATE(created_at)) = ${currentMonth}`,
-      `EXTRACT(YEAR FROM DATE(created_at)) = ${currentYear}`
-    ];
-    
-    // Add filter conditions
-    if (filters.vendeur) {
-      whereConditions.push(`salesperson = '${filters.vendeur}'`);
-    }
-    if (filters.departement) {
-      whereConditions.push(`department = '${filters.departement}'`);
-    }
-
+    // Let's try without date filtering first to see if we can get any data
     const query = `
       SELECT 
-        product_category,
+        name as service,
         SUM(amount) as revenue,
         COUNT(*) as subscription_count,
         AVG(amount) as avg_amount
       FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-      WHERE ${whereConditions.join(' AND ')}
-      GROUP BY product_category
+      GROUP BY name
       ORDER BY revenue DESC
+      LIMIT 10
     `;
 
     const options = { query };
@@ -1048,7 +1035,7 @@ export class BigQueryService {
       };
 
       const services = rows.map((row: any) => {
-        const service = row.product_category || 'Unknown';
+        const service = row.service || 'Unknown';
         const targets = serviceTargets[service] || { revenue: 1000, subscriptions: 20 };
         const revenueActual = parseFloat(row.revenue) || 0;
         const subscriptionsActual = parseInt(row.subscription_count) || 0;
