@@ -20,9 +20,7 @@ export class BigQueryService {
     
     let keyFile;
     
-    console.log('🔍 Debug - Original credentials length:', credentials.length);
-    console.log('🔍 Debug - First 200 chars:', credentials.substring(0, 200));
-    console.log('🔍 Debug - Last 100 chars:', credentials.substring(credentials.length - 100));
+    // Credentials parsing (security: removed debug logs)
     
     try {
       // Try parsing as raw JSON first (Replit secrets should be valid JSON)
@@ -1010,16 +1008,57 @@ export class BigQueryService {
         targetMonth = mostRecentMonth.month;
       }
 
-      // Query for the target month data grouped by product
-      const query = `
+      // First, let's investigate the data structure with a sample query
+      const investigateQuery = `
         SELECT 
           product,
-          SUM(amount) as revenue,
-          COUNT(DISTINCT account_name) as account_count
+          product_category,
+          type,
+          amount,
+          sales_price,
+          total_price,
+          account_name,
+          close_date
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE EXTRACT(MONTH FROM close_date) = ${targetMonth}
           AND EXTRACT(YEAR FROM close_date) = ${targetYear}
           AND product IS NOT NULL
+        LIMIT 20
+      `;
+
+      console.log('Investigating data structure...');
+      const [sampleRows] = await this.bigquery!.query({ query: investigateQuery });
+      console.log('Sample data rows:', JSON.stringify(sampleRows.slice(0, 3), null, 2));
+
+      // Check what values exist in the type column
+      const typeQuery = `
+        SELECT 
+          type,
+          COUNT(*) as count
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE EXTRACT(MONTH FROM close_date) = ${targetMonth}
+          AND EXTRACT(YEAR FROM close_date) = ${targetYear}
+          AND type IS NOT NULL
+        GROUP BY type
+        ORDER BY count DESC
+      `;
+
+      console.log('Checking type column values...');
+      const [typeRows] = await this.bigquery!.query({ query: typeQuery });
+      console.log('Type column values:', typeRows);
+
+      // Query for NEW SALES only (new accounts) grouped by product
+      const query = `
+        SELECT 
+          product,
+          SUM(amount) as revenue,
+          COUNT(DISTINCT account_name) as new_account_count,
+          COUNT(*) as new_sales_transactions
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE EXTRACT(MONTH FROM close_date) = ${targetMonth}
+          AND EXTRACT(YEAR FROM close_date) = ${targetYear}
+          AND product IS NOT NULL
+          AND type = 'New Sales'
         GROUP BY product
         ORDER BY revenue DESC
       `;
@@ -1027,27 +1066,29 @@ export class BigQueryService {
       console.log(`Fetching Sales Targets for month (${targetYear}-${targetMonth.toString().padStart(2, '0')})...`);
       const [rows] = await this.bigquery!.query({ query });
       
-      // Define targets for each product service
+      // Define CORRECT business targets for each product service
       const categoryTargets: Record<string, { revenue: number; subscriptions: number }> = {
-        'LTE': { revenue: 50000, subscriptions: 100 },
-        'Fiber': { revenue: 45000, subscriptions: 80 },
-        'Air Fiber': { revenue: 30000, subscriptions: 60 },
-        'TV': { revenue: 25000, subscriptions: 150 },
-        'IP Fixe': { revenue: 20000, subscriptions: 50 },
-        'Voice Line': { revenue: 18000, subscriptions: 45 }
+        'TV': { revenue: 9000, subscriptions: 520 },
+        'LTE': { revenue: 12000, subscriptions: 450 },
+        'Air Fiber': { revenue: 8000, subscriptions: 150 },
+        'Fiber': { revenue: 10000, subscriptions: 150 },
+        'IP Fixe': { revenue: 5000, subscriptions: 40 },
+        'Voice Line': { revenue: 6000, subscriptions: 40 }
       };
 
-      // Create a map of actual data from BigQuery
+      // Create a map of actual data from BigQuery (NEW SALES only)
       const dataMap = new Map();
       rows.forEach((row: any) => {
         const category = row.product;
         if (category) {
           dataMap.set(category, {
             revenue: parseFloat(row.revenue) || 0,
-            accountCount: parseInt(row.account_count) || 0
+            accountCount: parseInt(row.new_account_count) || 0
           });
         }
       });
+
+      console.log('New Sales data by product:', rows);
 
       // Generate services array including all target categories
       const services = Object.keys(categoryTargets).map(category => {
