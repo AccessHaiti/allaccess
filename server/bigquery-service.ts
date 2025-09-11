@@ -913,11 +913,11 @@ export class BigQueryService {
       };
     }
 
-    // Get current date info for MTD comparison
+    // Get current date info for MTD comparison - limit to 10 days for consistent comparison
     const now = new Date();
     const currentYear = now.getFullYear();
     const currentMonth = now.getMonth() + 1; // 1-based
-    const currentDay = now.getDate();
+    const currentDay = Math.min(10, now.getDate()); // Limit to 10 days for consistent period comparison
     
     // Calculate previous month for comparison
     const previousDate = new Date(currentYear, currentMonth - 2, 1); // Go back 1 month
@@ -970,13 +970,14 @@ export class BigQueryService {
       const [currentRows] = await this.bigquery!.query({ query: currentMTDQuery });
       const [previousRows] = await this.bigquery!.query({ query: previousMTDQuery });
 
-      // Service targets - only for services that actually have sales data
+      // Service targets - including all services even if they have 0 sales
       const serviceTargets = {
         'LTE': { revenueTarget: 12000, accountTarget: 450 },
         'TV': { revenueTarget: 9000, accountTarget: 520 },
         'Air Fiber': { revenueTarget: 8000, accountTarget: 150 },
-        'Fiber': { revenueTarget: 10000, accountTarget: 150 }
-        // Removed IP Fixe and Voice Line - no real sales data for comparison
+        'Fiber': { revenueTarget: 10000, accountTarget: 150 },
+        'IP Fixe': { revenueTarget: 5000, accountTarget: 40 },
+        'Voice Line': { revenueTarget: 6000, accountTarget: 40 }
       };
 
       console.log('September MTD raw data:', currentRows.slice(0, 5));
