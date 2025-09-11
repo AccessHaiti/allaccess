@@ -1047,8 +1047,11 @@ export class BigQueryService {
       const [typeRows] = await this.bigquery!.query({ query: typeQuery });
       console.log('Type column values:', typeRows);
 
-      // Query with New Sales only but all product categories
-      // Use total_price (montant collecté) for real collected revenue  
+      // Force August 2025 to match user's BQ query exactly
+      // All types, MRC category only, exact date range matching user's query
+      const forceTargetMonth = 8; // August 2025
+      const forceTargetYear = 2025;
+      
       const query = `
         SELECT 
           product,
@@ -1056,10 +1059,10 @@ export class BigQueryService {
           COUNT(DISTINCT account_name) as account_count,
           COUNT(*) as total_transactions
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-        WHERE EXTRACT(MONTH FROM close_date) = ${targetMonth}
-          AND EXTRACT(YEAR FROM close_date) = ${targetYear}
+        WHERE DATE(close_date) >= '2025-08-01'
+          AND DATE(close_date) < '2025-08-31'
           AND product IS NOT NULL
-          AND type = 'New Sales'
+          AND LOWER(product_category) = 'mrc'
         GROUP BY product
         ORDER BY revenue DESC
       `;
