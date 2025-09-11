@@ -1022,10 +1022,9 @@ export class BigQueryService {
           growth = 100; // New revenue this period
         }
 
-        // For MTD comparison, targets should be prorated by day
-        const daysInMonth = new Date(targetCurrentYear, targetCurrentMonth, 0).getDate();
-        const mtdRevenueTarget = Math.round((targets.revenueTarget * currentDay) / daysInMonth);
-        const mtdAccountTarget = Math.round((targets.accountTarget * currentDay) / daysInMonth);
+        // Use previous month's actual results as "targets" for comparison instead of fictional targets
+        const mtdRevenueTarget = previous.revenue;
+        const mtdAccountTarget = previous.accounts;
 
         const service = {
           service: product,
@@ -1043,10 +1042,9 @@ export class BigQueryService {
         totalSubscriptions += current.accounts;
       });
 
-      // Calculate total targets (prorated)
-      const daysInMonth = new Date(targetCurrentYear, targetCurrentMonth, 0).getDate();
-      const totalRevenueTarget = Math.round((50000 * currentDay) / daysInMonth); // 50K monthly target
-      const totalSubscriptionsTarget = Math.round((1350 * currentDay) / daysInMonth); // 1350 monthly target
+      // Calculate total targets from previous month actual results
+      const totalRevenueTarget = previousRows.reduce((sum, row) => sum + (parseFloat(row.revenue) || 0), 0);
+      const totalSubscriptionsTarget = previousRows.reduce((sum, row) => sum + (parseInt(row.account_count) || 0), 0);
 
       return {
         services,
