@@ -54,8 +54,8 @@ export default function SalesToDate({ entity }: SalesToDateProps) {
     );
   }
 
-  // Use real data from API
-  const data: SalesData = salesData || {
+  // Use real data from API with proper typing
+  const data: SalesData = salesData as SalesData || {
     services: [],
     totalRevenue: 0,
     totalSubscriptions: 0,

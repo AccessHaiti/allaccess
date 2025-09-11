@@ -899,6 +899,168 @@ export class BigQueryService {
     }
   }
 
+  // Sales To Date method for retails entity - MTD comparison
+  async getSalesToDate(entity: string, filters: any = {}) {
+    this.initializeBigQuery();
+    
+    if (entity !== 'retails') {
+      return {
+        services: [],
+        totalRevenue: 0,
+        totalSubscriptions: 0,
+        totalRevenueTarget: 0,
+        totalSubscriptionsTarget: 0
+      };
+    }
+
+    // Get current date info for MTD comparison
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth() + 1; // 1-based
+    const currentDay = now.getDate();
+    
+    // Calculate previous month for comparison
+    const previousDate = new Date(currentYear, currentMonth - 2, 1); // Go back 1 month
+    const previousYear = previousDate.getFullYear();
+    const previousMonth = previousDate.getMonth() + 1;
+
+    // For now, we'll use August 2025 as current for comparison with our data
+    const targetCurrentYear = 2025;
+    const targetCurrentMonth = 9; // September
+    const targetPreviousYear = 2025;
+    const targetPreviousMonth = 8; // August
+
+    try {
+      // Query for current month MTD (1st September to current day)
+      const currentMTDQuery = `
+        SELECT 
+          product,
+          SUM(total_price) as revenue,
+          COUNT(DISTINCT account_name) as account_count,
+          COUNT(*) as total_transactions
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE DATE(close_date) >= '${targetCurrentYear}-${targetCurrentMonth.toString().padStart(2, '0')}-01'
+          AND DATE(close_date) <= '${targetCurrentYear}-${targetCurrentMonth.toString().padStart(2, '0')}-${currentDay.toString().padStart(2, '0')}'
+          AND product IS NOT NULL
+          AND LOWER(product_category) = 'mrc'
+        GROUP BY product
+        ORDER BY revenue DESC
+      `;
+
+      // Query for previous month MTD (1st August to same day)
+      const previousMTDQuery = `
+        SELECT 
+          product,
+          SUM(total_price) as revenue,
+          COUNT(DISTINCT account_name) as account_count,
+          COUNT(*) as total_transactions
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE DATE(close_date) >= '${targetPreviousYear}-${targetPreviousMonth.toString().padStart(2, '0')}-01'
+          AND DATE(close_date) <= '${targetPreviousYear}-${targetPreviousMonth.toString().padStart(2, '0')}-${currentDay.toString().padStart(2, '0')}'
+          AND product IS NOT NULL
+          AND LOWER(product_category) = 'mrc'
+        GROUP BY product
+        ORDER BY revenue DESC
+      `;
+
+      console.log(`Fetching Sales To Date MTD: Sept 1-${currentDay} vs Aug 1-${currentDay}`);
+      const [currentRows] = await this.bigquery!.query({ query: currentMTDQuery });
+      const [previousRows] = await this.bigquery!.query({ query: previousMTDQuery });
+
+      // Service targets (same as current month targets)
+      const serviceTargets = {
+        'LTE': { revenueTarget: 12000, accountTarget: 450 },
+        'TV': { revenueTarget: 9000, accountTarget: 520 },
+        'Air Fiber': { revenueTarget: 8000, accountTarget: 150 },
+        'Fiber': { revenueTarget: 10000, accountTarget: 150 },
+        'IP Fixe': { revenueTarget: 5000, accountTarget: 40 },
+        'Voice Line': { revenueTarget: 6000, accountTarget: 40 }
+      };
+
+      // Process current month data
+      const currentData = new Map();
+      currentRows.forEach(row => {
+        const product = this.normalizeProductName(row.product);
+        currentData.set(product, {
+          revenue: parseFloat(row.revenue) || 0,
+          accounts: parseInt(row.account_count) || 0,
+          transactions: parseInt(row.total_transactions) || 0
+        });
+      });
+
+      // Process previous month data
+      const previousData = new Map();
+      previousRows.forEach(row => {
+        const product = this.normalizeProductName(row.product);
+        previousData.set(product, {
+          revenue: parseFloat(row.revenue) || 0,
+          accounts: parseInt(row.account_count) || 0,
+          transactions: parseInt(row.total_transactions) || 0
+        });
+      });
+
+      // Build services array with MTD comparison
+      const services = [];
+      let totalRevenue = 0;
+      let totalSubscriptions = 0;
+
+      Object.entries(serviceTargets).forEach(([product, targets]) => {
+        const current = currentData.get(product) || { revenue: 0, accounts: 0, transactions: 0 };
+        const previous = previousData.get(product) || { revenue: 0, accounts: 0, transactions: 0 };
+        
+        // Calculate growth percentage
+        let growth = 0;
+        if (previous.revenue > 0) {
+          growth = Math.round(((current.revenue - previous.revenue) / previous.revenue) * 100);
+        } else if (current.revenue > 0) {
+          growth = 100; // New revenue this period
+        }
+
+        // For MTD comparison, targets should be prorated by day
+        const daysInMonth = new Date(targetCurrentYear, targetCurrentMonth, 0).getDate();
+        const mtdRevenueTarget = Math.round((targets.revenueTarget * currentDay) / daysInMonth);
+        const mtdAccountTarget = Math.round((targets.accountTarget * currentDay) / daysInMonth);
+
+        const service = {
+          service: product,
+          revenueActual: current.revenue,
+          revenueTarget: mtdRevenueTarget,
+          subscriptionsActual: current.accounts,
+          subscriptionsTarget: mtdAccountTarget,
+          revenuePercentage: mtdRevenueTarget > 0 ? (current.revenue / mtdRevenueTarget) * 100 : 0,
+          subscriptionsPercentage: mtdAccountTarget > 0 ? (current.accounts / mtdAccountTarget) * 100 : 0,
+          growth: growth
+        };
+
+        services.push(service);
+        totalRevenue += current.revenue;
+        totalSubscriptions += current.accounts;
+      });
+
+      // Calculate total targets (prorated)
+      const daysInMonth = new Date(targetCurrentYear, targetCurrentMonth, 0).getDate();
+      const totalRevenueTarget = Math.round((50000 * currentDay) / daysInMonth); // 50K monthly target
+      const totalSubscriptionsTarget = Math.round((1350 * currentDay) / daysInMonth); // 1350 monthly target
+
+      return {
+        services,
+        totalRevenue,
+        totalSubscriptions,
+        totalRevenueTarget,
+        totalSubscriptionsTarget,
+        period: {
+          currentPeriod: `${targetCurrentYear}-${targetCurrentMonth.toString().padStart(2, '0')}-01 to ${targetCurrentYear}-${targetCurrentMonth.toString().padStart(2, '0')}-${currentDay.toString().padStart(2, '0')}`,
+          previousPeriod: `${targetPreviousYear}-${targetPreviousMonth.toString().padStart(2, '0')}-01 to ${targetPreviousYear}-${targetPreviousMonth.toString().padStart(2, '0')}-${currentDay.toString().padStart(2, '0')}`,
+          dayOfMonth: currentDay
+        }
+      };
+
+    } catch (error) {
+      console.error('BigQuery Sales To Date query failed:', error);
+      throw error;
+    }
+  }
+
   // New method for Current Year Overview (2025)
   async getCurrentYearOverview(entity: string) {
     this.initializeBigQuery();
