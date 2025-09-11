@@ -1047,21 +1047,18 @@ export class BigQueryService {
       const [typeRows] = await this.bigquery!.query({ query: typeQuery });
       console.log('Type column values:', typeRows);
 
-      // Query for NEW SALES only (new accounts) grouped by product
-      // Filter to MRC only to exclude bundles/add-ons for more accurate monthly revenue
-      // Use total_price (montant collecté) instead of amount (prix du service)
+      // Query for ALL sales data (removing restrictive filters)
+      // Use total_price (montant collecté) for real collected revenue
       const query = `
         SELECT 
           product,
           SUM(total_price) as revenue,
-          COUNT(DISTINCT account_name) as new_account_count,
-          COUNT(*) as new_sales_transactions
+          COUNT(DISTINCT account_name) as account_count,
+          COUNT(*) as total_transactions
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE EXTRACT(MONTH FROM close_date) = ${targetMonth}
           AND EXTRACT(YEAR FROM close_date) = ${targetYear}
           AND product IS NOT NULL
-          AND type = 'New Sales'
-          AND product_category = 'MRC'
         GROUP BY product
         ORDER BY revenue DESC
       `;
@@ -1079,19 +1076,19 @@ export class BigQueryService {
         'Voice Line': { revenueTarget: 6000, accountTarget: 40 }
       };
 
-      // Create a map of actual data from BigQuery (NEW SALES only)
+      // Create a map of actual data from BigQuery (ALL sales data)
       const dataMap = new Map();
       rows.forEach((row: any) => {
         const category = row.product;
         if (category) {
           dataMap.set(category, {
             revenue: parseFloat(row.revenue) || 0,
-            accountCount: parseInt(row.new_account_count) || 0
+            accountCount: parseInt(row.account_count) || 0
           });
         }
       });
 
-      console.log('New Sales data by product:', rows);
+      console.log('All sales data by product:', rows);
 
       // Generate services array including all target categories with dual targets
       const services = Object.keys(categoryTargets).map(category => {
