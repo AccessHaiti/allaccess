@@ -970,14 +970,13 @@ export class BigQueryService {
       const [currentRows] = await this.bigquery!.query({ query: currentMTDQuery });
       const [previousRows] = await this.bigquery!.query({ query: previousMTDQuery });
 
-      // Service targets (same as current month targets)
+      // Service targets - only for services that actually have sales data
       const serviceTargets = {
         'LTE': { revenueTarget: 12000, accountTarget: 450 },
         'TV': { revenueTarget: 9000, accountTarget: 520 },
         'Air Fiber': { revenueTarget: 8000, accountTarget: 150 },
-        'Fiber': { revenueTarget: 10000, accountTarget: 150 },
-        'IP Fixe': { revenueTarget: 5000, accountTarget: 40 },
-        'Voice Line': { revenueTarget: 6000, accountTarget: 40 }
+        'Fiber': { revenueTarget: 10000, accountTarget: 150 }
+        // Removed IP Fixe and Voice Line - no real sales data for comparison
       };
 
       console.log('September MTD raw data:', currentRows.slice(0, 5));
