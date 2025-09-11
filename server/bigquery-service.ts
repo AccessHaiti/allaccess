@@ -1047,7 +1047,7 @@ export class BigQueryService {
       const [typeRows] = await this.bigquery!.query({ query: typeQuery });
       console.log('Type column values:', typeRows);
 
-      // Query for ALL sales data (removing restrictive filters)
+      // Query with MRC filter only (all types, MRC category only)
       // Use total_price (montant collecté) for real collected revenue
       const query = `
         SELECT 
@@ -1059,6 +1059,7 @@ export class BigQueryService {
         WHERE EXTRACT(MONTH FROM close_date) = ${targetMonth}
           AND EXTRACT(YEAR FROM close_date) = ${targetYear}
           AND product IS NOT NULL
+          AND product_category = 'MRC'
         GROUP BY product
         ORDER BY revenue DESC
       `;
