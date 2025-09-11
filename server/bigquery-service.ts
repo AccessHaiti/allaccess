@@ -998,14 +998,25 @@ export class BigQueryService {
       const [dateRows] = await this.bigquery!.query({ query: dateRangeQuery });
       console.log('Recent months with data:', dateRows);
 
-      // Use the most recent month with data, fallback to current month
-      let targetYear = new Date().getFullYear();
-      let targetMonth = new Date().getMonth() + 1;
+      // For Sales Targets, we specifically want August 2025 data to match user's requirements
+      // TODO: Make this dynamic based on user selection or business logic
+      let targetYear = 2025;
+      let targetMonth = 8; // August 2025
       
-      if (dateRows.length > 0) {
-        const mostRecentMonth = dateRows[0];
-        targetYear = mostRecentMonth.year;
-        targetMonth = mostRecentMonth.month;
+      // Validate that August 2025 has data, otherwise use fallback logic
+      const augustData = dateRows.find(row => row.year === 2025 && row.month === 8);
+      if (!augustData || augustData.record_count < 100) {
+        // Fallback: use month with most data if August not available
+        if (dateRows.length > 0) {
+          const validMonths = dateRows.filter(row => row.record_count >= 100);
+          if (validMonths.length > 0) {
+            const monthWithMostData = validMonths.reduce((max, current) => 
+              current.record_count > max.record_count ? current : max
+            );
+            targetYear = monthWithMostData.year;
+            targetMonth = monthWithMostData.month;
+          }
+        }
       }
 
       // First, let's investigate the data structure with a sample query
@@ -1047,10 +1058,13 @@ export class BigQueryService {
       const [typeRows] = await this.bigquery!.query({ query: typeQuery });
       console.log('Type column values:', typeRows);
 
-      // Force August 2025 to match user's BQ query exactly
-      // All types, MRC category only, exact date range matching user's query
-      const forceTargetMonth = 8; // August 2025
-      const forceTargetYear = 2025;
+      // Use dynamic date logic based on most recent month with data
+      // All types, MRC category only, safe date range calculation
+      
+      // Build safe date range for the target month
+      const startDate = `${targetYear}-${targetMonth.toString().padStart(2, '0')}-01`;
+      // Calculate end date using DATE_ADD to avoid invalid dates like 2025-09-31
+      const endDateQuery = `DATE_ADD('${startDate}', INTERVAL 1 MONTH)`;
       
       const query = `
         SELECT 
@@ -1059,8 +1073,8 @@ export class BigQueryService {
           COUNT(DISTINCT account_name) as account_count,
           COUNT(*) as total_transactions
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-        WHERE DATE(close_date) >= '2025-08-01'
-          AND DATE(close_date) < '2025-08-31'
+        WHERE DATE(close_date) >= '${startDate}'
+          AND DATE(close_date) < ${endDateQuery}
           AND product IS NOT NULL
           AND LOWER(product_category) = 'mrc'
         GROUP BY product
