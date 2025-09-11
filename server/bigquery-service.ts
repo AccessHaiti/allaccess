@@ -1049,10 +1049,11 @@ export class BigQueryService {
 
       // Query for NEW SALES only (new accounts) grouped by product
       // Filter to MRC only to exclude bundles/add-ons for more accurate monthly revenue
+      // Use total_price (montant collecté) instead of amount (prix du service)
       const query = `
         SELECT 
           product,
-          SUM(amount) as revenue,
+          SUM(total_price) as revenue,
           COUNT(DISTINCT account_name) as new_account_count,
           COUNT(*) as new_sales_transactions
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
