@@ -924,15 +924,15 @@ export class BigQueryService {
     const previousYear = previousDate.getFullYear();
     const previousMonth = previousDate.getMonth() + 1;
 
-    // For MTD comparison, we'll use August 2025 vs July 2025 (real telecom data)
-    // This simulates current month comparison since August has reliable service data  
+    // For MTD comparison, we'll use September 2025 vs August 2025 (real telecom data)
+    // This compares current month against previous month using reliable service data  
     const targetCurrentYear = 2025;
-    const targetCurrentMonth = 8; // August (our "current" month for demo)
+    const targetCurrentMonth = 9; // September (current month)
     const targetPreviousYear = 2025;
-    const targetPreviousMonth = 7; // July (previous month for comparison)
+    const targetPreviousMonth = 8; // August (previous month for comparison)
 
     try {
-      // Query for current month MTD (1st August to current day) - using same logic as getSalesTargets
+      // Query for current month MTD (1st September to current day) - using same logic as getSalesTargets
       const currentMTDQuery = `
         SELECT 
           product,
@@ -949,7 +949,7 @@ export class BigQueryService {
         ORDER BY revenue DESC
       `;
 
-      // Query for previous month MTD (1st July to same day) - using same logic as getSalesTargets
+      // Query for previous month MTD (1st August to same day) - using same logic as getSalesTargets
       const previousMTDQuery = `
         SELECT 
           product,
@@ -966,7 +966,7 @@ export class BigQueryService {
         ORDER BY revenue DESC
       `;
 
-      console.log(`Fetching Sales To Date MTD: Aug 1-${currentDay} vs July 1-${currentDay}`);
+      console.log(`Fetching Sales To Date MTD: Sept 1-${currentDay} vs Aug 1-${currentDay}`);
       const [currentRows] = await this.bigquery!.query({ query: currentMTDQuery });
       const [previousRows] = await this.bigquery!.query({ query: previousMTDQuery });
 
