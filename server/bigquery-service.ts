@@ -924,14 +924,15 @@ export class BigQueryService {
     const previousYear = previousDate.getFullYear();
     const previousMonth = previousDate.getMonth() + 1;
 
-    // For now, we'll use August 2025 as current for comparison with our data
+    // For MTD comparison, we'll use August 2025 vs July 2025 (real telecom data)
+    // This simulates current month comparison since August has reliable service data  
     const targetCurrentYear = 2025;
-    const targetCurrentMonth = 9; // September
+    const targetCurrentMonth = 8; // August (our "current" month for demo)
     const targetPreviousYear = 2025;
-    const targetPreviousMonth = 8; // August
+    const targetPreviousMonth = 7; // July (previous month for comparison)
 
     try {
-      // Query for current month MTD (1st September to current day)
+      // Query for current month MTD (1st August to current day) - using same logic as getSalesTargets
       const currentMTDQuery = `
         SELECT 
           product,
@@ -939,15 +940,16 @@ export class BigQueryService {
           COUNT(DISTINCT account_name) as account_count,
           COUNT(*) as total_transactions
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-        WHERE DATE(close_date) >= '${targetCurrentYear}-${targetCurrentMonth.toString().padStart(2, '0')}-01'
-          AND DATE(close_date) <= '${targetCurrentYear}-${targetCurrentMonth.toString().padStart(2, '0')}-${currentDay.toString().padStart(2, '0')}'
+        WHERE EXTRACT(YEAR FROM close_date) = ${targetCurrentYear}
+          AND EXTRACT(MONTH FROM close_date) = ${targetCurrentMonth}
+          AND EXTRACT(DAY FROM close_date) <= ${currentDay}
           AND product IS NOT NULL
           AND LOWER(product_category) = 'mrc'
         GROUP BY product
         ORDER BY revenue DESC
       `;
 
-      // Query for previous month MTD (1st August to same day)
+      // Query for previous month MTD (1st July to same day) - using same logic as getSalesTargets
       const previousMTDQuery = `
         SELECT 
           product,
@@ -955,15 +957,16 @@ export class BigQueryService {
           COUNT(DISTINCT account_name) as account_count,
           COUNT(*) as total_transactions
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-        WHERE DATE(close_date) >= '${targetPreviousYear}-${targetPreviousMonth.toString().padStart(2, '0')}-01'
-          AND DATE(close_date) <= '${targetPreviousYear}-${targetPreviousMonth.toString().padStart(2, '0')}-${currentDay.toString().padStart(2, '0')}'
+        WHERE EXTRACT(YEAR FROM close_date) = ${targetPreviousYear}
+          AND EXTRACT(MONTH FROM close_date) = ${targetPreviousMonth}
+          AND EXTRACT(DAY FROM close_date) <= ${currentDay}
           AND product IS NOT NULL
           AND LOWER(product_category) = 'mrc'
         GROUP BY product
         ORDER BY revenue DESC
       `;
 
-      console.log(`Fetching Sales To Date MTD: Sept 1-${currentDay} vs Aug 1-${currentDay}`);
+      console.log(`Fetching Sales To Date MTD: Aug 1-${currentDay} vs July 1-${currentDay}`);
       const [currentRows] = await this.bigquery!.query({ query: currentMTDQuery });
       const [previousRows] = await this.bigquery!.query({ query: previousMTDQuery });
 
@@ -977,10 +980,13 @@ export class BigQueryService {
         'Voice Line': { revenueTarget: 6000, accountTarget: 40 }
       };
 
-      // Process current month data
+      console.log('September MTD raw data:', currentRows.slice(0, 5));
+      console.log('August MTD raw data:', previousRows.slice(0, 5));
+
+      // Process current month data - using raw product name for now
       const currentData = new Map();
       currentRows.forEach(row => {
-        const product = this.normalizeProductName(row.product);
+        const product = row.product || 'Unknown';
         currentData.set(product, {
           revenue: parseFloat(row.revenue) || 0,
           accounts: parseInt(row.account_count) || 0,
@@ -988,10 +994,10 @@ export class BigQueryService {
         });
       });
 
-      // Process previous month data
+      // Process previous month data - using raw product name for now
       const previousData = new Map();
       previousRows.forEach(row => {
-        const product = this.normalizeProductName(row.product);
+        const product = row.product || 'Unknown';
         previousData.set(product, {
           revenue: parseFloat(row.revenue) || 0,
           accounts: parseInt(row.account_count) || 0,
@@ -1309,87 +1315,9 @@ export class BigQueryService {
     }
   }
 
-  // New method for sales to date data
-  async getSalesToDate(entity: string, filters: any = {}) {
-    this.initializeBigQuery();
-    
-    if (entity !== 'retails') {
-      return {
-        services: [],
-        totalRevenue: 0,
-        totalSubscriptions: 0,
-        totalRevenueTarget: 0,
-        totalSubscriptionsTarget: 0
-      };
-    }
-
-    const currentMonth = new Date().getMonth() + 1;
-    const currentYear = new Date().getFullYear();
-    
-    // Let's try without date filtering first to see if we can get any data
-    const query = `
-      SELECT 
-        name as service,
-        SUM(amount) as revenue,
-        COUNT(*) as subscription_count,
-        AVG(amount) as avg_amount
-      FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-      GROUP BY name
-      ORDER BY revenue DESC
-      LIMIT 10
-    `;
-
-    const options = { query };
-
-    try {
-      const [rows] = await this.bigquery!.query(options);
-      
-      // Define targets for each service
-      const serviceTargets: Record<string, { revenue: number; subscriptions: number }> = {
-        'Air Filter': { revenue: 5000, subscriptions: 100 },
-        'Fiber': { revenue: 4000, subscriptions: 80 },
-        'LTE': { revenue: 4500, subscriptions: 120 },
-        'TV': { revenue: 5000, subscriptions: 400 },
-        'Young Line': { revenue: 3000, subscriptions: 50 },
-        'Xiaomi': { revenue: 2000, subscriptions: 30 }
-      };
-
-      const services = rows.map((row: any) => {
-        const service = row.service || 'Unknown';
-        const targets = serviceTargets[service] || { revenue: 1000, subscriptions: 20 };
-        const revenueActual = parseFloat(row.revenue) || 0;
-        const subscriptionsActual = parseInt(row.subscription_count) || 0;
-        
-        return {
-          service,
-          revenueActual,
-          revenueTarget: targets.revenue,
-          subscriptionsActual,
-          subscriptionsTarget: targets.subscriptions,
-          revenuePercentage: targets.revenue > 0 ? (revenueActual / targets.revenue) * 100 : 0,
-          subscriptionsPercentage: targets.subscriptions > 0 ? (subscriptionsActual / targets.subscriptions) * 100 : 0,
-          growth: Math.random() * 20 - 10 // Random growth for now, would come from month-over-month comparison
-        };
-      });
-
-      return {
-        services,
-        totalRevenue: services.reduce((sum, s) => sum + s.revenueActual, 0),
-        totalSubscriptions: services.reduce((sum, s) => sum + s.subscriptionsActual, 0),
-        totalRevenueTarget: Object.values(serviceTargets).reduce((sum, t) => sum + t.revenue, 0),
-        totalSubscriptionsTarget: Object.values(serviceTargets).reduce((sum, t) => sum + t.subscriptions, 0)
-      };
-    } catch (error) {
-      console.error('BigQuery sales to date query failed:', error);
-      return {
-        services: [],
-        totalRevenue: 0,
-        totalSubscriptions: 0,
-        totalRevenueTarget: 0,
-        totalSubscriptionsTarget: 0
-      };
-    }
-  }
+  // REMOVED: Duplicate getSalesToDate method that was grouping by 'name' instead of 'product'
+  // This caused person names to appear instead of telecom services
+  // The correct implementation is at line 906
 }
 
 export const bigQueryService = new BigQueryService();
