@@ -1,0 +1,282 @@
+ACCESS HAITI
+NextNET + Other Internet (WIRELESS)
+     Disconnects
+     Switch to wimax
+     Installs
+Reconnection
+Running Installs
+Subs end total
+NextNet Churn (includes shift to WiMAX)
+NextNet Churn % (includes shift to WiMAX)
+Nexnet Revenue
+AH NextNet ARPU
+WiMax (Beginning of Period)
+     Disconnects
+     Installs
+Reconnection
+Running Installs
+Subs End of Period
+WiMAX Monthly Churn
+WiMAX Monthly Churn %
+WiMax Revenue
+AH WiMAX ARPU
+4G LTE (Beginning of Period)
+     Installs
+Running Installs
+Subs End of Period
+4G LTE Monthly Churn
+4G LTE Monthly Churn %
+4G LTE Revenue
+AH 4G LTE ARPU
+Prepaid LTE (Plans purchased w/in period)
+     Prepaid LTE Gross Adds (new modem/SIM)
+Subs End of Period (Unique)
+Prepaid LTE Monthly Churn
+Prepaid LTE Cumulative Gross Adds
+Prepaid 4G LTE Revenue (Plans only)
+Prepaid LTE Subscriptions Purchased
+Prepaid LTE Average Subscription (Plan Revenue/Subscriptions purchased)
+Prepaid LTE ARPU (Plan Revenue/Active Subs)
+Corporate (Subs Beginning of Period)
+     Disconnects
+     Installs
+Subs end total
+Corporate Churn
+Corporate Churn %
+Corporate Revenue
+Corporate Discount
+AH Corporate Revenue (after discount)
+AH Corporate ARPU (after discount)
+DATA LINK/ OTHER  (Beginning of Period)
+     Installs
+Subs end total
+DATA LINK  Monthly Churn
+DATA LINK Monthly Churn %
+DATA LINK Revenue
+AH DATA LINK ARPU
+VoIP (Subs Beginning of Period)
+     Disconnects
+     Installs
+Reconnection
+Subs end total
+VoIP Churn
+VoIP Churn %
+VoIP Revenue
+AH VoIP ARPU
+TV (Subs Beginning of Period)
+     Disconnects
+     Installs-
+  Extension Installs (extra STBs)
+   Subs End of Period (Active STBs)
+     Additional Theme Plans
+TV Churn
+TV Churn %
+TV Revenue
+AH TV ARPU (per active STB)
+Other (Bati & Starband)
+     Disconnects
+     Installs
+Reconnection
+Subs end total
+Other Churn
+Other Churn %
+Other Revenue
+Other ARPU
+EXCHANGE OF SERVICE
+Exchange of Service CR
+Exchange of Service ARPU
+AIRFIBER
+     Installs
+Installs
+Subs end total
+AIRFIBER Churn
+AIRFIBER Churn %
+AIRFIBER Revenue
+ AirFiber Discount 
+AIRFIBER Revenue after discount
+AIRFIBER ARPU
+FIBER TO THE HOME
+Installs
+Subs end total
+FTTH Churn
+FTTH Churn %
+FTTH Revenue
+FTTH Discount
+FTTH Revenue after discount
+FTTH ARPU
+EMPLOYEE ACCOUNT
+     Disconnects
+EMPLOYEE ACCOUNT CR
+Reconnection
+Employee ARPU
+Employee Account Churn
+Employee Account Churn %
+Employee Revenue
+Employee ARPU
+TOTAL AH SUBSCRIPTIONS (incl EOS & Prepaid)
+Total AH Monthly Churn
+Total AH Monthly Churn %
+AH Bundle Discounts
+AH Total Credits (incl EOS)
+Total AH Service Revenue incl EOS (after Credits)
+AH Overall ARPU (after disc & credits)
+
+
+HAINET
+Provinces (NEXNET)
+    Sub Beginning of Period
+     Disconnects
+     Installs- NEW
+Reconnection
+   Subs End of Period
+NextNet Churn (includes shift to WiMAX)
+NextNet Churn % (includes shift to WiMAX)
+Nexnet Revenue
+HN NextNet ARPU
+WiMax (Beginning of Period)
+     Disconnects
+     Installs
+Reconnection
+Running Installs
+   Subs End of Period
+WiMAX Monthly Churn
+WiMAX Monthly Churn %
+WiMax Revenue
+HN WiMAX ARPU
+4G LTE (Beginning of Period)
+     Installs
+Running Installs
+Subs End of Period
+4G LTE Monthly Churn
+4G LTE Monthly Churn %
+4G LTE Revenue
+HN 4G LTE ARPU
+EXCHANGE OF SERVICE
+Exchange of Service CR
+Exchange of Service ARPU
+FIBERMAX
+Installs
+Subs end total
+FIBERMAX Churn
+FIBERMAX Churn %
+FIBERMAX Revenue
+ FIBERMAX Discount 
+FIBERMAX Revenue after discount
+FIBERMAX ARPU
+FIBER TO THE HOME
+Installs
+Subs end total
+FTTH Churn
+FTTH Churn %
+FTTH Revenue
+FTTH Discount
+FTTH Revenue after discount
+FTTH ARPU
+Corporate (Subs Beginning of Period)
+     Disconnects
+     Installs
+Reconnection
+Running Installs
+   Subs End of Period
+Corporate Churn
+Corporate Churn %
+Corporate Revenue
+Corporate Discount
+HN Corporate Revenue (after discount)
+HN Corporate ARPU (after discount)
+DATA LINK  (Beginning of Period)
+     Installs
+Subs end total
+DATA LINK  Monthly Churn
+DATA LINK Monthly Churn %
+DATA LINK Revenue
+HN  DATA LINK ARPU
+VoIP (Subs Beginning of Period)
+     Disconnects
+     Installs
+Reconnection
+   Subs End of Period
+VoIP Churn
+VoIP Churn %
+VoIP Revenue
+HN VoIP ARPU
+TV
+     Disconnects
+     Installs
+Reconnection
+  Extension Installs (extra STBs)
+   Subs End of Period (Active STBs)
+     Additional Theme Plans
+TV Churn
+TV Churn %
+   TV Revenue
+HN TV ARPU (per active STB)
+EMPLOYEE ACCOUNT
+     Installs
+EMPLOYEE ACCOUNT CR
+Employee Account Churn
+Employee Account Churn %
+Employee Revenue
+Employee ARPU
+TOTAL HN SUBSCRIPTIONS (incl EOS)
+Total HN Monthly Churn
+Total HN Monthly Churn %
+HN Bundle Discounts
+HN Total Credits (incl EOS)
+Total HN Service Revenue incl EOS (after Credits)
+HN Overall ARPU (after disc & credits)
+
+
+Tele Haiti
+Sub Beginning of Period
+     Disconnects
+     Switch To Access
+Installs-NEW
+Extension
+  Extension Installs (extra STBs)
+TOTAL TH SUBSCRIPTIONS (Total STBs Active)
+     Additional Theme Plans
+Total TH Monthly Churn
+Total TH Monthly Churn %
+other Credits
+Total TH Service Revenue (after Credits)
+TH ARPU (per active STB)
+
+
+TOTAL HTV SUBSCRIPTIONS
+
+
+
+Total Internet Subs (Contract)
+Total Internet Subs (Prepaid)
+Total VoIP Subs
+Total TV Subs
+Total TV Theme Plans (not included in subscriptions)
+Internet Subs (Contract) - Change during week
+Internet Subs (Prepaid) - Change during week
+VoIP Subs - Change during week
+TV Subs - Change during week
+Total Subs - Change during week
+
+Monthly Internet Churn - HTV
+Monthly Internet Churn, Prepaid - HTV
+Monthly VoIP Churn - HTV
+Monthly TV Churn - HTV
+Monthly Total Churn - HTV
+
+Monthly Net Internet Adds
+Monthly Net VoIP Adds
+Monthly Net TV Adds
+Monthly Net Total Adds
+
+Total Internet Revenue-HTV incl EOS (after credits)
+Total VoIP Revenue
+Total TV Revenue (after credits)
+Total HTV Continuing Service Revenue (incl EOS)
+
+HTV Overall ARPU
+HTV Internet ARPU (after credits)
+HTV Postpaid Internet Blended ARPU
+HTV Prepaid Internet ARPU
+HTV VoIP ARPU
+HTV TV ARPU (after credits)
