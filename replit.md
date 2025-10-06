@@ -130,8 +130,14 @@ The HTV Group Analytics Dashboard tracks three distinct financial metrics:
 **Tele Haiti (TH) Data:**
 - All TH financial data is stored in **Haitian Gourdes (HTG)**
 - **Requirement:** Must be converted to USD based on transaction date foreign exchange rates
-- **Status:** FX conversion not yet implemented
-- **Impact:** Current TH figures in billing dashboard are in Gourdes, not USD
+- **Status:** ✅ FX conversion implemented (annual rates)
+- **Impact:** All billing amounts now displayed in USD with automatic conversion
+
+**FX Conversion Implementation:**
+- Created `fx_rates_annual` table in BigQuery with annual HTG/USD rates (2020-2025)
+- Annual rates used for simplicity: 2020 (~95), 2021 (~100), 2022 (~115), 2023 (~125), 2024/2025 (~131)
+- All billing queries automatically convert TH amounts using: `subscriptions / htg_per_usd`
+- AH and HN amounts remain unchanged (already in USD)
 
 ### Database Schema Notes
 
@@ -161,7 +167,13 @@ The HTV Group Analytics Dashboard tracks three distinct financial metrics:
 **Data Accuracy:**
 - Switched from `total_revenue` to `subscriptions` column for billing metrics
 - Confirmed distinction between billed amounts and collected revenue
-- Documented TH currency conversion requirement (HTG to USD)
+- ✅ Implemented TH currency conversion (HTG to USD) using annual FX rates
+
+**FX Conversion Results:**
+- Before: MRR Total $58M (mixed HTG/USD), TH ~20M Gourdes
+- After: MRR Total $9M USD (all unified), TH ~$154K USD
+- Conversion uses `fx_rates_annual` table with yearly average rates
+- Script available: `server/setup-fx-rates.ts` to update rates as needed
 
 ### September 2025 - Major Analytics Enhancements
 
