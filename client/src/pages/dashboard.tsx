@@ -24,6 +24,8 @@ import { CurrentYearOverview } from "@/components/dashboard/current-year-overvie
 import { RevenueOverview } from "@/components/dashboard/revenue-overview";
 import { RevenueByEntity } from "@/components/dashboard/revenue-by-entity";
 import { RevenueByService } from "@/components/dashboard/revenue-by-service";
+import { YearOverYearComparison } from "@/components/dashboard/year-over-year-comparison";
+import { ChurnAnalysis } from "@/components/dashboard/churn-analysis";
 import type { Entity, Filters } from "@shared/schema";
 
 export default function Dashboard() {
@@ -93,6 +95,12 @@ export default function Dashboard() {
             </div>
             <div className="mb-8">
               <RevenueByService entity={selectedEntity} />
+            </div>
+            <div className="mb-8">
+              <YearOverYearComparison />
+            </div>
+            <div className="mb-8">
+              <ChurnAnalysis />
             </div>
           </>
         ) : selectedEntity === "retails" ? (
