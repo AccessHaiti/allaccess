@@ -160,13 +160,14 @@ The HTV Group Analytics Dashboard tracks three distinct financial metrics:
 **Billing Page Launch:**
 - Implemented dedicated billing analysis using `billing_consolidated.subscriptions` column
 - Renamed from "Revenue" to "Billing" to reflect accurate metric (facturation vs revenus)
-- Overview KPIs: Total MRR Billed ($58M), Active Subscribers (18.8K), ARPU ($2,273)
+- Overview KPIs: Total MRR Billed, Active Subscribers, ARPU
 - Breakdown by entity (AH, HN, TH) with payment type and tariff segmentation
 - Service-level billing analysis showing top 30 services
 
 **Data Accuracy:**
 - Switched from `total_revenue` to `subscriptions` column for billing metrics
 - Confirmed distinction between billed amounts and collected revenue
+- ✅ **Validated**: billing_consolidated contains **only MRC (Subscription)**, no OTC charges
 - ✅ Implemented TH currency conversion (HTG to USD) using annual FX rates
 
 **FX Conversion Results:**
@@ -174,6 +175,29 @@ The HTV Group Analytics Dashboard tracks three distinct financial metrics:
 - After: MRR Total $9M USD (all unified), TH ~$154K USD
 - Conversion uses `fx_rates_annual` table with yearly average rates
 - Script available: `server/setup-fx-rates.ts` to update rates as needed
+
+**Year-over-Year (YoY) Analysis:**
+- Added `/api/analytics/revenue/year-over-year` endpoint
+- Compares billing, subscribers, and ARPU across years (2020-2025)
+- Frontend component with:
+  - Bar charts showing annual billing and subscriber evolution
+  - Line chart tracking ARPU trends over time
+  - Summary cards for recent years with growth percentages
+- All TH amounts automatically converted to USD using FX rates
+
+**Churn Analysis Implementation:**
+- Added `/api/analytics/revenue/churn` endpoint with improved calculation
+- **Churn Logic**: Customers active in previous month but not in current month
+- Metrics tracked:
+  - Overall churn rate (month-over-month)
+  - New customers acquired this month
+  - Lost customers (churned) this month
+  - Net change (new - lost)
+- Frontend component displays:
+  - KPI cards: Churn rate, lost customers, new customers, net change
+  - Monthly churn trend (last 12 months) with line chart
+  - Churn by entity (AH, HN, TH) with bar chart comparison
+- Note: Current month data may show as incomplete until month end
 
 ### September 2025 - Major Analytics Enhancements
 
