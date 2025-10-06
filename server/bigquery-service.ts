@@ -1547,6 +1547,48 @@ export class BigQueryService {
     }
   }
 
+  async exploreTransactionTypes(entity: string) {
+    this.initializeBigQuery();
+    
+    if (entity !== 'revenue') {
+      return [];
+    }
+
+    try {
+      const query = `
+        SELECT 
+          trans_type,
+          trans_description,
+          payment_type,
+          COUNT(*) as count,
+          COUNT(DISTINCT account_id) as unique_accounts,
+          SUM(subscriptions) as total_subscriptions,
+          AVG(subscriptions) as avg_subscriptions
+        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
+        WHERE trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 6 MONTH)
+        GROUP BY trans_type, trans_description, payment_type
+        ORDER BY total_subscriptions DESC
+        LIMIT 100
+      `;
+
+      console.log('Exploring transaction types in billing_consolidated...');
+      const [rows] = await this.bigquery!.query({ query });
+      
+      return rows.map(row => ({
+        transType: row.trans_type || 'Unknown',
+        transDescription: row.trans_description || 'Unknown',
+        paymentType: row.payment_type || 'Unknown',
+        count: parseInt(row.count) || 0,
+        uniqueAccounts: parseInt(row.unique_accounts) || 0,
+        totalSubscriptions: parseFloat(row.total_subscriptions) || 0,
+        avgSubscriptions: parseFloat(row.avg_subscriptions) || 0
+      }));
+    } catch (error) {
+      console.error('BigQuery Explore Transaction Types query failed:', error);
+      return [];
+    }
+  }
+
   async getChurnAnalysis(entity: string) {
     this.initializeBigQuery();
     

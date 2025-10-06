@@ -437,6 +437,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/analytics/revenue/explore-transactions", async (req, res) => {
+    try {
+      const data = await bigQueryService.exploreTransactionTypes('revenue');
+      res.json(data);
+    } catch (error) {
+      console.error('Explore transactions error:', error);
+      res.status(500).json({ error: "Failed to explore transaction types" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
