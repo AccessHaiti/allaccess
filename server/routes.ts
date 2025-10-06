@@ -447,6 +447,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/analytics/revenue/year-over-year", async (req, res) => {
+    try {
+      const data = await bigQueryService.getYearOverYearComparison('revenue');
+      res.json(data);
+    } catch (error) {
+      console.error('Year-over-year comparison error:', error);
+      res.status(500).json({ error: "Failed to fetch year-over-year comparison" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

@@ -1547,6 +1547,64 @@ export class BigQueryService {
     }
   }
 
+  async getYearOverYearComparison(entity: string) {
+    this.initializeBigQuery();
+    
+    if (entity !== 'revenue') {
+      return [];
+    }
+
+    try {
+      const query = `
+        WITH yearly_data AS (
+          SELECT 
+            EXTRACT(YEAR FROM bc.trans_date) as year,
+            bc.Brand,
+            COUNT(DISTINCT bc.account_id) as total_subscribers,
+            COUNT(DISTINCT CASE WHEN bc.status = 'Active' THEN bc.account_id END) as active_subscribers,
+            SUM(
+              CASE 
+                WHEN bc.Brand = 'TH' THEN bc.subscriptions / fx.htg_per_usd
+                ELSE bc.subscriptions
+              END
+            ) as total_billing
+          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` bc
+          LEFT JOIN \`${this.projectId}.billing_data_dataset.fx_rates_annual\` fx 
+            ON EXTRACT(YEAR FROM bc.trans_date) = fx.year
+          WHERE EXTRACT(YEAR FROM bc.trans_date) >= 2020
+          GROUP BY year, bc.Brand
+        )
+        SELECT 
+          year,
+          Brand,
+          total_subscribers,
+          active_subscribers,
+          total_billing,
+          CASE WHEN total_subscribers > 0 
+            THEN total_billing / total_subscribers 
+            ELSE 0 
+          END as arpu
+        FROM yearly_data
+        ORDER BY year ASC, Brand
+      `;
+
+      console.log('Fetching Year-over-Year Comparison...');
+      const [rows] = await this.bigquery!.query({ query });
+      
+      return rows.map(row => ({
+        year: parseInt(row.year) || 0,
+        brand: row.Brand || 'Unknown',
+        totalSubscribers: parseInt(row.total_subscribers) || 0,
+        activeSubscribers: parseInt(row.active_subscribers) || 0,
+        totalBilling: parseFloat(row.total_billing) || 0,
+        arpu: parseFloat(row.arpu) || 0
+      }));
+    } catch (error) {
+      console.error('BigQuery Year-over-Year Comparison query failed:', error);
+      return [];
+    }
+  }
+
   async exploreTransactionTypes(entity: string) {
     this.initializeBigQuery();
     
@@ -1595,79 +1653,168 @@ export class BigQueryService {
     if (entity !== 'revenue') {
       return {
         overallChurnRate: 0,
+        newCustomers: 0,
+        lostCustomers: 0,
+        activeCustomers: 0,
+        previousMonthActive: 0,
         churnByBrand: [],
-        churnByService: [],
         monthlyChurnTrend: []
       };
     }
 
     try {
-      // Overall churn rate
+      // Calculate churn: customers who were active last month but not this month
       const churnQuery = `
-        WITH current_month AS (
-          SELECT COUNT(DISTINCT account_id) as active_subs
+        WITH previous_month AS (
+          SELECT DISTINCT account_id
           FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
-          WHERE EXTRACT(YEAR FROM trans_date) = EXTRACT(YEAR FROM CURRENT_DATE())
-            AND EXTRACT(MONTH FROM trans_date) = EXTRACT(MONTH FROM CURRENT_DATE())
+          WHERE DATE_TRUNC(trans_date, MONTH) = DATE_TRUNC(DATE_SUB(CURRENT_DATE(), INTERVAL 1 MONTH), MONTH)
             AND status = 'Active'
         ),
-        churned_month AS (
-          SELECT COUNT(DISTINCT account_id) as churned_subs
+        current_month AS (
+          SELECT DISTINCT account_id
           FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
-          WHERE EXTRACT(YEAR FROM trans_date) = EXTRACT(YEAR FROM CURRENT_DATE())
-            AND EXTRACT(MONTH FROM trans_date) = EXTRACT(MONTH FROM CURRENT_DATE())
-            AND status IN ('Cancelled', 'Suspended', 'Disconnected')
+          WHERE DATE_TRUNC(trans_date, MONTH) = DATE_TRUNC(CURRENT_DATE(), MONTH)
+            AND status = 'Active'
+        ),
+        churned_customers AS (
+          SELECT pm.account_id
+          FROM previous_month pm
+          LEFT JOIN current_month cm ON pm.account_id = cm.account_id
+          WHERE cm.account_id IS NULL
+        ),
+        new_customers AS (
+          SELECT cm.account_id
+          FROM current_month cm
+          LEFT JOIN previous_month pm ON cm.account_id = pm.account_id
+          WHERE pm.account_id IS NULL
         )
         SELECT 
-          cm.active_subs,
-          chm.churned_subs,
-          CASE WHEN cm.active_subs > 0 
-            THEN (chm.churned_subs * 100.0 / cm.active_subs) 
+          (SELECT COUNT(*) FROM previous_month) as prev_month_active,
+          (SELECT COUNT(*) FROM current_month) as curr_month_active,
+          (SELECT COUNT(*) FROM churned_customers) as lost_customers,
+          (SELECT COUNT(*) FROM new_customers) as new_customers,
+          CASE 
+            WHEN (SELECT COUNT(*) FROM previous_month) > 0 
+            THEN ((SELECT COUNT(*) FROM churned_customers) * 100.0 / (SELECT COUNT(*) FROM previous_month))
             ELSE 0 
           END as churn_rate
-        FROM current_month cm
-        CROSS JOIN churned_month chm
       `;
 
       const [churnRows] = await this.bigquery!.query({ query: churnQuery });
-      const overallChurnRate = churnRows.length > 0 ? parseFloat(churnRows[0].churn_rate) || 0 : 0;
+      const churnData = churnRows.length > 0 ? churnRows[0] : null;
 
       // Churn by brand
       const brandChurnQuery = `
+        WITH previous_month AS (
+          SELECT DISTINCT Brand, account_id
+          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
+          WHERE DATE_TRUNC(trans_date, MONTH) = DATE_TRUNC(DATE_SUB(CURRENT_DATE(), INTERVAL 1 MONTH), MONTH)
+            AND status = 'Active'
+        ),
+        current_month AS (
+          SELECT DISTINCT Brand, account_id
+          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
+          WHERE DATE_TRUNC(trans_date, MONTH) = DATE_TRUNC(CURRENT_DATE(), MONTH)
+            AND status = 'Active'
+        ),
+        brand_metrics AS (
+          SELECT 
+            pm.Brand,
+            COUNT(DISTINCT pm.account_id) as prev_active,
+            COUNT(DISTINCT cm.account_id) as curr_active,
+            COUNT(DISTINCT CASE WHEN cm.account_id IS NULL THEN pm.account_id END) as churned
+          FROM previous_month pm
+          LEFT JOIN current_month cm ON pm.account_id = cm.account_id AND pm.Brand = cm.Brand
+          GROUP BY pm.Brand
+        )
         SELECT 
           Brand,
-          COUNT(DISTINCT CASE WHEN status IN ('Cancelled', 'Suspended', 'Disconnected') THEN account_id END) as churned,
-          COUNT(DISTINCT account_id) as total,
-          CASE WHEN COUNT(DISTINCT account_id) > 0 
-            THEN (COUNT(DISTINCT CASE WHEN status IN ('Cancelled', 'Suspended', 'Disconnected') THEN account_id END) * 100.0 / COUNT(DISTINCT account_id))
+          prev_active,
+          curr_active,
+          churned,
+          CASE WHEN prev_active > 0 
+            THEN (churned * 100.0 / prev_active) 
             ELSE 0 
           END as churn_rate
-        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
-        WHERE EXTRACT(YEAR FROM trans_date) = EXTRACT(YEAR FROM CURRENT_DATE())
-          AND EXTRACT(MONTH FROM trans_date) = EXTRACT(MONTH FROM CURRENT_DATE())
-        GROUP BY Brand
+        FROM brand_metrics
         ORDER BY churn_rate DESC
       `;
 
       const [brandRows] = await this.bigquery!.query({ query: brandChurnQuery });
 
+      // Monthly churn trend (last 12 months)
+      const trendQuery = `
+        WITH monthly_data AS (
+          SELECT 
+            FORMAT_DATE('%Y-%m', trans_date) as month,
+            DATE_TRUNC(trans_date, MONTH) as month_date,
+            account_id,
+            status
+          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
+          WHERE trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 13 MONTH)
+        ),
+        monthly_active AS (
+          SELECT 
+            month,
+            month_date,
+            COUNT(DISTINCT account_id) as active_count
+          FROM monthly_data
+          WHERE status = 'Active'
+          GROUP BY month, month_date
+        ),
+        churn_calc AS (
+          SELECT 
+            curr.month,
+            curr.active_count as current_active,
+            LAG(curr.active_count) OVER (ORDER BY curr.month_date) as prev_active,
+            (LAG(curr.active_count) OVER (ORDER BY curr.month_date) - curr.active_count) as lost_customers,
+            CASE 
+              WHEN LAG(curr.active_count) OVER (ORDER BY curr.month_date) > 0
+              THEN ((LAG(curr.active_count) OVER (ORDER BY curr.month_date) - curr.active_count) * 100.0 / LAG(curr.active_count) OVER (ORDER BY curr.month_date))
+              ELSE 0
+            END as churn_rate
+          FROM monthly_active curr
+        )
+        SELECT * 
+        FROM churn_calc
+        WHERE prev_active IS NOT NULL
+        ORDER BY month ASC
+        LIMIT 12
+      `;
+
+      const [trendRows] = await this.bigquery!.query({ query: trendQuery });
+
       return {
-        overallChurnRate,
+        overallChurnRate: churnData ? parseFloat(churnData.churn_rate) || 0 : 0,
+        newCustomers: churnData ? parseInt(churnData.new_customers) || 0 : 0,
+        lostCustomers: churnData ? parseInt(churnData.lost_customers) || 0 : 0,
+        activeCustomers: churnData ? parseInt(churnData.curr_month_active) || 0 : 0,
+        previousMonthActive: churnData ? parseInt(churnData.prev_month_active) || 0 : 0,
         churnByBrand: brandRows.map(row => ({
           brand: row.Brand || 'Unknown',
+          previousActive: parseInt(row.prev_active) || 0,
+          currentActive: parseInt(row.curr_active) || 0,
           churned: parseInt(row.churned) || 0,
-          total: parseInt(row.total) || 0,
           churnRate: parseFloat(row.churn_rate) || 0
         })),
-        churnByService: [],
-        monthlyChurnTrend: []
+        monthlyChurnTrend: trendRows.map(row => ({
+          month: row.month,
+          currentActive: parseInt(row.current_active) || 0,
+          previousActive: parseInt(row.prev_active) || 0,
+          lostCustomers: parseInt(row.lost_customers) || 0,
+          churnRate: parseFloat(row.churn_rate) || 0
+        }))
       };
     } catch (error) {
       console.error('BigQuery Churn Analysis query failed:', error);
       return {
         overallChurnRate: 0,
+        newCustomers: 0,
+        lostCustomers: 0,
+        activeCustomers: 0,
+        previousMonthActive: 0,
         churnByBrand: [],
-        churnByService: [],
         monthlyChurnTrend: []
       };
     }
