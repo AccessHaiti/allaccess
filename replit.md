@@ -100,7 +100,68 @@ The UI components are organized in a hierarchical structure with reusable base c
 
 The application is designed to be scalable and maintainable, with clear separation of concerns, type safety, and modern development practices throughout the stack.
 
+## Financial Metrics Framework
+
+### Critical Distinction: Billing vs Collection vs Revenue
+
+The HTV Group Analytics Dashboard tracks three distinct financial metrics:
+
+**1. Billing (Facturation)**
+- **Source Column:** `subscriptions` in `billing_consolidated` table
+- **Definition:** Total amount billed/invoiced to customers each month
+- **Current Implementation:** "Billing" page (entity='revenue' in code)
+- **Key Metric:** Monthly Recurring Billing (MRB) - what we invoice, not necessarily what we collect
+- **Use Case:** Understanding billing capacity and subscription commitments
+
+**2. Collection (Encaissement)**
+- **Source Column:** TBD (to be implemented)
+- **Definition:** Actual payments received from customers
+- **Status:** Planned for future implementation
+- **Use Case:** Cash flow analysis, payment behavior tracking
+
+**3. Revenue (Revenus)**
+- **Source Column:** TBD (to be implemented)  
+- **Definition:** Recognized revenue according to accounting principles
+- **Status:** Planned for future implementation
+- **Use Case:** Financial reporting, revenue recognition compliance
+
+### Currency Considerations
+
+**Tele Haiti (TH) Data:**
+- All TH financial data is stored in **Haitian Gourdes (HTG)**
+- **Requirement:** Must be converted to USD based on transaction date foreign exchange rates
+- **Status:** FX conversion not yet implemented
+- **Impact:** Current TH figures in billing dashboard are in Gourdes, not USD
+
+### Database Schema Notes
+
+**billing_consolidated table structure:**
+- `Brand`: Entity identifier (AH=Access Haiti, HN=Hainet, TH=Tele Haiti)
+- `trans_description`: Service descriptions (4G LTE, Corporate, VoIP, TV, etc.)
+- `trans_type`: Transaction type
+- `tariff`: Customer segment (RES=Residential/Retails, LOT/BIZ=Business)
+- `payment_type`: Postpaid or Prepaid
+- `status`: Account status (Active, Cancelled, etc.)
+- `trans_date`: Transaction date
+- `account_id`: Unique subscriber identifier
+- `subscriptions`: **Monthly billing amount** (what we bill)
+- `total_revenue`: Total revenue collected (different from billing)
+
 ## Recent Updates
+
+### October 2025 - Billing Analysis Implementation
+
+**Billing Page Launch:**
+- Implemented dedicated billing analysis using `billing_consolidated.subscriptions` column
+- Renamed from "Revenue" to "Billing" to reflect accurate metric (facturation vs revenus)
+- Overview KPIs: Total MRR Billed ($58M), Active Subscribers (18.8K), ARPU ($2,273)
+- Breakdown by entity (AH, HN, TH) with payment type and tariff segmentation
+- Service-level billing analysis showing top 30 services
+
+**Data Accuracy:**
+- Switched from `total_revenue` to `subscriptions` column for billing metrics
+- Confirmed distinction between billed amounts and collected revenue
+- Documented TH currency conversion requirement (HTG to USD)
 
 ### September 2025 - Major Analytics Enhancements
 
