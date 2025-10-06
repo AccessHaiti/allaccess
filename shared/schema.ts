@@ -30,7 +30,7 @@ export const geographicalDataSchema = z.object({
   vendorCount: z.number(),
 });
 
-export const entitySchema = z.enum(['alez', 'retails', 'telehaiti']);
+export const entitySchema = z.enum(['alez', 'retails', 'telehaiti', 'revenue']);
 
 export const filtersSchema = z.object({
   periode: z.string().optional(),
