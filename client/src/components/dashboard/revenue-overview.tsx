@@ -50,11 +50,11 @@ export function RevenueOverview({ entity }: RevenueOverviewProps) {
 
   const kpiCards = [
     {
-      title: "MRR Total",
+      title: "MRR Total Facturé",
       value: overview?.totalMRR ?? 0,
       icon: DollarSign,
       format: formatCurrency,
-      description: "Revenus Mensuels Récurrents"
+      description: "Facturation Mensuelle Récurrente"
     },
     {
       title: "Abonnés Actifs",
@@ -68,7 +68,7 @@ export function RevenueOverview({ entity }: RevenueOverviewProps) {
       value: overview?.overallARPU ?? 0,
       icon: TrendingUp,
       format: formatCurrency,
-      description: "Revenu moyen par utilisateur"
+      description: "Facturation moyenne par utilisateur"
     },
     {
       title: "Taux de Churn",
@@ -85,18 +85,18 @@ export function RevenueOverview({ entity }: RevenueOverviewProps) {
       description: "Tous les abonnés (actifs + inactifs)"
     },
     {
-      title: "Revenu Total",
+      title: "Facturation Totale",
       value: overview?.totalRevenue ?? 0,
       icon: Percent,
       format: formatCurrency,
-      description: "Chiffre d'affaires total"
+      description: "Total facturé (12 derniers mois)"
     }
   ];
 
   if (isLoading) {
     return (
       <div className="space-y-4">
-        <h2 className="text-xl font-semibold">Vue d'Ensemble - Revenus HTV Group</h2>
+        <h2 className="text-xl font-semibold">Vue d'Ensemble - Facturation HTV Group</h2>
         <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <Card key={i} className="animate-pulse">
@@ -116,7 +116,7 @@ export function RevenueOverview({ entity }: RevenueOverviewProps) {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-semibold">Vue d'Ensemble - Revenus HTV Group</h2>
+      <h2 className="text-xl font-semibold">Vue d'Ensemble - Facturation HTV Group</h2>
       <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
         {kpiCards.map((kpi) => {
           const Icon = kpi.icon;

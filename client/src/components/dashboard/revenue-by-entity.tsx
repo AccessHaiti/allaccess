@@ -59,7 +59,7 @@ export function RevenueByEntity({ entity }: RevenueByEntityProps) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Revenus par Entité</CardTitle>
+          <CardTitle>Facturation par Entité</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="h-80 flex items-center justify-center">
@@ -73,7 +73,7 @@ export function RevenueByEntity({ entity }: RevenueByEntityProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Revenus par Entité (AH, HN, TH)</CardTitle>
+        <CardTitle>Facturation par Entité (AH, HN, TH)</CardTitle>
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={350}>
@@ -84,7 +84,7 @@ export function RevenueByEntity({ entity }: RevenueByEntityProps) {
             <YAxis yAxisId="right" orientation="right" />
             <Tooltip formatter={(value: number) => formatCurrency(value)} />
             <Legend />
-            <Bar yAxisId="left" dataKey="revenue" fill="#8884d8" name="Revenus" />
+            <Bar yAxisId="left" dataKey="revenue" fill="#8884d8" name="Facturation" />
             <Bar yAxisId="right" dataKey="subscribers" fill="#82ca9d" name="Abonnés" />
           </BarChart>
         </ResponsiveContainer>
@@ -95,7 +95,7 @@ export function RevenueByEntity({ entity }: RevenueByEntityProps) {
               <h3 className="font-semibold text-lg">{item.brand}</h3>
               <div className="mt-2 space-y-1 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Revenus:</span>
+                  <span className="text-muted-foreground">Facturation:</span>
                   <span className="font-medium">{formatCurrency(item.revenue)}</span>
                 </div>
                 <div className="flex justify-between">

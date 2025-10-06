@@ -42,7 +42,7 @@ export function RevenueByService({ entity }: RevenueByServiceProps) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Revenus par Service</CardTitle>
+          <CardTitle>Facturation par Service</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="h-96 flex items-center justify-center">
@@ -56,7 +56,7 @@ export function RevenueByService({ entity }: RevenueByServiceProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Revenus par Service (Top 30)</CardTitle>
+        <CardTitle>Facturation par Service (Top 30)</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="overflow-auto max-h-96">
@@ -66,7 +66,7 @@ export function RevenueByService({ entity }: RevenueByServiceProps) {
                 <TableHead>Service</TableHead>
                 <TableHead>Entité</TableHead>
                 <TableHead className="text-right">Abonnés</TableHead>
-                <TableHead className="text-right">Revenus</TableHead>
+                <TableHead className="text-right">Facturation</TableHead>
                 <TableHead className="text-right">ARPU</TableHead>
                 <TableHead className="text-right">Transactions</TableHead>
               </TableRow>
