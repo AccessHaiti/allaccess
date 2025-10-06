@@ -1334,13 +1334,25 @@ export class BigQueryService {
 
     try {
       const query = `
-        WITH monthly_metrics AS (
+        WITH billing_with_fx AS (
+          SELECT 
+            bc.account_id,
+            bc.status,
+            CASE 
+              WHEN bc.Brand = 'TH' THEN bc.subscriptions / fx.htg_per_usd
+              ELSE bc.subscriptions
+            END as subscriptions_usd
+          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` bc
+          LEFT JOIN \`${this.projectId}.billing_data_dataset.fx_rates_annual\` fx 
+            ON EXTRACT(YEAR FROM bc.trans_date) = fx.year
+          WHERE bc.trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 12 MONTH)
+        ),
+        monthly_metrics AS (
           SELECT 
             COUNT(DISTINCT account_id) as total_subscribers,
-            SUM(subscriptions) as total_billing,
+            SUM(subscriptions_usd) as total_billing,
             COUNT(DISTINCT CASE WHEN status = 'Active' THEN account_id END) as active_accounts
-          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
-          WHERE trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 12 MONTH)
+          FROM billing_with_fx
         )
         SELECT 
           total_subscribers,
@@ -1396,15 +1408,22 @@ export class BigQueryService {
     try {
       const query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', trans_date) as month,
-          Brand,
-          SUM(subscriptions) as revenue,
-          COUNT(DISTINCT account_id) as subscribers,
+          FORMAT_DATE('%Y-%m', bc.trans_date) as month,
+          bc.Brand,
+          SUM(
+            CASE 
+              WHEN bc.Brand = 'TH' THEN bc.subscriptions / fx.htg_per_usd
+              ELSE bc.subscriptions
+            END
+          ) as revenue,
+          COUNT(DISTINCT bc.account_id) as subscribers,
           COUNT(*) as transactions
-        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
-        WHERE trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 12 MONTH)
-        GROUP BY month, Brand
-        ORDER BY month ASC, Brand
+        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` bc
+        LEFT JOIN \`${this.projectId}.billing_data_dataset.fx_rates_annual\` fx 
+          ON EXTRACT(YEAR FROM bc.trans_date) = fx.year
+        WHERE bc.trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 12 MONTH)
+        GROUP BY month, bc.Brand
+        ORDER BY month ASC, bc.Brand
       `;
 
       console.log('Fetching Revenue Trends...');
@@ -1433,16 +1452,28 @@ export class BigQueryService {
     try {
       const query = `
         SELECT 
-          Brand,
-          payment_type,
-          tariff,
-          COUNT(DISTINCT account_id) as subscribers,
-          SUM(subscriptions) as revenue,
-          AVG(subscriptions) as arpu
-        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
-        WHERE trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 6 MONTH)
-          AND status = 'Active'
-        GROUP BY Brand, payment_type, tariff
+          bc.Brand,
+          bc.payment_type,
+          bc.tariff,
+          COUNT(DISTINCT bc.account_id) as subscribers,
+          SUM(
+            CASE 
+              WHEN bc.Brand = 'TH' THEN bc.subscriptions / fx.htg_per_usd
+              ELSE bc.subscriptions
+            END
+          ) as revenue,
+          AVG(
+            CASE 
+              WHEN bc.Brand = 'TH' THEN bc.subscriptions / fx.htg_per_usd
+              ELSE bc.subscriptions
+            END
+          ) as arpu
+        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` bc
+        LEFT JOIN \`${this.projectId}.billing_data_dataset.fx_rates_annual\` fx 
+          ON EXTRACT(YEAR FROM bc.trans_date) = fx.year
+        WHERE bc.trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 6 MONTH)
+          AND bc.status = 'Active'
+        GROUP BY bc.Brand, bc.payment_type, bc.tariff
         ORDER BY revenue DESC
       `;
 
@@ -1473,16 +1504,28 @@ export class BigQueryService {
     try {
       const query = `
         SELECT 
-          trans_description as service,
-          Brand,
-          COUNT(DISTINCT account_id) as subscribers,
-          SUM(subscriptions) as revenue,
-          AVG(subscriptions) as arpu,
+          bc.trans_description as service,
+          bc.Brand,
+          COUNT(DISTINCT bc.account_id) as subscribers,
+          SUM(
+            CASE 
+              WHEN bc.Brand = 'TH' THEN bc.subscriptions / fx.htg_per_usd
+              ELSE bc.subscriptions
+            END
+          ) as revenue,
+          AVG(
+            CASE 
+              WHEN bc.Brand = 'TH' THEN bc.subscriptions / fx.htg_per_usd
+              ELSE bc.subscriptions
+            END
+          ) as arpu,
           COUNT(*) as transactions
-        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
-        WHERE trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 6 MONTH)
-          AND status = 'Active'
-        GROUP BY service, Brand
+        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` bc
+        LEFT JOIN \`${this.projectId}.billing_data_dataset.fx_rates_annual\` fx 
+          ON EXTRACT(YEAR FROM bc.trans_date) = fx.year
+        WHERE bc.trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 6 MONTH)
+          AND bc.status = 'Active'
+        GROUP BY service, bc.Brand
         ORDER BY revenue DESC
         LIMIT 50
       `;
