@@ -386,6 +386,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Revenue Analytics Routes
+  app.get("/api/analytics/revenue/overview", async (req, res) => {
+    try {
+      const overview = await bigQueryService.getRevenueOverview('revenue');
+      res.json(overview);
+    } catch (error) {
+      console.error('Revenue overview error:', error);
+      res.status(500).json({ error: "Failed to fetch revenue overview" });
+    }
+  });
+
+  app.get("/api/analytics/revenue/trends", async (req, res) => {
+    try {
+      const trends = await bigQueryService.getRevenueTrends('revenue');
+      res.json(trends);
+    } catch (error) {
+      console.error('Revenue trends error:', error);
+      res.status(500).json({ error: "Failed to fetch revenue trends" });
+    }
+  });
+
+  app.get("/api/analytics/revenue/by-entity", async (req, res) => {
+    try {
+      const data = await bigQueryService.getRevenueByEntity('revenue');
+      res.json(data);
+    } catch (error) {
+      console.error('Revenue by entity error:', error);
+      res.status(500).json({ error: "Failed to fetch revenue by entity" });
+    }
+  });
+
+  app.get("/api/analytics/revenue/by-service", async (req, res) => {
+    try {
+      const data = await bigQueryService.getRevenueByService('revenue');
+      res.json(data);
+    } catch (error) {
+      console.error('Revenue by service error:', error);
+      res.status(500).json({ error: "Failed to fetch revenue by service" });
+    }
+  });
+
+  app.get("/api/analytics/revenue/churn", async (req, res) => {
+    try {
+      const churnData = await bigQueryService.getChurnAnalysis('revenue');
+      res.json(churnData);
+    } catch (error) {
+      console.error('Churn analysis error:', error);
+      res.status(500).json({ error: "Failed to fetch churn analysis" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

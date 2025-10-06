@@ -1006,7 +1006,7 @@ export class BigQueryService {
       });
 
       // Build services array with MTD comparison
-      const services = [];
+      const services: any[] = [];
       let totalRevenue = 0;
       let totalSubscriptions = 0;
 
@@ -1316,6 +1316,277 @@ export class BigQueryService {
   // REMOVED: Duplicate getSalesToDate method that was grouping by 'name' instead of 'product'
   // This caused person names to appear instead of telecom services
   // The correct implementation is at line 906
+
+  // Revenue Analytics Methods for billing_consolidated table
+  async getRevenueOverview(entity: string) {
+    this.initializeBigQuery();
+    
+    if (entity !== 'revenue') {
+      return {
+        totalMRR: 0,
+        totalSubscribers: 0,
+        overallARPU: 0,
+        totalChurnRate: 0,
+        activeSubscriptions: 0,
+        totalRevenue: 0
+      };
+    }
+
+    try {
+      const query = `
+        WITH monthly_metrics AS (
+          SELECT 
+            COUNT(DISTINCT account_id) as total_subscribers,
+            SUM(total_price) as total_revenue,
+            COUNT(DISTINCT CASE WHEN status = 'Active' THEN account_id END) as active_accounts
+          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
+          WHERE trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 12 MONTH)
+        )
+        SELECT 
+          total_subscribers,
+          total_revenue,
+          active_accounts,
+          CASE WHEN total_subscribers > 0 THEN total_revenue / total_subscribers ELSE 0 END as arpu
+        FROM monthly_metrics
+      `;
+
+      console.log('Fetching Revenue Overview...');
+      const [rows] = await this.bigquery!.query({ query });
+      
+      if (rows.length === 0) {
+        return {
+          totalMRR: 0,
+          totalSubscribers: 0,
+          overallARPU: 0,
+          totalChurnRate: 0,
+          activeSubscriptions: 0,
+          totalRevenue: 0
+        };
+      }
+
+      const data = rows[0];
+      return {
+        totalMRR: parseFloat(data.total_revenue) || 0,
+        totalSubscribers: parseInt(data.total_subscribers) || 0,
+        overallARPU: parseFloat(data.arpu) || 0,
+        totalChurnRate: 0, // Will be calculated in churn analysis
+        activeSubscriptions: parseInt(data.active_accounts) || 0,
+        totalRevenue: parseFloat(data.total_revenue) || 0
+      };
+    } catch (error) {
+      console.error('BigQuery Revenue Overview query failed:', error);
+      return {
+        totalMRR: 0,
+        totalSubscribers: 0,
+        overallARPU: 0,
+        totalChurnRate: 0,
+        activeSubscriptions: 0,
+        totalRevenue: 0
+      };
+    }
+  }
+
+  async getRevenueTrends(entity: string) {
+    this.initializeBigQuery();
+    
+    if (entity !== 'revenue') {
+      return [];
+    }
+
+    try {
+      const query = `
+        SELECT 
+          FORMAT_DATE('%Y-%m', trans_date) as month,
+          Brand,
+          SUM(total_price) as revenue,
+          COUNT(DISTINCT account_id) as subscribers,
+          COUNT(*) as transactions
+        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
+        WHERE trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 12 MONTH)
+        GROUP BY month, Brand
+        ORDER BY month ASC, Brand
+      `;
+
+      console.log('Fetching Revenue Trends...');
+      const [rows] = await this.bigquery!.query({ query });
+      
+      return rows.map(row => ({
+        month: row.month,
+        brand: row.Brand,
+        revenue: parseFloat(row.revenue) || 0,
+        subscribers: parseInt(row.subscribers) || 0,
+        transactions: parseInt(row.transactions) || 0
+      }));
+    } catch (error) {
+      console.error('BigQuery Revenue Trends query failed:', error);
+      return [];
+    }
+  }
+
+  async getRevenueByEntity(entity: string) {
+    this.initializeBigQuery();
+    
+    if (entity !== 'revenue') {
+      return [];
+    }
+
+    try {
+      const query = `
+        SELECT 
+          Brand,
+          payment_type,
+          tariff,
+          COUNT(DISTINCT account_id) as subscribers,
+          SUM(total_price) as revenue,
+          AVG(total_price) as arpu
+        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
+        WHERE trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 6 MONTH)
+          AND status = 'Active'
+        GROUP BY Brand, payment_type, tariff
+        ORDER BY revenue DESC
+      `;
+
+      console.log('Fetching Revenue by Entity...');
+      const [rows] = await this.bigquery!.query({ query });
+      
+      return rows.map(row => ({
+        brand: row.Brand || 'Unknown',
+        paymentType: row.payment_type || 'Unknown',
+        tariff: row.tariff || 'Unknown',
+        subscribers: parseInt(row.subscribers) || 0,
+        revenue: parseFloat(row.revenue) || 0,
+        arpu: parseFloat(row.arpu) || 0
+      }));
+    } catch (error) {
+      console.error('BigQuery Revenue by Entity query failed:', error);
+      return [];
+    }
+  }
+
+  async getRevenueByService(entity: string) {
+    this.initializeBigQuery();
+    
+    if (entity !== 'revenue') {
+      return [];
+    }
+
+    try {
+      const query = `
+        SELECT 
+          trans_description as service,
+          Brand,
+          COUNT(DISTINCT account_id) as subscribers,
+          SUM(total_price) as revenue,
+          AVG(total_price) as arpu,
+          COUNT(*) as transactions
+        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
+        WHERE trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 6 MONTH)
+          AND status = 'Active'
+        GROUP BY service, Brand
+        ORDER BY revenue DESC
+        LIMIT 50
+      `;
+
+      console.log('Fetching Revenue by Service...');
+      const [rows] = await this.bigquery!.query({ query });
+      
+      return rows.map(row => ({
+        service: row.service || 'Unknown',
+        brand: row.Brand || 'Unknown',
+        subscribers: parseInt(row.subscribers) || 0,
+        revenue: parseFloat(row.revenue) || 0,
+        arpu: parseFloat(row.arpu) || 0,
+        transactions: parseInt(row.transactions) || 0
+      }));
+    } catch (error) {
+      console.error('BigQuery Revenue by Service query failed:', error);
+      return [];
+    }
+  }
+
+  async getChurnAnalysis(entity: string) {
+    this.initializeBigQuery();
+    
+    if (entity !== 'revenue') {
+      return {
+        overallChurnRate: 0,
+        churnByBrand: [],
+        churnByService: [],
+        monthlyChurnTrend: []
+      };
+    }
+
+    try {
+      // Overall churn rate
+      const churnQuery = `
+        WITH current_month AS (
+          SELECT COUNT(DISTINCT account_id) as active_subs
+          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
+          WHERE EXTRACT(YEAR FROM trans_date) = EXTRACT(YEAR FROM CURRENT_DATE())
+            AND EXTRACT(MONTH FROM trans_date) = EXTRACT(MONTH FROM CURRENT_DATE())
+            AND status = 'Active'
+        ),
+        churned_month AS (
+          SELECT COUNT(DISTINCT account_id) as churned_subs
+          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
+          WHERE EXTRACT(YEAR FROM trans_date) = EXTRACT(YEAR FROM CURRENT_DATE())
+            AND EXTRACT(MONTH FROM trans_date) = EXTRACT(MONTH FROM CURRENT_DATE())
+            AND status IN ('Cancelled', 'Suspended', 'Disconnected')
+        )
+        SELECT 
+          cm.active_subs,
+          chm.churned_subs,
+          CASE WHEN cm.active_subs > 0 
+            THEN (chm.churned_subs * 100.0 / cm.active_subs) 
+            ELSE 0 
+          END as churn_rate
+        FROM current_month cm
+        CROSS JOIN churned_month chm
+      `;
+
+      const [churnRows] = await this.bigquery!.query({ query: churnQuery });
+      const overallChurnRate = churnRows.length > 0 ? parseFloat(churnRows[0].churn_rate) || 0 : 0;
+
+      // Churn by brand
+      const brandChurnQuery = `
+        SELECT 
+          Brand,
+          COUNT(DISTINCT CASE WHEN status IN ('Cancelled', 'Suspended', 'Disconnected') THEN account_id END) as churned,
+          COUNT(DISTINCT account_id) as total,
+          CASE WHEN COUNT(DISTINCT account_id) > 0 
+            THEN (COUNT(DISTINCT CASE WHEN status IN ('Cancelled', 'Suspended', 'Disconnected') THEN account_id END) * 100.0 / COUNT(DISTINCT account_id))
+            ELSE 0 
+          END as churn_rate
+        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
+        WHERE EXTRACT(YEAR FROM trans_date) = EXTRACT(YEAR FROM CURRENT_DATE())
+          AND EXTRACT(MONTH FROM trans_date) = EXTRACT(MONTH FROM CURRENT_DATE())
+        GROUP BY Brand
+        ORDER BY churn_rate DESC
+      `;
+
+      const [brandRows] = await this.bigquery!.query({ query: brandChurnQuery });
+
+      return {
+        overallChurnRate,
+        churnByBrand: brandRows.map(row => ({
+          brand: row.Brand || 'Unknown',
+          churned: parseInt(row.churned) || 0,
+          total: parseInt(row.total) || 0,
+          churnRate: parseFloat(row.churn_rate) || 0
+        })),
+        churnByService: [],
+        monthlyChurnTrend: []
+      };
+    } catch (error) {
+      console.error('BigQuery Churn Analysis query failed:', error);
+      return {
+        overallChurnRate: 0,
+        churnByBrand: [],
+        churnByService: [],
+        monthlyChurnTrend: []
+      };
+    }
+  }
 }
 
 export const bigQueryService = new BigQueryService();

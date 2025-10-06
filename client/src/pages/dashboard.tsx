@@ -21,6 +21,9 @@ import NewSalesSection from "@/components/dashboard/new-sales-section";
 import SalesTargets from "@/components/dashboard/sales-targets";
 import SalesToDate from "@/components/dashboard/sales-to-date";
 import { CurrentYearOverview } from "@/components/dashboard/current-year-overview";
+import { RevenueOverview } from "@/components/dashboard/revenue-overview";
+import { RevenueByEntity } from "@/components/dashboard/revenue-by-entity";
+import { RevenueByService } from "@/components/dashboard/revenue-by-service";
 import type { Entity, Filters } from "@shared/schema";
 
 export default function Dashboard() {
@@ -79,8 +82,20 @@ export default function Dashboard() {
         {/* BigQuery Status */}
         <BigQueryStatus />
 
-        {/* Current Year Overview - Only show for retails */}
-        {selectedEntity === "retails" ? (
+        {/* Revenue Page Components - Only show for revenue */}
+        {selectedEntity === "revenue" ? (
+          <>
+            <div className="mb-8">
+              <RevenueOverview entity={selectedEntity} />
+            </div>
+            <div className="mb-8">
+              <RevenueByEntity entity={selectedEntity} />
+            </div>
+            <div className="mb-8">
+              <RevenueByService entity={selectedEntity} />
+            </div>
+          </>
+        ) : selectedEntity === "retails" ? (
           <div className="mb-8">
             <CurrentYearOverview entity={selectedEntity} />
           </div>
@@ -103,57 +118,62 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* Financial KPIs */}
-        <FinancialKPIs entity={selectedEntity} filters={filters} />
+        {/* Only show these sections for non-revenue entities */}
+        {selectedEntity !== "revenue" && (
+          <>
+            {/* Financial KPIs */}
+            <FinancialKPIs entity={selectedEntity} filters={filters} />
 
-        {/* New Sales Section */}
-        <div className="mt-8 mb-8">
-          <NewSalesSection entity={selectedEntity} filters={filters} />
-        </div>
+            {/* New Sales Section */}
+            <div className="mt-8 mb-8">
+              <NewSalesSection entity={selectedEntity} filters={filters} />
+            </div>
 
-        {/* Revenue Growth Analysis */}
-        <div className="mt-8 mb-8">
-          <RevenueGrowth entity={selectedEntity} filters={filters} />
-        </div>
+            {/* Revenue Growth Analysis */}
+            <div className="mt-8 mb-8">
+              <RevenueGrowth entity={selectedEntity} filters={filters} />
+            </div>
 
-        {/* Annual Comparison */}
-        <div className="mb-8">
-          <AnnualComparison entity={selectedEntity} />
-        </div>
+            {/* Annual Comparison */}
+            <div className="mb-8">
+              <AnnualComparison entity={selectedEntity} />
+            </div>
 
-        {/* Performance Sections */}
-        <div className="space-y-8 mb-8">
-          <MonthlyPerformance entity={selectedEntity} />
-          <WeeklyPerformance entity={selectedEntity} />
-          <WeeklyChart entity={selectedEntity} />
-        </div>
+            {/* Performance Sections */}
+            <div className="space-y-8 mb-8">
+              <MonthlyPerformance entity={selectedEntity} />
+              <WeeklyPerformance entity={selectedEntity} />
+              <WeeklyChart entity={selectedEntity} />
+            </div>
 
-        {/* Charts Section */}
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 lg:gap-8 mb-8">
-          <MonthlyTrendsChart entity={selectedEntity} />
-          <GeographicalChart entity={selectedEntity} />
-        </div>
+            {/* Charts Section */}
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 lg:gap-8 mb-8">
+              <MonthlyTrendsChart entity={selectedEntity} />
+              <GeographicalChart entity={selectedEntity} />
+            </div>
 
-        {/* Regional Performance Section */}
-        <div className="mb-8">
-          <RegionalPerformance entity={selectedEntity} />
-        </div>
+            {/* Regional Performance Section */}
+            <div className="mb-8">
+              <RegionalPerformance entity={selectedEntity} />
+            </div>
 
-        {/* Comparison Charts Section */}
-        <div className="mb-8">
-          <h2 className="text-xl font-bold text-foreground mb-6">Annual Comparisons</h2>
-          <div className="space-y-8">
-            <DepartmentComparisonChart entity={selectedEntity} />
-            <RegionComparisonChart entity={selectedEntity} />
-          </div>
-        </div>
+            {/* Comparison Charts Section */}
+            <div className="mb-8">
+              <h2 className="text-xl font-bold text-foreground mb-6">Annual Comparisons</h2>
+              <div className="space-y-8">
+                <DepartmentComparisonChart entity={selectedEntity} />
+                <RegionComparisonChart entity={selectedEntity} />
+              </div>
+            </div>
 
-        {/* Detailed Analytics Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 lg:gap-8">
-          <TopCitiesTable entity={selectedEntity} />
-          <TopPlansTable entity={selectedEntity} />
-          <QuickStatsSidebar entity={selectedEntity} />
-        </div>
+            {/* Detailed Analytics Section */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 lg:gap-8">
+              <TopCitiesTable entity={selectedEntity} />
+              <TopPlansTable entity={selectedEntity} />
+              <QuickStatsSidebar entity={selectedEntity} />
+            </div>
+          </>
+        )}
       </main>
 
       {/* Footer */}

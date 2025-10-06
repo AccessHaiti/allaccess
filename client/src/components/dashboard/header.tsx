@@ -15,6 +15,7 @@ const entityLabels = {
   alez: "Alèz (Active)",
   retails: "Retails (Active)",
   telehaiti: "Tele Haiti (Test)",
+  revenue: "Revenue (Active)",
 };
 
 export default function DashboardHeader({ 
@@ -65,6 +66,7 @@ export default function DashboardHeader({
                 <SelectItem value="alez">Alèz (Active)</SelectItem>
                 <SelectItem value="retails">Retails (Active)</SelectItem>
                 <SelectItem value="telehaiti">Tele Haiti (Test)</SelectItem>
+                <SelectItem value="revenue">Revenue (Active)</SelectItem>
               </SelectContent>
             </Select>
             
