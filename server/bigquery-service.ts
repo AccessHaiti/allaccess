@@ -1337,16 +1337,16 @@ export class BigQueryService {
         WITH monthly_metrics AS (
           SELECT 
             COUNT(DISTINCT account_id) as total_subscribers,
-            SUM(total_price) as total_revenue,
+            SUM(total_revenue) as total_rev,
             COUNT(DISTINCT CASE WHEN status = 'Active' THEN account_id END) as active_accounts
           FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
           WHERE trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 12 MONTH)
         )
         SELECT 
           total_subscribers,
-          total_revenue,
+          total_rev as total_revenue,
           active_accounts,
-          CASE WHEN total_subscribers > 0 THEN total_revenue / total_subscribers ELSE 0 END as arpu
+          CASE WHEN total_subscribers > 0 THEN total_rev / total_subscribers ELSE 0 END as arpu
         FROM monthly_metrics
       `;
 
@@ -1398,7 +1398,7 @@ export class BigQueryService {
         SELECT 
           FORMAT_DATE('%Y-%m', trans_date) as month,
           Brand,
-          SUM(total_price) as revenue,
+          SUM(total_revenue) as revenue,
           COUNT(DISTINCT account_id) as subscribers,
           COUNT(*) as transactions
         FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
@@ -1437,8 +1437,8 @@ export class BigQueryService {
           payment_type,
           tariff,
           COUNT(DISTINCT account_id) as subscribers,
-          SUM(total_price) as revenue,
-          AVG(total_price) as arpu
+          SUM(total_revenue) as revenue,
+          AVG(total_revenue) as arpu
         FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
         WHERE trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 6 MONTH)
           AND status = 'Active'
@@ -1476,8 +1476,8 @@ export class BigQueryService {
           trans_description as service,
           Brand,
           COUNT(DISTINCT account_id) as subscribers,
-          SUM(total_price) as revenue,
-          AVG(total_price) as arpu,
+          SUM(total_revenue) as revenue,
+          AVG(total_revenue) as arpu,
           COUNT(*) as transactions
         FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
         WHERE trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 6 MONTH)
