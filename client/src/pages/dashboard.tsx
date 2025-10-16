@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useLocation } from "wouter";
 import DashboardHeader from "@/components/dashboard/header";
 import FiltersBar from "@/components/dashboard/filters-bar";
 import KPIGrid from "@/components/dashboard/kpi-grid";
@@ -29,7 +30,19 @@ import { ChurnAnalysis } from "@/components/dashboard/churn-analysis";
 import type { Entity, Filters } from "@shared/schema";
 
 export default function Dashboard() {
+  const [location] = useLocation();
   const [selectedEntity, setSelectedEntity] = useState<Entity>("alez");
+  
+  useEffect(() => {
+    const path = location.replace('/', '');
+    if (path === 'billing') {
+      setSelectedEntity('revenue');
+    } else if (path === 'alez' || path === 'retails') {
+      setSelectedEntity(path as Entity);
+    } else if (path === '' || path === 'dashboard') {
+      setSelectedEntity('alez');
+    }
+  }, [location]);
   const [dateRange, setDateRange] = useState("Last 30 Days");
   const [filters, setFilters] = useState<Filters>({});
 

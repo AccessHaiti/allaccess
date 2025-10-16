@@ -12,6 +12,9 @@ function Router() {
     <Switch>
       <Route path="/" component={Dashboard} />
       <Route path="/dashboard" component={Dashboard} />
+      <Route path="/alez" component={Dashboard} />
+      <Route path="/billing" component={Dashboard} />
+      <Route path="/retails" component={Dashboard} />
       <Route path="/bigquery" component={BigQueryExplorerPage} />
       <Route component={NotFound} />
     </Switch>
