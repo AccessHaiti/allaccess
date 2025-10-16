@@ -2,10 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Calendar, TrendingUp, Users, DollarSign } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatCurrency, formatNumber } from "@/lib/formatters";
-import type { Entity } from "@shared/schema";
+import type { Entity, Filters } from "@shared/schema";
 
 interface AnnualComparisonProps {
   entity: Entity;
+  filters?: Filters;
 }
 
 interface YearlyData {
@@ -17,13 +18,32 @@ interface YearlyData {
   growth: number | null;
 }
 
-export default function AnnualComparison({ entity }: AnnualComparisonProps) {
+export default function AnnualComparison({ entity, filters = {} }: AnnualComparisonProps) {
+  const queryParams = new URLSearchParams();
+  if (filters.vendeur) queryParams.append('vendeur', filters.vendeur);
+  if (filters.plan) queryParams.append('plan', filters.plan);
+  if (filters.departement) queryParams.append('departement', filters.departement);
+  if (filters.ville) queryParams.append('ville', filters.ville);
+  const queryString = queryParams.toString();
+
   const { data: trends, isLoading: trendsLoading } = useQuery({
-    queryKey: ["/api/analytics", entity, "trends"],
+    queryKey: ["/api/analytics", entity, "trends", filters],
+    queryFn: async () => {
+      const url = `/api/analytics/${entity}/trends${queryString ? `?${queryString}` : ''}`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Failed to fetch trends');
+      return response.json();
+    }
   });
 
   const { data: metrics, isLoading: metricsLoading } = useQuery({
-    queryKey: ["/api/analytics", entity, "metrics"],
+    queryKey: ["/api/analytics", entity, "metrics", filters],
+    queryFn: async () => {
+      const url = `/api/analytics/${entity}/metrics${queryString ? `?${queryString}` : ''}`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Failed to fetch metrics');
+      return response.json();
+    }
   });
 
   const isLoading = trendsLoading || metricsLoading;
