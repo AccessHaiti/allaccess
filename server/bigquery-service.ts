@@ -199,7 +199,7 @@ export class BigQueryService {
       
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(close_date.value)) as month,
+          FORMAT_DATE('%Y-%m', close_date) as month,
           SUM(amount) as revenue,
           COUNT(*) as transactions,
           COUNT(DISTINCT account_name) as customers
@@ -287,7 +287,7 @@ export class BigQueryService {
       
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(close_date.value)) as month,
+          FORMAT_DATE('%Y-%m', close_date) as month,
           COUNT(DISTINCT account_name) as newCustomers,
           COUNT(*) as newTransactions,
           SUM(amount) as newCustomerRevenue,
@@ -455,7 +455,7 @@ export class BigQueryService {
     } else if (entity === 'retails') {
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(close_date.value)) as month,
+          FORMAT_DATE('%Y-%m', close_date) as month,
           city,
           department,
           SUM(amount) as revenue,
@@ -511,7 +511,7 @@ export class BigQueryService {
     } else if (entity === 'retails') {
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(close_date.value)) as month,
+          FORMAT_DATE('%Y-%m', close_date) as month,
           department,
           SUM(amount) as revenue,
           COUNT(*) as transactions,
@@ -568,7 +568,7 @@ export class BigQueryService {
       // First get city trends then we'll group them by region in the frontend
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(close_date.value)) as month,
+          FORMAT_DATE('%Y-%m', close_date) as month,
           city,
           department,
           SUM(amount) as revenue,
@@ -1317,7 +1317,7 @@ export class BigQueryService {
   // This caused person names to appear instead of telecom services
   // The correct implementation is at line 906
 
-  // Revenue Analytics Methods for billing_consolidated table
+  // Revenue Analytics Methods using revenue_summary table from htv_analytics dataset
   async getRevenueOverview(entity: string) {
     this.initializeBigQuery();
     
@@ -1334,35 +1334,15 @@ export class BigQueryService {
 
     try {
       const query = `
-        WITH billing_with_fx AS (
-          SELECT 
-            bc.account_id,
-            bc.status,
-            CASE 
-              WHEN bc.Brand = 'TH' THEN bc.subscriptions / fx.htg_per_usd
-              ELSE bc.subscriptions
-            END as subscriptions_usd
-          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` bc
-          LEFT JOIN \`${this.projectId}.billing_data_dataset.fx_rates_annual\` fx 
-            ON EXTRACT(YEAR FROM bc.trans_date) = fx.year
-          WHERE bc.trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 12 MONTH)
-        ),
-        monthly_metrics AS (
-          SELECT 
-            COUNT(DISTINCT account_id) as total_subscribers,
-            SUM(subscriptions_usd) as total_billing,
-            COUNT(DISTINCT CASE WHEN status = 'Active' THEN account_id END) as active_accounts
-          FROM billing_with_fx
-        )
         SELECT 
-          total_subscribers,
-          total_billing as total_revenue,
-          active_accounts,
-          CASE WHEN total_subscribers > 0 THEN total_billing / total_subscribers ELSE 0 END as arpu
-        FROM monthly_metrics
+          SUM(gross_revenue) as total_revenue,
+          SUM(total_subs) as total_subscribers,
+          AVG(gross_arpu) as avg_arpu
+        FROM \`${this.projectId}.htv_analytics.revenue_summary\`
+        WHERE date = (SELECT MAX(date) FROM \`${this.projectId}.htv_analytics.revenue_summary\`)
       `;
 
-      console.log('Fetching Revenue Overview...');
+      console.log('Fetching Revenue Overview from revenue_summary...');
       const [rows] = await this.bigquery!.query({ query });
       
       if (rows.length === 0) {
@@ -1380,9 +1360,9 @@ export class BigQueryService {
       return {
         totalMRR: parseFloat(data.total_revenue) || 0,
         totalSubscribers: parseInt(data.total_subscribers) || 0,
-        overallARPU: parseFloat(data.arpu) || 0,
+        overallARPU: parseFloat(data.avg_arpu) || 0,
         totalChurnRate: 0, // Will be calculated in churn analysis
-        activeSubscriptions: parseInt(data.active_accounts) || 0,
+        activeSubscriptions: parseInt(data.total_subscribers) || 0,
         totalRevenue: parseFloat(data.total_revenue) || 0
       };
     } catch (error) {
@@ -1408,25 +1388,18 @@ export class BigQueryService {
     try {
       const query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', bc.trans_date) as month,
-          bc.Brand,
-          SUM(
-            CASE 
-              WHEN bc.Brand = 'TH' THEN bc.subscriptions / fx.htg_per_usd
-              ELSE bc.subscriptions
-            END
-          ) as revenue,
-          COUNT(DISTINCT bc.account_id) as subscribers,
+          FORMAT_DATE('%Y-%m', date) as month,
+          entity as Brand,
+          SUM(gross_revenue) as revenue,
+          SUM(total_subs) as subscribers,
           COUNT(*) as transactions
-        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` bc
-        LEFT JOIN \`${this.projectId}.billing_data_dataset.fx_rates_annual\` fx 
-          ON EXTRACT(YEAR FROM bc.trans_date) = fx.year
-        WHERE bc.trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 12 MONTH)
-        GROUP BY month, bc.Brand
-        ORDER BY month ASC, bc.Brand
+        FROM \`${this.projectId}.htv_analytics.revenue_summary\`
+        WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL 12 MONTH)
+        GROUP BY month, entity
+        ORDER BY month ASC, entity
       `;
 
-      console.log('Fetching Revenue Trends...');
+      console.log('Fetching Revenue Trends from revenue_summary...');
       const [rows] = await this.bigquery!.query({ query });
       
       return rows.map(row => ({
@@ -1452,32 +1425,19 @@ export class BigQueryService {
     try {
       const query = `
         SELECT 
-          bc.Brand,
-          bc.payment_type,
-          bc.tariff,
-          COUNT(DISTINCT bc.account_id) as subscribers,
-          SUM(
-            CASE 
-              WHEN bc.Brand = 'TH' THEN bc.subscriptions / fx.htg_per_usd
-              ELSE bc.subscriptions
-            END
-          ) as revenue,
-          AVG(
-            CASE 
-              WHEN bc.Brand = 'TH' THEN bc.subscriptions / fx.htg_per_usd
-              ELSE bc.subscriptions
-            END
-          ) as arpu
-        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` bc
-        LEFT JOIN \`${this.projectId}.billing_data_dataset.fx_rates_annual\` fx 
-          ON EXTRACT(YEAR FROM bc.trans_date) = fx.year
-        WHERE bc.trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 6 MONTH)
-          AND bc.status = 'Active'
-        GROUP BY bc.Brand, bc.payment_type, bc.tariff
+          entity as Brand,
+          'Postpaid' as payment_type,
+          'All' as tariff,
+          CAST(AVG(total_subs) AS INT64) as subscribers,
+          AVG(gross_revenue) as revenue,
+          AVG(gross_arpu) as arpu
+        FROM \`${this.projectId}.htv_analytics.revenue_summary\`
+        WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL 6 MONTH)
+        GROUP BY entity
         ORDER BY revenue DESC
       `;
 
-      console.log('Fetching Revenue by Entity...');
+      console.log('Fetching Revenue by Entity from revenue_summary...');
       const [rows] = await this.bigquery!.query({ query });
       
       return rows.map(row => ({
@@ -1504,33 +1464,21 @@ export class BigQueryService {
     try {
       const query = `
         SELECT 
-          bc.trans_description as service,
-          bc.Brand,
-          COUNT(DISTINCT bc.account_id) as subscribers,
-          SUM(
-            CASE 
-              WHEN bc.Brand = 'TH' THEN bc.subscriptions / fx.htg_per_usd
-              ELSE bc.subscriptions
-            END
-          ) as revenue,
-          AVG(
-            CASE 
-              WHEN bc.Brand = 'TH' THEN bc.subscriptions / fx.htg_per_usd
-              ELSE bc.subscriptions
-            END
-          ) as arpu,
+          service_name as service,
+          entity as Brand,
+          CAST(AVG(subs) AS INT64) as subscribers,
+          AVG(revenue) as revenue,
+          AVG(arpu) as arpu,
           COUNT(*) as transactions
-        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` bc
-        LEFT JOIN \`${this.projectId}.billing_data_dataset.fx_rates_annual\` fx 
-          ON EXTRACT(YEAR FROM bc.trans_date) = fx.year
-        WHERE bc.trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 6 MONTH)
-          AND bc.status = 'Active'
-        GROUP BY service, bc.Brand
+        FROM \`${this.projectId}.htv_analytics.subscriber_weekly\`
+        WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL 6 MONTH)
+          AND service_name IS NOT NULL
+        GROUP BY service, entity
         ORDER BY revenue DESC
         LIMIT 50
       `;
 
-      console.log('Fetching Revenue by Service...');
+      console.log('Fetching Revenue by Service from subscriber_weekly...');
       const [rows] = await this.bigquery!.query({ query });
       
       return rows.map(row => ({
@@ -1556,39 +1504,20 @@ export class BigQueryService {
 
     try {
       const query = `
-        WITH yearly_data AS (
-          SELECT 
-            EXTRACT(YEAR FROM bc.trans_date) as year,
-            bc.Brand,
-            COUNT(DISTINCT bc.account_id) as total_subscribers,
-            COUNT(DISTINCT CASE WHEN bc.status = 'Active' THEN bc.account_id END) as active_subscribers,
-            SUM(
-              CASE 
-                WHEN bc.Brand = 'TH' THEN bc.subscriptions / fx.htg_per_usd
-                ELSE bc.subscriptions
-              END
-            ) as total_billing
-          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` bc
-          LEFT JOIN \`${this.projectId}.billing_data_dataset.fx_rates_annual\` fx 
-            ON EXTRACT(YEAR FROM bc.trans_date) = fx.year
-          WHERE EXTRACT(YEAR FROM bc.trans_date) >= 2020
-          GROUP BY year, bc.Brand
-        )
         SELECT 
-          year,
-          Brand,
-          total_subscribers,
-          active_subscribers,
-          total_billing,
-          CASE WHEN total_subscribers > 0 
-            THEN total_billing / total_subscribers 
-            ELSE 0 
-          END as arpu
-        FROM yearly_data
-        ORDER BY year ASC, Brand
+          EXTRACT(YEAR FROM date) as year,
+          entity as Brand,
+          CAST(AVG(total_subs) AS INT64) as total_subscribers,
+          CAST(AVG(total_subs) AS INT64) as active_subscribers,
+          SUM(gross_revenue) as total_billing,
+          AVG(gross_arpu) as arpu
+        FROM \`${this.projectId}.htv_analytics.revenue_summary\`
+        WHERE EXTRACT(YEAR FROM date) >= 2020
+        GROUP BY year, entity
+        ORDER BY year ASC, entity
       `;
 
-      console.log('Fetching Year-over-Year Comparison...');
+      console.log('Fetching Year-over-Year Comparison from revenue_summary...');
       const [rows] = await this.bigquery!.query({ query });
       
       return rows.map(row => ({
@@ -1663,123 +1592,63 @@ export class BigQueryService {
     }
 
     try {
-      // Calculate churn: customers who were active last month but not this month
+      // Use subscriber_weekly data for churn analysis (month-end data only)
       const churnQuery = `
-        WITH previous_month AS (
-          SELECT DISTINCT account_id
-          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
-          WHERE DATE_TRUNC(trans_date, MONTH) = DATE_TRUNC(DATE_SUB(CURRENT_DATE(), INTERVAL 1 MONTH), MONTH)
-            AND status = 'Active'
-        ),
-        current_month AS (
-          SELECT DISTINCT account_id
-          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
-          WHERE DATE_TRUNC(trans_date, MONTH) = DATE_TRUNC(CURRENT_DATE(), MONTH)
-            AND status = 'Active'
-        ),
-        churned_customers AS (
-          SELECT pm.account_id
-          FROM previous_month pm
-          LEFT JOIN current_month cm ON pm.account_id = cm.account_id
-          WHERE cm.account_id IS NULL
-        ),
-        new_customers AS (
-          SELECT cm.account_id
-          FROM current_month cm
-          LEFT JOIN previous_month pm ON cm.account_id = pm.account_id
-          WHERE pm.account_id IS NULL
+        WITH latest_month_end AS (
+          SELECT 
+            entity,
+            SUM(churn_count) as total_churned,
+            AVG(churn_pct) as avg_churn_pct,
+            SUM(installs) as total_installs,
+            SUM(subs_end) as total_subs_end,
+            SUM(subs_start) as total_subs_start
+          FROM \`${this.projectId}.htv_analytics.subscriber_weekly\`
+          WHERE date = (SELECT MAX(date) FROM \`${this.projectId}.htv_analytics.subscriber_weekly\` WHERE is_month_end = true)
+            AND is_month_end = true
+          GROUP BY entity
         )
         SELECT 
-          (SELECT COUNT(*) FROM previous_month) as prev_month_active,
-          (SELECT COUNT(*) FROM current_month) as curr_month_active,
-          (SELECT COUNT(*) FROM churned_customers) as lost_customers,
-          (SELECT COUNT(*) FROM new_customers) as new_customers,
-          CASE 
-            WHEN (SELECT COUNT(*) FROM previous_month) > 0 
-            THEN ((SELECT COUNT(*) FROM churned_customers) * 100.0 / (SELECT COUNT(*) FROM previous_month))
-            ELSE 0 
-          END as churn_rate
+          SUM(total_churned) as total_churned,
+          AVG(avg_churn_pct) as churn_rate,
+          SUM(total_installs) as new_customers,
+          SUM(total_subs_end) as curr_month_active,
+          SUM(total_subs_start) as prev_month_active
+        FROM latest_month_end
       `;
 
       const [churnRows] = await this.bigquery!.query({ query: churnQuery });
       const churnData = churnRows.length > 0 ? churnRows[0] : null;
 
-      // Churn by brand
+      // Churn by entity/brand
       const brandChurnQuery = `
-        WITH previous_month AS (
-          SELECT DISTINCT Brand, account_id
-          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
-          WHERE DATE_TRUNC(trans_date, MONTH) = DATE_TRUNC(DATE_SUB(CURRENT_DATE(), INTERVAL 1 MONTH), MONTH)
-            AND status = 'Active'
-        ),
-        current_month AS (
-          SELECT DISTINCT Brand, account_id
-          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
-          WHERE DATE_TRUNC(trans_date, MONTH) = DATE_TRUNC(CURRENT_DATE(), MONTH)
-            AND status = 'Active'
-        ),
-        brand_metrics AS (
-          SELECT 
-            pm.Brand,
-            COUNT(DISTINCT pm.account_id) as prev_active,
-            COUNT(DISTINCT cm.account_id) as curr_active,
-            COUNT(DISTINCT CASE WHEN cm.account_id IS NULL THEN pm.account_id END) as churned
-          FROM previous_month pm
-          LEFT JOIN current_month cm ON pm.account_id = cm.account_id AND pm.Brand = cm.Brand
-          GROUP BY pm.Brand
-        )
         SELECT 
-          Brand,
-          prev_active,
-          curr_active,
-          churned,
-          CASE WHEN prev_active > 0 
-            THEN (churned * 100.0 / prev_active) 
-            ELSE 0 
-          END as churn_rate
-        FROM brand_metrics
+          entity as Brand,
+          SUM(subs_start) as prev_active,
+          SUM(subs_end) as curr_active,
+          SUM(churn_count) as churned,
+          AVG(churn_pct) as churn_rate
+        FROM \`${this.projectId}.htv_analytics.subscriber_weekly\`
+        WHERE date = (SELECT MAX(date) FROM \`${this.projectId}.htv_analytics.subscriber_weekly\` WHERE is_month_end = true)
+          AND is_month_end = true
+        GROUP BY entity
         ORDER BY churn_rate DESC
       `;
 
       const [brandRows] = await this.bigquery!.query({ query: brandChurnQuery });
 
-      // Monthly churn trend (last 12 months)
+      // Monthly churn trend (last 12 months, month-end data only)
       const trendQuery = `
-        WITH monthly_data AS (
-          SELECT 
-            FORMAT_DATE('%Y-%m', trans_date) as month,
-            DATE_TRUNC(trans_date, MONTH) as month_date,
-            account_id,
-            status
-          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
-          WHERE trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 13 MONTH)
-        ),
-        monthly_active AS (
-          SELECT 
-            month,
-            month_date,
-            COUNT(DISTINCT account_id) as active_count
-          FROM monthly_data
-          WHERE status = 'Active'
-          GROUP BY month, month_date
-        ),
-        churn_calc AS (
-          SELECT 
-            curr.month,
-            curr.active_count as current_active,
-            LAG(curr.active_count) OVER (ORDER BY curr.month_date) as prev_active,
-            (LAG(curr.active_count) OVER (ORDER BY curr.month_date) - curr.active_count) as lost_customers,
-            CASE 
-              WHEN LAG(curr.active_count) OVER (ORDER BY curr.month_date) > 0
-              THEN ((LAG(curr.active_count) OVER (ORDER BY curr.month_date) - curr.active_count) * 100.0 / LAG(curr.active_count) OVER (ORDER BY curr.month_date))
-              ELSE 0
-            END as churn_rate
-          FROM monthly_active curr
-        )
-        SELECT * 
-        FROM churn_calc
-        WHERE prev_active IS NOT NULL
-        ORDER BY month ASC
+        SELECT 
+          FORMAT_DATE('%Y-%m', date) as month,
+          SUM(subs_end) as current_active,
+          SUM(subs_start) as prev_active,
+          SUM(churn_count) as lost_customers,
+          AVG(churn_pct) as churn_rate
+        FROM \`${this.projectId}.htv_analytics.subscriber_weekly\`
+        WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL 12 MONTH)
+          AND is_month_end = true
+        GROUP BY month, date
+        ORDER BY date ASC
         LIMIT 12
       `;
 
@@ -1788,7 +1657,7 @@ export class BigQueryService {
       return {
         overallChurnRate: churnData ? parseFloat(churnData.churn_rate) || 0 : 0,
         newCustomers: churnData ? parseInt(churnData.new_customers) || 0 : 0,
-        lostCustomers: churnData ? parseInt(churnData.lost_customers) || 0 : 0,
+        lostCustomers: churnData ? parseInt(churnData.total_churned) || 0 : 0,
         activeCustomers: churnData ? parseInt(churnData.curr_month_active) || 0 : 0,
         previousMonthActive: churnData ? parseInt(churnData.prev_month_active) || 0 : 0,
         churnByBrand: brandRows.map(row => ({
