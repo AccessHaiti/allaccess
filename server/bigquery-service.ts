@@ -199,10 +199,10 @@ export class BigQueryService {
       
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(date)) as month,
+          FORMAT_DATE('%Y-%m', DATE(close_date.value)) as month,
           SUM(amount) as revenue,
           COUNT(*) as transactions,
-          COUNT(DISTINCT name) as customers
+          COUNT(DISTINCT account_name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
         GROUP BY month
@@ -287,12 +287,12 @@ export class BigQueryService {
       
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(date)) as month,
-          COUNT(DISTINCT customer_id) as newCustomers,
+          FORMAT_DATE('%Y-%m', DATE(close_date.value)) as month,
+          COUNT(DISTINCT account_name) as newCustomers,
           COUNT(*) as newTransactions,
           SUM(amount) as newCustomerRevenue,
-          ROUND(COUNT(DISTINCT customer_id) * 100.0 / (
-            SELECT COUNT(DISTINCT customer_id) 
+          ROUND(COUNT(DISTINCT account_name) * 100.0 / (
+            SELECT COUNT(DISTINCT account_name) 
             FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
           ), 1) as percentageOfTotal
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
@@ -401,7 +401,7 @@ export class BigQueryService {
           product_category as plan,
           SUM(amount) as revenue,
           COUNT(*) as transactions,
-          COUNT(DISTINCT customer_id) as customers,
+          COUNT(DISTINCT account_name) as customers,
           AVG(amount) as arpu
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE product_category IS NOT NULL 
@@ -455,12 +455,12 @@ export class BigQueryService {
     } else if (entity === 'retails') {
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(date)) as month,
+          FORMAT_DATE('%Y-%m', DATE(close_date.value)) as month,
           city,
           department,
           SUM(amount) as revenue,
           COUNT(*) as transactions,
-          COUNT(DISTINCT name) as customers
+          COUNT(DISTINCT account_name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         GROUP BY month, city, department
         ORDER BY month ASC, revenue DESC
@@ -511,11 +511,11 @@ export class BigQueryService {
     } else if (entity === 'retails') {
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(date)) as month,
+          FORMAT_DATE('%Y-%m', DATE(close_date.value)) as month,
           department,
           SUM(amount) as revenue,
           COUNT(*) as transactions,
-          COUNT(DISTINCT name) as customers
+          COUNT(DISTINCT account_name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         GROUP BY month, department
         ORDER BY month ASC, revenue DESC
@@ -568,12 +568,12 @@ export class BigQueryService {
       // First get city trends then we'll group them by region in the frontend
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', DATE(date)) as month,
+          FORMAT_DATE('%Y-%m', DATE(close_date.value)) as month,
           city,
           department,
           SUM(amount) as revenue,
           COUNT(*) as transactions,
-          COUNT(DISTINCT name) as customers
+          COUNT(DISTINCT account_name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         GROUP BY month, city, department
         ORDER BY month ASC, revenue DESC
