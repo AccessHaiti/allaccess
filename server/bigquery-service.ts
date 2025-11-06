@@ -150,6 +150,38 @@ export class BigQueryService {
     }
   }
 
+  // Helper function to get date filter condition
+  private getDateFilterCondition(periode: string, dateColumn: string): string {
+    if (!periode || periode === 'All time') {
+      return '';
+    }
+    
+    const now = new Date();
+    let condition = '';
+    
+    switch (periode) {
+      case 'Today':
+        condition = `${dateColumn} = CURRENT_DATE()`;
+        break;
+      case 'This week':
+        condition = `${dateColumn} >= DATE_SUB(CURRENT_DATE(), INTERVAL EXTRACT(DAYOFWEEK FROM CURRENT_DATE()) - 1 DAY) AND ${dateColumn} <= CURRENT_DATE()`;
+        break;
+      case 'This month':
+        condition = `${dateColumn} >= DATE_TRUNC(CURRENT_DATE(), MONTH) AND ${dateColumn} <= CURRENT_DATE()`;
+        break;
+      case 'This quarter':
+        condition = `${dateColumn} >= DATE_TRUNC(CURRENT_DATE(), QUARTER) AND ${dateColumn} <= CURRENT_DATE()`;
+        break;
+      case 'This year':
+        condition = `${dateColumn} >= DATE_TRUNC(CURRENT_DATE(), YEAR) AND ${dateColumn} <= CURRENT_DATE()`;
+        break;
+      default:
+        condition = '';
+    }
+    
+    return condition;
+  }
+
   async getAnalyticsTrends(entity: string, filters: any = {}) {
     this.initializeBigQuery();
     
@@ -170,6 +202,12 @@ export class BigQueryService {
       }
       if (filters.ville) {
         whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      // Add date filter
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)');
+      if (dateFilter) {
+        whereConditions.push(dateFilter);
       }
       
       query = `
@@ -195,6 +233,12 @@ export class BigQueryService {
       }
       if (filters.ville) {
         whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      // Add date filter
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date');
+      if (dateFilter) {
+        whereConditions.push(dateFilter);
       }
       
       query = `
@@ -253,6 +297,12 @@ export class BigQueryService {
         whereConditions.push(`city = '${filters.ville}'`);
       }
       
+      // Add date filter
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)');
+      if (dateFilter) {
+        whereConditions.push(dateFilter);
+      }
+      
       // Use sales_alez table for new sales data
       query = `
         SELECT 
@@ -283,6 +333,12 @@ export class BigQueryService {
       }
       if (filters.ville) {
         whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      // Add date filter
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date');
+      if (dateFilter) {
+        whereConditions.push(dateFilter);
       }
       
       query = `
