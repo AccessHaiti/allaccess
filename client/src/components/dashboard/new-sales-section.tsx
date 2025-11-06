@@ -129,9 +129,12 @@ export default function NewSalesSection({ entity, filters }: NewSalesSectionProp
     });
   }
 
-  // Prepare chart data (filter out 2022 data and keep 2023 to present)
+  // Prepare chart data (keep only 2023 to present)
   const chartData = newCustomersArray
-    .filter(data => !data.month.startsWith('2022')) // Remove 2022 data
+    .filter(data => {
+      const year = parseInt(data.month.split('-')[0]);
+      return year >= 2023;
+    })
     .map((data: any) => {
       const date = new Date(data.month + "-01");
       const monthName = date.toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
