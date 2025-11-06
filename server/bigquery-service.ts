@@ -79,6 +79,12 @@ export class BigQueryService {
         whereConditions.push(`city = '${filters.ville}'`);
       }
       
+      // Add date filter
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)');
+      if (dateFilter) {
+        whereConditions.push(dateFilter);
+      }
+      
       query = `
         SELECT 
           COUNT(*) as totalTransactions,
@@ -100,6 +106,12 @@ export class BigQueryService {
       }
       if (filters.ville) {
         whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      // Add date filter
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date');
+      if (dateFilter) {
+        whereConditions.push(dateFilter);
       }
       
       query = `
