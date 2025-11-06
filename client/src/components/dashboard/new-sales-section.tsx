@@ -129,9 +129,8 @@ export default function NewSalesSection({ entity, filters }: NewSalesSectionProp
     });
   }
 
-  // Prepare chart data (filter out 2022 data and keep 2023 to present)
+  // Prepare chart data - show all historical data from 2018 onwards
   const chartData = newCustomersArray
-    .filter(data => !data.month.startsWith('2022')) // Remove 2022 data
     .map((data: any) => {
       const date = new Date(data.month + "-01");
       const monthName = date.toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
@@ -244,7 +243,7 @@ export default function NewSalesSection({ entity, filters }: NewSalesSectionProp
         {/* New Customers and Revenue Chart */}
         <div className="mt-6">
           <h4 className="text-lg font-semibold text-foreground mb-4">
-            Evolution: New Customers, Percentage & New Sales (2023 to present)
+            Evolution: New Customers, Percentage & New Sales (Historical Data)
           </h4>
           <div className="mb-4 p-3 bg-muted/50 rounded-lg">
             <p className="text-sm text-muted-foreground">
