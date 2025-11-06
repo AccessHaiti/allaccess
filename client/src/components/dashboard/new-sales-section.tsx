@@ -136,8 +136,11 @@ export default function NewSalesSection({ entity, filters }: NewSalesSectionProp
       return year >= 2023;
     })
     .map((data: any) => {
-      const date = new Date(data.month + "-01");
-      const monthName = date.toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
+      // Parse year and month directly to avoid date shifting issues
+      const [year, month] = data.month.split('-');
+      const monthNames = ["jan", "fév", "mar", "avr", "mai", "juin", "juil", "aoû", "sep", "oct", "nov", "déc"];
+      const monthIndex = parseInt(month) - 1; // Convert to 0-indexed
+      const monthName = `${monthNames[monthIndex]} ${year}`;
       
       return {
         month: monthName,
