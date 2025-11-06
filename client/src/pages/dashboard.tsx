@@ -157,7 +157,7 @@ export default function Dashboard() {
 
             {/* Annual Comparison */}
             <div className="mb-8">
-              <AnnualComparison entity={selectedEntity} filters={filters} />
+              <AnnualComparison entity={selectedEntity} />
             </div>
 
             {/* Performance Sections */}
