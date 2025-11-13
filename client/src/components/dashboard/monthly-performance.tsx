@@ -6,6 +6,7 @@ import type { Entity } from "@shared/schema";
 
 interface MonthlyPerformanceProps {
   entity: Entity;
+  filters?: any;
 }
 
 interface PerformanceMetric {
@@ -16,11 +17,21 @@ interface PerformanceMetric {
   icon: string;
 }
 
-export default function MonthlyPerformance({ entity }: MonthlyPerformanceProps) {
+export default function MonthlyPerformance({ entity, filters }: MonthlyPerformanceProps) {
+  const queryParams = new URLSearchParams();
+  if (filters?.vendeur) queryParams.set('vendeur', filters.vendeur);
+  if (filters?.plan) queryParams.set('plan', filters.plan);
+  if (filters?.departement) queryParams.set('departement', filters.departement);
+  if (filters?.ville) queryParams.set('ville', filters.ville);
+  if (filters?.periode) queryParams.set('periode', filters.periode);
+  
+  const queryString = queryParams.toString();
+  const mtdUrl = `/api/analytics/${entity}/mtd-performance${queryString ? '?' + queryString : ''}`;
+
   const { data: mtdData, isLoading, error } = useQuery({
-    queryKey: ["/api/analytics", entity, "mtd-performance"],
+    queryKey: [mtdUrl, filters],
     queryFn: async () => {
-      const response = await fetch(`/api/analytics/${entity}/mtd-performance`);
+      const response = await fetch(mtdUrl);
       if (!response.ok) {
         throw new Error('Failed to fetch MTD data');
       }

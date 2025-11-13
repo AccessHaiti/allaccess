@@ -128,7 +128,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/analytics/:entity/geographical", async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
-      const geoData = await storage.getGeographicalData(entity);
+      const filters = req.query; // Get filters from query parameters
+      const geoData = await storage.getGeographicalData(entity, filters);
       res.json(geoData);
     } catch (error) {
       res.status(400).json({ error: "Invalid entity or failed to fetch geographical data" });
@@ -177,7 +178,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/analytics/:entity/plans", async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
-      const planData = await storage.getPlanData(entity);
+      const filters = req.query; // Get filters from query parameters
+      const planData = await storage.getPlanData(entity, filters);
       res.json(planData);
     } catch (error) {
       res.status(400).json({ error: "Invalid entity or failed to fetch plan data" });
@@ -199,7 +201,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/analytics/:entity/department-trends", async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
-      const data = await storage.getDepartmentTrends(entity);
+      const filters = req.query; // Get filters from query parameters
+      const data = await storage.getDepartmentTrends(entity, filters);
       res.json(data);
     } catch (error) {
       res.status(400).json({ error: "Invalid entity or failed to fetch department trends data" });
@@ -210,7 +213,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/analytics/:entity/region-trends", async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
-      const data = await storage.getRegionTrends(entity);
+      const filters = req.query; // Get filters from query parameters
+      const data = await storage.getRegionTrends(entity, filters);
       res.json(data);
     } catch (error) {
       res.status(400).json({ error: "Invalid entity or failed to fetch region trends data" });

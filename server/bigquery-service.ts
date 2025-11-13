@@ -392,12 +392,34 @@ export class BigQueryService {
     }
   }
 
-  async getGeographicalData(entity: string) {
+  async getGeographicalData(entity: string, filters: any = {}) {
     this.initializeBigQuery();
     
     let query: string;
     
     if (entity === 'alez') {
+      let whereConditions = ["status = 'Active'"];
+      
+      // Add filter conditions
+      if (filters.vendeur) {
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`service_plan = '${filters.plan}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`departement = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      // Add date filter
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)');
+      if (dateFilter) {
+        whereConditions.push(dateFilter);
+      }
+      
       query = `
         SELECT 
           city,
@@ -405,11 +427,30 @@ export class BigQueryService {
           SUM(total) as revenue,
           COUNT(*) as transactions
         FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
-        WHERE status = 'Active'
+        WHERE ${whereConditions.join(' AND ')}
         GROUP BY city, departement
         ORDER BY revenue DESC
       `;
     } else if (entity === 'retails') {
+      let whereConditions = ["TRUE"];
+      
+      // Add filter conditions
+      if (filters.vendeur) {
+        whereConditions.push(`salesperson = '${filters.vendeur}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`department = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      // Add date filter
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date');
+      if (dateFilter) {
+        whereConditions.push(dateFilter);
+      }
+      
       query = `
         SELECT 
           city,
@@ -417,6 +458,7 @@ export class BigQueryService {
           SUM(amount) as revenue,
           COUNT(*) as transactions
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE ${whereConditions.join(' AND ')}
         GROUP BY city, department
         ORDER BY revenue DESC
       `;
@@ -443,12 +485,38 @@ export class BigQueryService {
     }
   }
 
-  async getPlanData(entity: string) {
+  async getPlanData(entity: string, filters: any = {}) {
     this.initializeBigQuery();
     
     let query: string;
     
     if (entity === 'alez') {
+      let whereConditions = [
+        "status = 'Active'",
+        "service_plan IS NOT NULL",
+        "service_plan != ''"
+      ];
+      
+      // Add filter conditions
+      if (filters.vendeur) {
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`service_plan = '${filters.plan}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`departement = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      // Add date filter
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)');
+      if (dateFilter) {
+        whereConditions.push(dateFilter);
+      }
+      
       query = `
         SELECT 
           service_plan as plan,
@@ -457,13 +525,33 @@ export class BigQueryService {
           COUNT(DISTINCT account_id) as customers,
           AVG(total) as arpu
         FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
-        WHERE status = 'Active'
-          AND service_plan IS NOT NULL 
-          AND service_plan != ''
+        WHERE ${whereConditions.join(' AND ')}
         GROUP BY service_plan
         ORDER BY revenue DESC
       `;
     } else if (entity === 'retails') {
+      let whereConditions = [
+        "product_category IS NOT NULL",
+        "product_category != ''"
+      ];
+      
+      // Add filter conditions
+      if (filters.vendeur) {
+        whereConditions.push(`salesperson = '${filters.vendeur}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`department = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      // Add date filter
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date');
+      if (dateFilter) {
+        whereConditions.push(dateFilter);
+      }
+      
       query = `
         SELECT 
           product_category as plan,
@@ -472,8 +560,7 @@ export class BigQueryService {
           COUNT(DISTINCT account_name) as customers,
           AVG(amount) as arpu
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-        WHERE product_category IS NOT NULL 
-          AND product_category != ''
+        WHERE ${whereConditions.join(' AND ')}
         GROUP BY product_category
         ORDER BY revenue DESC
       `;
@@ -558,12 +645,34 @@ export class BigQueryService {
     }
   }
 
-  async getDepartmentTrends(entity: string) {
+  async getDepartmentTrends(entity: string, filters: any = {}) {
     this.initializeBigQuery();
     
     let query: string;
     
     if (entity === 'alez') {
+      let whereConditions = ["status = 'Active'"];
+      
+      // Add filter conditions
+      if (filters.vendeur) {
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`service_plan = '${filters.plan}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`departement = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      // Add date filter
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)');
+      if (dateFilter) {
+        whereConditions.push(dateFilter);
+      }
+      
       query = `
         SELECT 
           FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
@@ -572,11 +681,30 @@ export class BigQueryService {
           COUNT(*) as transactions,
           COUNT(DISTINCT account_id) as customers
         FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
-        WHERE status = 'Active'
+        WHERE ${whereConditions.join(' AND ')}
         GROUP BY month, departement
         ORDER BY month ASC, revenue DESC
       `;
     } else if (entity === 'retails') {
+      let whereConditions = ["TRUE"];
+      
+      // Add filter conditions
+      if (filters.vendeur) {
+        whereConditions.push(`salesperson = '${filters.vendeur}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`department = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      // Add date filter
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date');
+      if (dateFilter) {
+        whereConditions.push(dateFilter);
+      }
+      
       query = `
         SELECT 
           FORMAT_DATE('%Y-%m', close_date) as month,
@@ -585,6 +713,7 @@ export class BigQueryService {
           COUNT(*) as transactions,
           COUNT(DISTINCT account_name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE ${whereConditions.join(' AND ')}
         GROUP BY month, department
         ORDER BY month ASC, revenue DESC
       `;
@@ -612,12 +741,34 @@ export class BigQueryService {
     }
   }
 
-  async getRegionTrends(entity: string) {
+  async getRegionTrends(entity: string, filters: any = {}) {
     this.initializeBigQuery();
     
     let query: string;
     
     if (entity === 'alez') {
+      let whereConditions = ["status = 'Active'"];
+      
+      // Add filter conditions
+      if (filters.vendeur) {
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`service_plan = '${filters.plan}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`departement = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      // Add date filter
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)');
+      if (dateFilter) {
+        whereConditions.push(dateFilter);
+      }
+      
       // First get city trends then we'll group them by region in the frontend
       query = `
         SELECT 
@@ -628,11 +779,30 @@ export class BigQueryService {
           COUNT(*) as transactions,
           COUNT(DISTINCT account_id) as customers
         FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
-        WHERE status = 'Active'
+        WHERE ${whereConditions.join(' AND ')}
         GROUP BY month, city, departement
         ORDER BY month ASC, revenue DESC
       `;
     } else if (entity === 'retails') {
+      let whereConditions = ["TRUE"];
+      
+      // Add filter conditions
+      if (filters.vendeur) {
+        whereConditions.push(`salesperson = '${filters.vendeur}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`department = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      // Add date filter
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date');
+      if (dateFilter) {
+        whereConditions.push(dateFilter);
+      }
+      
       // First get city trends then we'll group them by region in the frontend
       query = `
         SELECT 
@@ -643,6 +813,7 @@ export class BigQueryService {
           COUNT(*) as transactions,
           COUNT(DISTINCT account_name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE ${whereConditions.join(' AND ')}
         GROUP BY month, city, department
         ORDER BY month ASC, revenue DESC
       `;

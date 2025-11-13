@@ -8,6 +8,7 @@ import type { Entity } from "@shared/schema";
 
 interface DepartmentComparisonChartProps {
   entity: Entity;
+  filters?: any;
 }
 
 // Color palette for different departments
@@ -22,12 +23,23 @@ const departmentColors = [
   "hsl(321 44% 52%)", // Pink - Grand'Anse
 ];
 
-export default function DepartmentComparisonChart({ entity }: DepartmentComparisonChartProps) {
+export default function DepartmentComparisonChart({ entity, filters }: DepartmentComparisonChartProps) {
   const { toast } = useToast();
   const isMobile = useIsMobile();
   
+  const queryParams = new URLSearchParams();
+  if (filters?.vendeur) queryParams.set('vendeur', filters.vendeur);
+  if (filters?.plan) queryParams.set('plan', filters.plan);
+  if (filters?.departement) queryParams.set('departement', filters.departement);
+  if (filters?.ville) queryParams.set('ville', filters.ville);
+  if (filters?.periode) queryParams.set('periode', filters.periode);
+  
+  const queryString = queryParams.toString();
+  const departmentTrendsUrl = `/api/analytics/${entity}/department-trends${queryString ? '?' + queryString : ''}`;
+  
   const { data: departmentTrendsData, isLoading } = useQuery({
-    queryKey: ["/api/analytics", entity, "department-trends"],
+    queryKey: [departmentTrendsUrl, filters],
+    queryFn: () => fetch(departmentTrendsUrl).then(res => res.json()),
   });
 
   if (isLoading) {

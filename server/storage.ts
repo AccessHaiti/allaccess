@@ -8,10 +8,10 @@ export interface IStorage {
   getCompleteMetrics(entity: Entity, filters?: any): Promise<AnalyticsMetrics>;
   getMonthlyTrends(entity: Entity, filters?: any): Promise<MonthlyTrend[]>;
   getGeographicalData(entity: Entity, filters?: any): Promise<GeographicalData[]>;
-  getPlanData(entity: Entity): Promise<any[]>;
+  getPlanData(entity: Entity, filters?: any): Promise<any[]>;
   getCityTrends(entity: Entity): Promise<any[]>;
-  getDepartmentTrends(entity: Entity): Promise<any[]>;
-  getRegionTrends(entity: Entity): Promise<any[]>;
+  getDepartmentTrends(entity: Entity, filters?: any): Promise<any[]>;
+  getRegionTrends(entity: Entity, filters?: any): Promise<any[]>;
   // BigQuery Authentication
   validateBigQueryAdmin(username: string, password: string): Promise<boolean>;
 }
@@ -141,7 +141,7 @@ export class MemStorage implements IStorage {
     return baseGeoData[entity];
   }
 
-  async getPlanData(entity: Entity): Promise<any[]> {
+  async getPlanData(entity: Entity, filters?: any): Promise<any[]> {
     // Mock plan performance data for development
     const basePlanData = {
       alez: [
@@ -177,7 +177,7 @@ export class MemStorage implements IStorage {
     ];
   }
 
-  async getDepartmentTrends(entity: Entity): Promise<any[]> {
+  async getDepartmentTrends(entity: Entity, filters?: any): Promise<any[]> {
     // Mock monthly data by department for development
     return [
       { month: "2024-01", department: "Ouest", revenue: 145000, transactions: 523, customers: 289 },
@@ -187,7 +187,7 @@ export class MemStorage implements IStorage {
     ];
   }
 
-  async getRegionTrends(entity: Entity): Promise<any[]> {
+  async getRegionTrends(entity: Entity, filters?: any): Promise<any[]> {
     // Mock monthly data by city (will be grouped into regions in frontend)
     return [
       { month: "2024-01", city: "Jacmel", department: "Sud-Est", revenue: 67000, transactions: 234, customers: 145 },

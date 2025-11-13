@@ -177,41 +177,41 @@ export default function Dashboard() {
 
             {/* Annual Comparison */}
             <div className="mb-8">
-              <AnnualComparison entity={selectedEntity} />
+              <AnnualComparison entity={selectedEntity} filters={filters} />
             </div>
 
             {/* Performance Sections */}
             <div className="space-y-8 mb-8">
-              <MonthlyPerformance entity={selectedEntity} />
-              <WeeklyPerformance entity={selectedEntity} />
-              <WeeklyChart entity={selectedEntity} />
+              <MonthlyPerformance entity={selectedEntity} filters={filters} />
+              <WeeklyPerformance entity={selectedEntity} filters={filters} />
+              <WeeklyChart entity={selectedEntity} filters={filters} />
             </div>
 
             {/* Charts Section */}
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 lg:gap-8 mb-8">
               <MonthlyTrendsChart entity={selectedEntity} filters={filters} activeFiltersLabel={activeFiltersLabel} />
-              <GeographicalChart entity={selectedEntity} />
+              <GeographicalChart entity={selectedEntity} filters={filters} />
             </div>
 
             {/* Regional Performance Section */}
             <div className="mb-8">
-              <RegionalPerformance entity={selectedEntity} />
+              <RegionalPerformance entity={selectedEntity} filters={filters} />
             </div>
 
             {/* Comparison Charts Section */}
             <div className="mb-8">
               <h2 className="text-xl font-bold text-foreground mb-6">Annual Comparisons</h2>
               <div className="space-y-8">
-                <DepartmentComparisonChart entity={selectedEntity} />
-                <RegionComparisonChart entity={selectedEntity} />
+                <DepartmentComparisonChart entity={selectedEntity} filters={filters} />
+                <RegionComparisonChart entity={selectedEntity} filters={filters} />
               </div>
             </div>
 
             {/* Detailed Analytics Section */}
             <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 lg:gap-8">
-              <TopCitiesTable entity={selectedEntity} />
-              <TopPlansTable entity={selectedEntity} />
-              <QuickStatsSidebar entity={selectedEntity} />
+              <TopCitiesTable entity={selectedEntity} filters={filters} />
+              <TopPlansTable entity={selectedEntity} filters={filters} />
+              <QuickStatsSidebar entity={selectedEntity} filters={filters} />
             </div>
           </>
         )}

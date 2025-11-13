@@ -10,14 +10,27 @@ import type { Entity } from "@shared/schema";
 
 interface GeographicalChartProps {
   entity: Entity;
+  filters?: any;
 }
 
-export default function GeographicalChart({ entity }: GeographicalChartProps) {
+export default function GeographicalChart({ entity, filters }: GeographicalChartProps) {
   const { toast } = useToast();
   const isMobile = useIsMobile();
   
+  // Build query parameters for filters
+  const queryParams = new URLSearchParams();
+  if (filters?.vendeur) queryParams.set('vendeur', filters.vendeur);
+  if (filters?.plan) queryParams.set('plan', filters.plan);
+  if (filters?.departement) queryParams.set('departement', filters.departement);
+  if (filters?.ville) queryParams.set('ville', filters.ville);
+  if (filters?.periode) queryParams.set('periode', filters.periode);
+  
+  const queryString = queryParams.toString();
+  const geoUrl = `/api/analytics/${entity}/geographical${queryString ? '?' + queryString : ''}`;
+  
   const { data: geoData, isLoading } = useQuery({
-    queryKey: ["/api/analytics", entity, "geographical"],
+    queryKey: [geoUrl, filters],
+    queryFn: () => fetch(geoUrl).then(res => res.json()),
   });
 
   const handleShowMap = () => {

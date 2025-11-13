@@ -7,13 +7,25 @@ import type { Entity } from "@shared/schema";
 
 interface QuickStatsSidebarProps {
   entity: Entity;
+  filters?: any;
 }
 
-export default function QuickStatsSidebar({ entity }: QuickStatsSidebarProps) {
+export default function QuickStatsSidebar({ entity, filters }: QuickStatsSidebarProps) {
   const { toast } = useToast();
   
+  const queryParams = new URLSearchParams();
+  if (filters?.vendeur) queryParams.set('vendeur', filters.vendeur);
+  if (filters?.plan) queryParams.set('plan', filters.plan);
+  if (filters?.departement) queryParams.set('departement', filters.departement);
+  if (filters?.ville) queryParams.set('ville', filters.ville);
+  if (filters?.periode) queryParams.set('periode', filters.periode);
+  
+  const queryString = queryParams.toString();
+  const metricsUrl = `/api/analytics/${entity}/metrics${queryString ? '?' + queryString : ''}`;
+  
   const { data: metrics, isLoading } = useQuery({
-    queryKey: ["/api/analytics", entity, "metrics"],
+    queryKey: [metricsUrl, filters],
+    queryFn: () => fetch(metricsUrl).then(res => res.json()),
   });
 
   const handleQuickAction = (action: string) => {

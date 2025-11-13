@@ -8,6 +8,7 @@ import type { Entity } from "@shared/schema";
 
 interface RegionComparisonChartProps {
   entity: Entity;
+  filters?: any;
 }
 
 // Regional mapping based on business logic
@@ -53,12 +54,23 @@ const regionColors = [
   "hsl(0 72% 51%)",   // Red - Central Progress
 ];
 
-export default function RegionComparisonChart({ entity }: RegionComparisonChartProps) {
+export default function RegionComparisonChart({ entity, filters }: RegionComparisonChartProps) {
   const { toast } = useToast();
   const isMobile = useIsMobile();
   
+  const queryParams = new URLSearchParams();
+  if (filters?.vendeur) queryParams.set('vendeur', filters.vendeur);
+  if (filters?.plan) queryParams.set('plan', filters.plan);
+  if (filters?.departement) queryParams.set('departement', filters.departement);
+  if (filters?.ville) queryParams.set('ville', filters.ville);
+  if (filters?.periode) queryParams.set('periode', filters.periode);
+  
+  const queryString = queryParams.toString();
+  const regionTrendsUrl = `/api/analytics/${entity}/region-trends${queryString ? '?' + queryString : ''}`;
+  
   const { data: regionTrendsData, isLoading } = useQuery({
-    queryKey: ["/api/analytics", entity, "region-trends"],
+    queryKey: [regionTrendsUrl, filters],
+    queryFn: () => fetch(regionTrendsUrl).then(res => res.json()),
   });
 
   if (isLoading) {
