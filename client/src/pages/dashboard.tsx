@@ -152,6 +152,16 @@ export default function Dashboard() {
         {/* Only show these sections for non-revenue entities */}
         {selectedEntity !== "revenue" && (
           <>
+            {/* Separator and Filtered Data Section Header */}
+            <div className="my-8 border-t-2 border-border pt-8">
+              <div className="mb-6">
+                <h2 className="text-xl font-semibold text-foreground">Filtered Analytics</h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  The sections below are affected by the filters you select above
+                </p>
+              </div>
+            </div>
+
             {/* Financial KPIs */}
             <FinancialKPIs entity={selectedEntity} filters={filters} activeFiltersLabel={activeFiltersLabel} />
 
