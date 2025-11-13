@@ -100,6 +100,13 @@ export default function Dashboard() {
         {/* BigQuery Status */}
         <BigQueryStatus />
 
+        {/* Alèz Title */}
+        {selectedEntity === "alez" && (
+          <div className="mb-6">
+            <h2 className="text-2xl font-bold text-foreground">Alèz all time data</h2>
+          </div>
+        )}
+
         {/* Revenue Page Components - Only show for revenue */}
         {selectedEntity === "revenue" ? (
           <>
