@@ -9,14 +9,28 @@ import type { Entity } from "@shared/schema";
 
 interface MonthlyTrendsChartProps {
   entity: Entity;
+  filters?: any;
+  activeFiltersLabel?: string;
 }
 
-export default function MonthlyTrendsChart({ entity }: MonthlyTrendsChartProps) {
+export default function MonthlyTrendsChart({ entity, filters, activeFiltersLabel }: MonthlyTrendsChartProps) {
   const [activeMetric, setActiveMetric] = useState<"transactions" | "revenue">("transactions");
   const isMobile = useIsMobile();
   
+  // Build query parameters for filters
+  const queryParams = new URLSearchParams();
+  if (filters?.vendeur) queryParams.set('vendeur', filters.vendeur);
+  if (filters?.plan) queryParams.set('plan', filters.plan);
+  if (filters?.departement) queryParams.set('departement', filters.departement);
+  if (filters?.ville) queryParams.set('ville', filters.ville);
+  if (filters?.periode) queryParams.set('periode', filters.periode);
+  
+  const queryString = queryParams.toString();
+  const trendsUrl = `/api/analytics/${entity}/trends${queryString ? '?' + queryString : ''}`;
+  
   const { data: trends, isLoading } = useQuery({
-    queryKey: ["/api/analytics", entity, "trends"],
+    queryKey: [trendsUrl, filters],
+    queryFn: () => fetch(trendsUrl).then(res => res.json()),
   });
 
   if (isLoading) {
@@ -73,7 +87,7 @@ export default function MonthlyTrendsChart({ entity }: MonthlyTrendsChartProps) 
       <CardContent className="p-6">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h3 className="text-lg font-semibold text-foreground">Monthly Trends</h3>
+            <h3 className="text-lg font-semibold text-foreground">Monthly Trends{activeFiltersLabel ? ` - ${activeFiltersLabel}` : ''}</h3>
             <p className="text-sm text-muted-foreground">
               {isMobile ? 'Last 12 months - Mobile view' : 'Complete historical data'}
             </p>

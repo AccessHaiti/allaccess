@@ -10,9 +10,10 @@ import type { Entity } from "@shared/schema";
 interface FinancialKPIsProps {
   entity: Entity;
   filters?: any;
+  activeFiltersLabel?: string;
 }
 
-export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
+export default function FinancialKPIs({ entity, filters, activeFiltersLabel }: FinancialKPIsProps) {
   const [emblaRef, emblaApi] = useEmblaCarousel({
     align: 'start',
     slidesToScroll: 1,
@@ -325,7 +326,7 @@ export default function FinancialKPIs({ entity, filters }: FinancialKPIsProps) {
           <div>
             <h3 className="text-lg font-semibold text-foreground flex items-center space-x-2">
               <DollarSign className="w-5 h-5 text-green-600" />
-              <span>Key Financial KPIs</span>
+              <span>Key Financial KPIs{activeFiltersLabel ? ` - ${activeFiltersLabel}` : ''}</span>
             </h3>
             <p className="text-sm text-muted-foreground">Essential financial metrics for strategic management</p>
           </div>

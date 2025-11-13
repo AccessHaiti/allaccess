@@ -28,6 +28,7 @@ import { RevenueByService } from "@/components/dashboard/revenue-by-service";
 import { YearOverYearComparison } from "@/components/dashboard/year-over-year-comparison";
 import { ChurnAnalysis } from "@/components/dashboard/churn-analysis";
 import type { Entity, Filters } from "@shared/schema";
+import { formatActiveFilters } from "@/lib/utils";
 
 export default function Dashboard() {
   const [location] = useLocation();
@@ -45,6 +46,8 @@ export default function Dashboard() {
   }, [location]);
   const [dateRange, setDateRange] = useState("Last 30 Days");
   const [filters, setFilters] = useState<Filters>({});
+  
+  const activeFiltersLabel = formatActiveFilters(filters);
 
   return (
     <div className="min-h-screen bg-background">
@@ -143,11 +146,11 @@ export default function Dashboard() {
         {selectedEntity !== "revenue" && (
           <>
             {/* Financial KPIs */}
-            <FinancialKPIs entity={selectedEntity} filters={filters} />
+            <FinancialKPIs entity={selectedEntity} filters={filters} activeFiltersLabel={activeFiltersLabel} />
 
             {/* New Sales Section */}
             <div className="mt-8 mb-8">
-              <NewSalesSection entity={selectedEntity} filters={filters} />
+              <NewSalesSection entity={selectedEntity} filters={filters} activeFiltersLabel={activeFiltersLabel} />
             </div>
 
             {/* Revenue Growth Analysis */}
@@ -169,7 +172,7 @@ export default function Dashboard() {
 
             {/* Charts Section */}
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 lg:gap-8 mb-8">
-              <MonthlyTrendsChart entity={selectedEntity} />
+              <MonthlyTrendsChart entity={selectedEntity} filters={filters} activeFiltersLabel={activeFiltersLabel} />
               <GeographicalChart entity={selectedEntity} />
             </div>
 

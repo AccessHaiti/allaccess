@@ -8,9 +8,10 @@ import type { Entity } from "@shared/schema";
 interface NewSalesSectionProps {
   entity: Entity;
   filters?: any;
+  activeFiltersLabel?: string;
 }
 
-export default function NewSalesSection({ entity, filters }: NewSalesSectionProps) {
+export default function NewSalesSection({ entity, filters, activeFiltersLabel }: NewSalesSectionProps) {
   // Build query parameters for filters
   const queryParams = new URLSearchParams();
   if (filters?.vendeur) queryParams.set('vendeur', filters.vendeur);
@@ -199,7 +200,7 @@ export default function NewSalesSection({ entity, filters }: NewSalesSectionProp
       <CardContent className="p-6">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h3 className="text-xl font-bold text-foreground">New Sales & Unique Customers</h3>
+            <h3 className="text-xl font-bold text-foreground">New Sales & Unique Customers{activeFiltersLabel ? ` - ${activeFiltersLabel}` : ''}</h3>
             <p className="text-sm text-muted-foreground">
               New customer analysis and sales performance
             </p>
