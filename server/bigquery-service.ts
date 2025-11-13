@@ -118,7 +118,7 @@ export class BigQueryService {
         SELECT 
           COUNT(*) as totalTransactions,
           SUM(amount) as totalRevenue,
-          COUNT(DISTINCT name) as totalCustomers,
+          COUNT(DISTINCT account_name) as totalCustomers,
           AVG(amount) as averageRevenuePerUser
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
