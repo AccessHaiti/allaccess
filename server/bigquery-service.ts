@@ -1934,6 +1934,256 @@ export class BigQueryService {
   }
 
   /**
+   * Get projections for new sales, revenue, clients, and churn
+   * Projects forward for current month, quarter, and year based on historical trends
+   */
+  async getProjections(filters: any = {}) {
+    this.initializeBigQuery();
+
+    try {
+      // Build filter conditions
+      let whereConditions: string[] = ["status = 'Active'"];
+      
+      if (filters.vendeur) {
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`service_plan = '${filters.plan}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`department = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      const filterClause = whereConditions.join(' AND ');
+
+      // Get current date info for projections
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      const currentMonth = now.getMonth() + 1;
+      const currentDay = now.getDate();
+      const daysInMonth = new Date(currentYear, currentMonth, 0).getDate();
+      const currentQuarter = Math.ceil(currentMonth / 3);
+      const quarterEndMonth = currentQuarter * 3;
+
+      // Query for monthly averages over last 6 months
+      const historicalQuery = `
+        WITH monthly_data AS (
+          SELECT 
+            FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
+            COUNT(*) as transactions,
+            SUM(total) as revenue,
+            COUNT(DISTINCT account_id) as customers
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+          WHERE ${filterClause}
+            AND DATE(sold_date) >= DATE_SUB(DATE_TRUNC(CURRENT_DATE(), MONTH), INTERVAL 6 MONTH)
+            AND DATE(sold_date) < DATE_TRUNC(CURRENT_DATE(), MONTH)
+          GROUP BY month
+          ORDER BY month DESC
+          LIMIT 6
+        ),
+        new_customers_monthly AS (
+          SELECT 
+            FORMAT_DATE('%Y-%m', first_activity) as month,
+            COUNT(DISTINCT account_id) as new_customers
+          FROM (
+            SELECT account_id, MIN(DATE(sold_date)) as first_activity
+            FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+            WHERE ${filterClause}
+            GROUP BY account_id
+          )
+          WHERE first_activity >= DATE_SUB(DATE_TRUNC(CURRENT_DATE(), MONTH), INTERVAL 6 MONTH)
+            AND first_activity < DATE_TRUNC(CURRENT_DATE(), MONTH)
+          GROUP BY month
+        )
+        SELECT 
+          AVG(md.transactions) as avg_monthly_transactions,
+          AVG(md.revenue) as avg_monthly_revenue,
+          AVG(md.customers) as avg_monthly_customers,
+          AVG(nc.new_customers) as avg_monthly_new_customers,
+          STDDEV(md.transactions) as stddev_transactions,
+          STDDEV(md.revenue) as stddev_revenue
+        FROM monthly_data md
+        LEFT JOIN new_customers_monthly nc ON md.month = nc.month
+      `;
+
+      const [historicalRows] = await this.bigquery!.query({ query: historicalQuery });
+      const historical = historicalRows.length > 0 ? historicalRows[0] : null;
+
+      // Get current month progress
+      const currentMonthQuery = `
+        WITH current_month_data AS (
+          SELECT 
+            COUNT(*) as transactions,
+            SUM(total) as revenue,
+            COUNT(DISTINCT account_id) as customers
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+          WHERE ${filterClause}
+            AND DATE(sold_date) >= DATE_TRUNC(CURRENT_DATE(), MONTH)
+        ),
+        current_month_new AS (
+          SELECT COUNT(DISTINCT account_id) as new_customers
+          FROM (
+            SELECT account_id, MIN(DATE(sold_date)) as first_activity
+            FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+            WHERE ${filterClause}
+            GROUP BY account_id
+          )
+          WHERE first_activity >= DATE_TRUNC(CURRENT_DATE(), MONTH)
+        )
+        SELECT 
+          cmd.transactions,
+          cmd.revenue,
+          cmd.customers,
+          cmn.new_customers
+        FROM current_month_data cmd, current_month_new cmn
+      `;
+
+      const [currentRows] = await this.bigquery!.query({ query: currentMonthQuery });
+      const current = currentRows.length > 0 ? currentRows[0] : null;
+
+      // Get churn rate from last complete month
+      const churnQuery = `
+        WITH last_activity AS (
+          SELECT
+            account_id,
+            MAX(DATE(sold_date)) as last_activity_date
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+          WHERE ${filterClause}
+          GROUP BY account_id
+        ),
+        active_base AS (
+          SELECT COUNT(DISTINCT account_id) as count
+          FROM last_activity
+          WHERE last_activity_date >= DATE_SUB(DATE_TRUNC(CURRENT_DATE(), MONTH), INTERVAL 90 DAY)
+            AND last_activity_date < DATE_TRUNC(CURRENT_DATE(), MONTH)
+        ),
+        churned AS (
+          SELECT COUNT(DISTINCT account_id) as count
+          FROM last_activity
+          WHERE DATE_DIFF(CURRENT_DATE(), last_activity_date, DAY) > 90
+            AND last_activity_date >= DATE_SUB(DATE_TRUNC(CURRENT_DATE(), MONTH), INTERVAL 180 DAY)
+        )
+        SELECT 
+          (SELECT count FROM active_base) as active_base,
+          (SELECT count FROM churned) as churned,
+          CASE WHEN (SELECT count FROM active_base) > 0 
+            THEN ROUND(((SELECT count FROM churned) / (SELECT count FROM active_base)) * 100, 2)
+            ELSE 0 
+          END as churn_rate
+      `;
+
+      const [churnRows] = await this.bigquery!.query({ query: churnQuery });
+      const churnData = churnRows.length > 0 ? churnRows[0] : null;
+
+      // Calculate projections
+      const avgMonthlyRevenue = historical ? parseFloat(historical.avg_monthly_revenue) || 0 : 0;
+      const avgMonthlyNewCustomers = historical ? parseFloat(historical.avg_monthly_new_customers) || 0 : 0;
+      const avgMonthlyTransactions = historical ? parseFloat(historical.avg_monthly_transactions) || 0 : 0;
+      const avgMonthlyCustomers = historical ? parseFloat(historical.avg_monthly_customers) || 0 : 0;
+      const currentChurnRate = churnData ? parseFloat(churnData.churn_rate) || 0 : 0;
+      const currentActiveBase = churnData ? parseInt(churnData.active_base) || 0 : 0;
+
+      const currentRevenue = current ? parseFloat(current.revenue) || 0 : 0;
+      const currentNewCustomers = current ? parseInt(current.new_customers) || 0 : 0;
+      const currentTransactions = current ? parseInt(current.transactions) || 0 : 0;
+      const currentCustomers = current ? parseInt(current.customers) || 0 : 0;
+
+      // Daily averages for current month
+      const dailyRevenue = currentDay > 0 ? currentRevenue / currentDay : 0;
+      const dailyNewCustomers = currentDay > 0 ? currentNewCustomers / currentDay : 0;
+      const dailyTransactions = currentDay > 0 ? currentTransactions / currentDay : 0;
+
+      // Remaining days/months calculations
+      const remainingDaysInMonth = daysInMonth - currentDay;
+      const remainingMonthsInQuarter = quarterEndMonth - currentMonth;
+      const remainingMonthsInYear = 12 - currentMonth;
+
+      // Month-end projections (based on current month's daily rate)
+      const monthEndRevenue = currentRevenue + (dailyRevenue * remainingDaysInMonth);
+      const monthEndNewSales = currentNewCustomers + (dailyNewCustomers * remainingDaysInMonth);
+      const monthEndChurned = Math.round(currentActiveBase * (currentChurnRate / 100));
+
+      // Quarter-end projections
+      const quarterEndRevenue = monthEndRevenue + (avgMonthlyRevenue * remainingMonthsInQuarter);
+      const quarterEndNewSales = monthEndNewSales + (avgMonthlyNewCustomers * remainingMonthsInQuarter);
+      const quarterEndChurned = monthEndChurned + Math.round(currentActiveBase * (currentChurnRate / 100) * remainingMonthsInQuarter);
+
+      // Year-end projections
+      const yearEndRevenue = monthEndRevenue + (avgMonthlyRevenue * remainingMonthsInYear);
+      const yearEndNewSales = monthEndNewSales + (avgMonthlyNewCustomers * remainingMonthsInYear);
+      const yearEndChurned = monthEndChurned + Math.round(currentActiveBase * (currentChurnRate / 100) * remainingMonthsInYear);
+
+      // Client base projections (current active + projected new - projected churn)
+      const monthEndClientBase = currentActiveBase + Math.round(monthEndNewSales) - monthEndChurned;
+      const quarterEndClientBase = currentActiveBase + Math.round(quarterEndNewSales) - quarterEndChurned;
+      const yearEndClientBase = currentActiveBase + Math.round(yearEndNewSales) - yearEndChurned;
+
+      return {
+        currentPeriod: {
+          month: `${currentYear}-${String(currentMonth).padStart(2, '0')}`,
+          quarter: `Q${currentQuarter} ${currentYear}`,
+          year: currentYear,
+          dayOfMonth: currentDay,
+          daysInMonth: daysInMonth,
+          percentComplete: Math.round((currentDay / daysInMonth) * 100)
+        },
+        actual: {
+          revenue: currentRevenue,
+          newSales: currentNewCustomers,
+          clientBase: currentActiveBase,
+          churnRate: currentChurnRate
+        },
+        monthProjection: {
+          revenue: Math.round(monthEndRevenue),
+          newSales: Math.round(monthEndNewSales),
+          clientBase: monthEndClientBase,
+          churnedCustomers: monthEndChurned,
+          churnRate: currentChurnRate
+        },
+        quarterProjection: {
+          revenue: Math.round(quarterEndRevenue),
+          newSales: Math.round(quarterEndNewSales),
+          clientBase: quarterEndClientBase,
+          churnedCustomers: quarterEndChurned,
+          churnRate: currentChurnRate
+        },
+        yearProjection: {
+          revenue: Math.round(yearEndRevenue),
+          newSales: Math.round(yearEndNewSales),
+          clientBase: yearEndClientBase,
+          churnedCustomers: yearEndChurned,
+          churnRate: currentChurnRate
+        },
+        averages: {
+          monthlyRevenue: avgMonthlyRevenue,
+          monthlyNewCustomers: avgMonthlyNewCustomers,
+          monthlyTransactions: avgMonthlyTransactions
+        }
+      };
+    } catch (error) {
+      console.error('BigQuery Projections query failed:', error);
+      return {
+        currentPeriod: {
+          month: '',
+          quarter: '',
+          year: new Date().getFullYear(),
+          dayOfMonth: 0,
+          daysInMonth: 0,
+          percentComplete: 0
+        },
+        actual: { revenue: 0, newSales: 0, clientBase: 0, churnRate: 0 },
+        monthProjection: { revenue: 0, newSales: 0, clientBase: 0, churnedCustomers: 0, churnRate: 0 },
+        quarterProjection: { revenue: 0, newSales: 0, clientBase: 0, churnedCustomers: 0, churnRate: 0 },
+        yearProjection: { revenue: 0, newSales: 0, clientBase: 0, churnedCustomers: 0, churnRate: 0 },
+        averages: { monthlyRevenue: 0, monthlyNewCustomers: 0, monthlyTransactions: 0 }
+      };
+    }
+  }
+
+  /**
    * Get prepaid churn analysis based on 90-day inactivity window
    * Churn Rate = (Subscribers with no top-up for 90+ days) ÷ (Active prepaid base at beginning of month)
    */
