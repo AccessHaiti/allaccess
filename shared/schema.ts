@@ -1,4 +1,26 @@
 import { z } from "zod";
+import { pgTable, text, serial, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+
+// Saved Queries Table - for storing user reports and queries
+export const savedQueries = pgTable("saved_queries", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  queryType: text("query_type").notNull(), // 'report_builder' | 'ai_chat'
+  queryConfig: jsonb("query_config").notNull(), // stores metrics, dimensions, filters, etc.
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertSavedQuerySchema = createInsertSchema(savedQueries).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertSavedQuery = z.infer<typeof insertSavedQuerySchema>;
+export type SavedQuery = typeof savedQueries.$inferSelect;
 
 // Analytics Data Types
 export const analyticsMetricsSchema = z.object({

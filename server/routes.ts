@@ -1,8 +1,12 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage, switchToBigQuery } from "./storage";
-import { entitySchema, bigQueryAdminSchema } from "@shared/schema";
+import { entitySchema, bigQueryAdminSchema, insertSavedQuerySchema } from "@shared/schema";
 import { bigQueryService } from "./bigquery-service";
+import { aiChatService } from "./ai-chat-service";
+import { db } from "./db";
+import { savedQueries } from "@shared/schema";
+import { eq } from "drizzle-orm";
 
 // Simple in-memory session store for BigQuery authentication
 const bigQuerySessions = new Map<string, { authenticated: boolean; expiresAt: Date }>();
@@ -482,6 +486,164 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Year-over-year comparison error:', error);
       res.status(500).json({ error: "Failed to fetch year-over-year comparison" });
+    }
+  });
+
+  // ==========================================
+  // AI CHAT & QUERY CENTER API ROUTES
+  // ==========================================
+
+  // AI Chat endpoint
+  app.post("/api/query-center/chat", async (req, res) => {
+    try {
+      const { messages } = req.body;
+      if (!messages || !Array.isArray(messages)) {
+        return res.status(400).json({ error: "Messages array required" });
+      }
+      const response = await aiChatService.chat(messages);
+      res.json(response);
+    } catch (error: any) {
+      console.error('AI Chat error:', error);
+      res.status(500).json({ error: error.message || "Failed to process chat" });
+    }
+  });
+
+  // Generate query from natural language prompt
+  app.post("/api/query-center/generate-query", async (req, res) => {
+    try {
+      const { prompt } = req.body;
+      if (!prompt) {
+        return res.status(400).json({ error: "Prompt required" });
+      }
+      const queryConfig = await aiChatService.generateQueryFromPrompt(prompt);
+      res.json(queryConfig);
+    } catch (error: any) {
+      console.error('Generate query error:', error);
+      res.status(500).json({ error: error.message || "Failed to generate query" });
+    }
+  });
+
+  // Execute a custom report query
+  app.post("/api/query-center/execute", async (req, res) => {
+    try {
+      const { entity, metrics, dimensions, filters, period } = req.body;
+      
+      // Build the query based on config
+      const queryFilters: any = { ...filters };
+      if (period) {
+        queryFilters.periode = period;
+      }
+
+      // Execute based on entity and requested data
+      let result: any = {};
+
+      if (entity === 'alez') {
+        if (metrics.includes('revenue') || metrics.includes('transactions') || metrics.includes('customers')) {
+          result.metrics = await bigQueryService.getAnalyticsMetrics('alez', queryFilters);
+        }
+        if (dimensions.includes('month') || dimensions.includes('quarter') || dimensions.includes('year')) {
+          result.trends = await bigQueryService.getAnalyticsTrends('alez', queryFilters);
+        }
+        if (dimensions.includes('department') || dimensions.includes('city')) {
+          result.geographical = await bigQueryService.getGeographicalData('alez', queryFilters);
+        }
+      } else if (entity === 'retails') {
+        if (metrics.includes('revenue') || metrics.includes('transactions') || metrics.includes('customers')) {
+          result.metrics = await bigQueryService.getAnalyticsMetrics('retails', queryFilters);
+        }
+        if (dimensions.includes('month') || dimensions.includes('quarter') || dimensions.includes('year')) {
+          result.trends = await bigQueryService.getAnalyticsTrends('retails', queryFilters);
+        }
+        if (dimensions.includes('department') || dimensions.includes('city')) {
+          result.geographical = await bigQueryService.getGeographicalData('retails', queryFilters);
+        }
+      } else if (entity === 'revenue' || entity === 'billing') {
+        result.metrics = await bigQueryService.getAnalyticsMetrics('revenue', queryFilters);
+        result.trends = await bigQueryService.getRevenueTrends('revenue');
+        result.byEntity = await bigQueryService.getRevenueByEntity('revenue');
+      }
+
+      res.json(result);
+    } catch (error: any) {
+      console.error('Execute query error:', error);
+      res.status(500).json({ error: error.message || "Failed to execute query" });
+    }
+  });
+
+  // ==========================================
+  // SAVED QUERIES API ROUTES
+  // ==========================================
+
+  // Get all saved queries
+  app.get("/api/saved-queries", async (req, res) => {
+    try {
+      const queries = await db.select().from(savedQueries).orderBy(savedQueries.updatedAt);
+      res.json(queries);
+    } catch (error: any) {
+      console.error('Get saved queries error:', error);
+      res.status(500).json({ error: "Failed to fetch saved queries" });
+    }
+  });
+
+  // Get a single saved query by ID
+  app.get("/api/saved-queries/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const [query] = await db.select().from(savedQueries).where(eq(savedQueries.id, id));
+      if (!query) {
+        return res.status(404).json({ error: "Query not found" });
+      }
+      res.json(query);
+    } catch (error: any) {
+      console.error('Get saved query error:', error);
+      res.status(500).json({ error: "Failed to fetch saved query" });
+    }
+  });
+
+  // Create a new saved query
+  app.post("/api/saved-queries", async (req, res) => {
+    try {
+      const data = insertSavedQuerySchema.parse(req.body);
+      const [newQuery] = await db.insert(savedQueries).values(data).returning();
+      res.status(201).json(newQuery);
+    } catch (error: any) {
+      console.error('Create saved query error:', error);
+      res.status(400).json({ error: error.message || "Failed to create saved query" });
+    }
+  });
+
+  // Update a saved query
+  app.patch("/api/saved-queries/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updates = req.body;
+      const [updatedQuery] = await db
+        .update(savedQueries)
+        .set({ ...updates, updatedAt: new Date() })
+        .where(eq(savedQueries.id, id))
+        .returning();
+      if (!updatedQuery) {
+        return res.status(404).json({ error: "Query not found" });
+      }
+      res.json(updatedQuery);
+    } catch (error: any) {
+      console.error('Update saved query error:', error);
+      res.status(400).json({ error: error.message || "Failed to update saved query" });
+    }
+  });
+
+  // Delete a saved query
+  app.delete("/api/saved-queries/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const [deletedQuery] = await db.delete(savedQueries).where(eq(savedQueries.id, id)).returning();
+      if (!deletedQuery) {
+        return res.status(404).json({ error: "Query not found" });
+      }
+      res.json({ success: true, deleted: deletedQuery });
+    } catch (error: any) {
+      console.error('Delete saved query error:', error);
+      res.status(500).json({ error: "Failed to delete saved query" });
     }
   });
 
