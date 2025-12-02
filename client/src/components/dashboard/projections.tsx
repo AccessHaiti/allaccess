@@ -13,12 +13,14 @@ interface ProjectionsData {
     dayOfMonth: number;
     daysInMonth: number;
     percentComplete: number;
+    hasCurrentMonthData?: boolean;
   };
   actual: {
     revenue: number;
     newSales: number;
     clientBase: number;
     churnRate: number;
+    isLastMonthData?: boolean;
   };
   monthProjection: {
     revenue: number;
@@ -55,9 +57,10 @@ interface ProjectionCardProps {
   projected: number | string;
   format: 'currency' | 'number' | 'percent';
   trend?: 'up' | 'down' | 'neutral';
+  actualLabel?: string;
 }
 
-function ProjectionCard({ title, icon, actual, projected, format, trend }: ProjectionCardProps) {
+function ProjectionCard({ title, icon, actual, projected, format, trend, actualLabel = "Actuel" }: ProjectionCardProps) {
   const formatValue = (value: number | string) => {
     if (typeof value === 'string') return value;
     switch (format) {
@@ -83,7 +86,7 @@ function ProjectionCard({ title, icon, actual, projected, format, trend }: Proje
         </div>
         <div className="space-y-2">
           <div className="flex justify-between items-baseline">
-            <span className="text-xs text-muted-foreground">Actuel</span>
+            <span className="text-xs text-muted-foreground">{actualLabel}</span>
             <span className="text-lg font-semibold">{formatValue(actual)}</span>
           </div>
           <div className="flex justify-between items-baseline">
@@ -147,6 +150,11 @@ export function Projections() {
             </CardTitle>
             <CardDescription>
               Nouvelles ventes, revenus, base clients et churn projetés
+              {actual.isLastMonthData && (
+                <span className="block text-xs text-amber-600 mt-1">
+                  Basé sur les données du mois dernier (données du mois en cours non disponibles)
+                </span>
+              )}
             </CardDescription>
           </div>
           <div className="text-right">
@@ -189,6 +197,7 @@ export function Projections() {
                 projected={monthProjection.newSales}
                 format="number"
                 trend="up"
+                actualLabel={actual.isLastMonthData ? "Mois dernier" : "Actuel"}
               />
               <ProjectionCard
                 title="Revenus"
@@ -197,6 +206,7 @@ export function Projections() {
                 projected={monthProjection.revenue}
                 format="currency"
                 trend="up"
+                actualLabel={actual.isLastMonthData ? "Mois dernier" : "Actuel"}
               />
               <ProjectionCard
                 title="Base Clients"
@@ -205,6 +215,7 @@ export function Projections() {
                 projected={monthProjection.clientBase}
                 format="number"
                 trend={monthProjection.clientBase > actual.clientBase ? 'up' : 'down'}
+                actualLabel="Base Actuelle"
               />
               <ProjectionCard
                 title="Taux de Churn"
@@ -213,6 +224,7 @@ export function Projections() {
                 projected={monthProjection.churnRate}
                 format="percent"
                 trend="down"
+                actualLabel="Taux Actuel"
               />
             </div>
           </TabsContent>
@@ -229,6 +241,7 @@ export function Projections() {
                 projected={quarterProjection.newSales}
                 format="number"
                 trend="up"
+                actualLabel={actual.isLastMonthData ? "Mois dernier" : "Actuel"}
               />
               <ProjectionCard
                 title="Revenus"
@@ -237,6 +250,7 @@ export function Projections() {
                 projected={quarterProjection.revenue}
                 format="currency"
                 trend="up"
+                actualLabel={actual.isLastMonthData ? "Mois dernier" : "Actuel"}
               />
               <ProjectionCard
                 title="Base Clients"
@@ -245,6 +259,7 @@ export function Projections() {
                 projected={quarterProjection.clientBase}
                 format="number"
                 trend={quarterProjection.clientBase > actual.clientBase ? 'up' : 'down'}
+                actualLabel="Base Actuelle"
               />
               <ProjectionCard
                 title="Taux de Churn"
@@ -253,6 +268,7 @@ export function Projections() {
                 projected={quarterProjection.churnRate}
                 format="percent"
                 trend="down"
+                actualLabel="Taux Actuel"
               />
             </div>
           </TabsContent>
@@ -269,6 +285,7 @@ export function Projections() {
                 projected={yearProjection.newSales}
                 format="number"
                 trend="up"
+                actualLabel={actual.isLastMonthData ? "Mois dernier" : "Actuel"}
               />
               <ProjectionCard
                 title="Revenus"
@@ -277,6 +294,7 @@ export function Projections() {
                 projected={yearProjection.revenue}
                 format="currency"
                 trend="up"
+                actualLabel={actual.isLastMonthData ? "Mois dernier" : "Actuel"}
               />
               <ProjectionCard
                 title="Base Clients"
@@ -285,6 +303,7 @@ export function Projections() {
                 projected={yearProjection.clientBase}
                 format="number"
                 trend={yearProjection.clientBase > actual.clientBase ? 'up' : 'down'}
+                actualLabel="Base Actuelle"
               />
               <ProjectionCard
                 title="Taux de Churn"
@@ -293,6 +312,7 @@ export function Projections() {
                 projected={yearProjection.churnRate}
                 format="percent"
                 trend="down"
+                actualLabel="Taux Actuel"
               />
             </div>
           </TabsContent>
