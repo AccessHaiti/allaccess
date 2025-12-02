@@ -280,6 +280,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get projections for new sales, revenue, clients, and churn
+  app.get("/api/analytics/alez/projections", async (req, res) => {
+    try {
+      const filters = req.query; // Get filters from query parameters
+      const projections = await bigQueryService.getProjections(filters);
+      res.json(projections);
+    } catch (error) {
+      console.error('Error fetching projections:', error);
+      res.status(500).json({ error: "Failed to fetch projections data" });
+    }
+  });
+
   // BigQuery connection and testing routes
   app.post("/api/bigquery/initialize", async (req, res) => {
     try {

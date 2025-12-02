@@ -28,6 +28,7 @@ import { RevenueByService } from "@/components/dashboard/revenue-by-service";
 import { YearOverYearComparison } from "@/components/dashboard/year-over-year-comparison";
 import { ChurnAnalysis } from "@/components/dashboard/churn-analysis";
 import { PrepaidChurnAnalysis } from "@/components/dashboard/prepaid-churn-analysis";
+import { Projections } from "@/components/dashboard/projections";
 import type { Entity, Filters } from "@shared/schema";
 import { formatActiveFilters } from "@/lib/utils";
 
@@ -134,6 +135,13 @@ export default function Dashboard() {
         ) : (
           /* KPI Grid for other entities */
           <KPIGrid entity={selectedEntity} />
+        )}
+
+        {/* Projections - Only show for Alèz */}
+        {selectedEntity === "alez" && (
+          <div className="mb-8">
+            <Projections />
+          </div>
         )}
 
         {/* Sales Targets - Only show for retails */}
