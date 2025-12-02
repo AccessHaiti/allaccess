@@ -27,6 +27,7 @@ import { RevenueByEntity } from "@/components/dashboard/revenue-by-entity";
 import { RevenueByService } from "@/components/dashboard/revenue-by-service";
 import { YearOverYearComparison } from "@/components/dashboard/year-over-year-comparison";
 import { ChurnAnalysis } from "@/components/dashboard/churn-analysis";
+import { PrepaidChurnAnalysis } from "@/components/dashboard/prepaid-churn-analysis";
 import type { Entity, Filters } from "@shared/schema";
 import { formatActiveFilters } from "@/lib/utils";
 
@@ -174,6 +175,13 @@ export default function Dashboard() {
             <div className="mt-8 mb-8">
               <RevenueGrowth entity={selectedEntity} filters={filters} />
             </div>
+
+            {/* Prepaid Churn Analysis - Only for Alèz */}
+            {selectedEntity === "alez" && (
+              <div className="mt-8 mb-8">
+                <PrepaidChurnAnalysis filters={filters} />
+              </div>
+            )}
 
             {/* Annual Comparison */}
             <div className="mb-8">

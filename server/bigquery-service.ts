@@ -1932,6 +1932,237 @@ export class BigQueryService {
       };
     }
   }
+
+  /**
+   * Get prepaid churn analysis based on 90-day inactivity window
+   * Churn Rate = (Subscribers with no top-up for 90+ days) ÷ (Active prepaid base at beginning of month)
+   */
+  async getPrepaidChurn(filters: any = {}) {
+    this.initializeBigQuery();
+
+    try {
+      // Build filter conditions
+      let whereConditions: string[] = [];
+      
+      if (filters.vendeur) {
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`service_plan = '${filters.plan}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`department = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      const filterClause = whereConditions.length > 0 ? 'AND ' + whereConditions.join(' AND ') : '';
+
+      // Monthly churn trend based on 90-day inactivity window
+      // For each month, we calculate:
+      // - Active base at start of month: customers who had activity in the 90 days before month start
+      // - Churned: customers from active base whose last top-up was more than 90 days before month end
+      const monthlyChurnQuery = `
+        WITH monthly_activity AS (
+          SELECT 
+            account_id,
+            DATE(sold_date) as activity_date,
+            FORMAT_DATE('%Y-%m', DATE(sold_date)) as month
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+          WHERE status = 'Active'
+            AND DATE(sold_date) >= DATE_SUB(CURRENT_DATE(), INTERVAL 24 MONTH)
+            ${filterClause}
+        ),
+        last_activity_per_customer AS (
+          SELECT
+            account_id,
+            MAX(activity_date) as last_activity_date
+          FROM monthly_activity
+          GROUP BY account_id
+        ),
+        months AS (
+          SELECT DISTINCT month, 
+            DATE_TRUNC(PARSE_DATE('%Y-%m', month), MONTH) as month_start,
+            LAST_DAY(PARSE_DATE('%Y-%m', month)) as month_end
+          FROM monthly_activity
+          WHERE month >= FORMAT_DATE('%Y-%m', DATE_SUB(CURRENT_DATE(), INTERVAL 18 MONTH))
+        ),
+        active_base_per_month AS (
+          -- Customers active in the 90 days before each month start
+          SELECT 
+            m.month,
+            m.month_start,
+            m.month_end,
+            COUNT(DISTINCT l.account_id) as active_base
+          FROM months m
+          CROSS JOIN last_activity_per_customer l
+          JOIN monthly_activity ma ON l.account_id = ma.account_id
+          WHERE ma.activity_date >= DATE_SUB(m.month_start, INTERVAL 90 DAY)
+            AND ma.activity_date < m.month_start
+          GROUP BY m.month, m.month_start, m.month_end
+        ),
+        churned_per_month AS (
+          -- Customers whose last activity was more than 90 days before month end
+          SELECT 
+            m.month,
+            COUNT(DISTINCT CASE 
+              WHEN DATE_DIFF(LEAST(m.month_end, CURRENT_DATE()), l.last_activity_date, DAY) > 90 
+              THEN l.account_id 
+            END) as churned_count
+          FROM months m
+          CROSS JOIN last_activity_per_customer l
+          JOIN monthly_activity ma ON l.account_id = ma.account_id
+          WHERE ma.activity_date >= DATE_SUB(m.month_start, INTERVAL 90 DAY)
+            AND ma.activity_date < m.month_start
+          GROUP BY m.month
+        )
+        SELECT 
+          ab.month,
+          ab.active_base,
+          COALESCE(c.churned_count, 0) as churned,
+          CASE 
+            WHEN ab.active_base > 0 
+            THEN ROUND((COALESCE(c.churned_count, 0) / ab.active_base) * 100, 2)
+            ELSE 0 
+          END as churn_rate
+        FROM active_base_per_month ab
+        LEFT JOIN churned_per_month c ON ab.month = c.month
+        ORDER BY ab.month DESC
+        LIMIT 12
+      `;
+
+      const [monthlyRows] = await this.bigquery!.query({ query: monthlyChurnQuery });
+
+      // Current month summary
+      const currentMonthQuery = `
+        WITH last_activity AS (
+          SELECT
+            account_id,
+            MAX(DATE(sold_date)) as last_activity_date
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+          WHERE status = 'Active'
+            ${filterClause}
+          GROUP BY account_id
+        ),
+        active_base AS (
+          -- Customers with activity in the last 90 days from start of current month
+          SELECT COUNT(DISTINCT account_id) as count
+          FROM last_activity
+          WHERE last_activity_date >= DATE_SUB(DATE_TRUNC(CURRENT_DATE(), MONTH), INTERVAL 90 DAY)
+            AND last_activity_date < DATE_TRUNC(CURRENT_DATE(), MONTH)
+        ),
+        currently_active AS (
+          -- Customers with activity in the last 90 days from today
+          SELECT COUNT(DISTINCT account_id) as count
+          FROM last_activity
+          WHERE last_activity_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 90 DAY)
+        ),
+        churned_customers AS (
+          -- Customers whose last activity was more than 90 days ago
+          SELECT COUNT(DISTINCT account_id) as count
+          FROM last_activity
+          WHERE DATE_DIFF(CURRENT_DATE(), last_activity_date, DAY) > 90
+            AND last_activity_date >= DATE_SUB(DATE_TRUNC(CURRENT_DATE(), MONTH), INTERVAL 90 DAY)
+            AND last_activity_date < DATE_TRUNC(CURRENT_DATE(), MONTH)
+        ),
+        new_customers AS (
+          -- Customers who made their first top-up this month
+          SELECT COUNT(DISTINCT account_id) as count
+          FROM (
+            SELECT account_id, MIN(DATE(sold_date)) as first_activity
+            FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+            WHERE status = 'Active'
+              ${filterClause}
+            GROUP BY account_id
+          )
+          WHERE first_activity >= DATE_TRUNC(CURRENT_DATE(), MONTH)
+        )
+        SELECT 
+          (SELECT count FROM active_base) as active_base_start,
+          (SELECT count FROM currently_active) as currently_active,
+          (SELECT count FROM churned_customers) as churned,
+          (SELECT count FROM new_customers) as new_customers,
+          CASE 
+            WHEN (SELECT count FROM active_base) > 0 
+            THEN ROUND(((SELECT count FROM churned_customers) / (SELECT count FROM active_base)) * 100, 2)
+            ELSE 0 
+          END as churn_rate
+      `;
+
+      const [summaryRows] = await this.bigquery!.query({ query: currentMonthQuery });
+      const summary = summaryRows.length > 0 ? summaryRows[0] : null;
+
+      // Churn by department (top 5)
+      const departmentChurnQuery = `
+        WITH last_activity AS (
+          SELECT
+            account_id,
+            departement,
+            MAX(DATE(sold_date)) as last_activity_date
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+          WHERE status = 'Active'
+            AND departement IS NOT NULL
+            ${filterClause}
+          GROUP BY account_id, departement
+        ),
+        department_stats AS (
+          SELECT 
+            departement,
+            COUNT(DISTINCT account_id) as total_customers,
+            COUNT(DISTINCT CASE 
+              WHEN DATE_DIFF(CURRENT_DATE(), last_activity_date, DAY) > 90 
+              THEN account_id 
+            END) as churned_customers
+          FROM last_activity
+          WHERE last_activity_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 6 MONTH)
+          GROUP BY departement
+        )
+        SELECT 
+          departement,
+          total_customers,
+          churned_customers,
+          ROUND((churned_customers / total_customers) * 100, 2) as churn_rate
+        FROM department_stats
+        WHERE total_customers >= 100
+        ORDER BY churn_rate DESC
+        LIMIT 5
+      `;
+
+      const [deptRows] = await this.bigquery!.query({ query: departmentChurnQuery });
+
+      return {
+        currentChurnRate: summary ? parseFloat(summary.churn_rate) || 0 : 0,
+        activeBaseStart: summary ? parseInt(summary.active_base_start) || 0 : 0,
+        currentlyActive: summary ? parseInt(summary.currently_active) || 0 : 0,
+        churnedCustomers: summary ? parseInt(summary.churned) || 0 : 0,
+        newCustomers: summary ? parseInt(summary.new_customers) || 0 : 0,
+        monthlyTrend: monthlyRows.map((row: any) => ({
+          month: row.month,
+          activeBase: parseInt(row.active_base) || 0,
+          churned: parseInt(row.churned) || 0,
+          churnRate: parseFloat(row.churn_rate) || 0
+        })).reverse(),
+        churnByDepartment: deptRows.map((row: any) => ({
+          department: row.departement,
+          totalCustomers: parseInt(row.total_customers) || 0,
+          churnedCustomers: parseInt(row.churned_customers) || 0,
+          churnRate: parseFloat(row.churn_rate) || 0
+        }))
+      };
+    } catch (error) {
+      console.error('BigQuery Prepaid Churn query failed:', error);
+      return {
+        currentChurnRate: 0,
+        activeBaseStart: 0,
+        currentlyActive: 0,
+        churnedCustomers: 0,
+        newCustomers: 0,
+        monthlyTrend: [],
+        churnByDepartment: []
+      };
+    }
+  }
 }
 
 export const bigQueryService = new BigQueryService();

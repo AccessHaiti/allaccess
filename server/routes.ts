@@ -268,6 +268,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get prepaid churn analysis (90-day inactivity window)
+  app.get("/api/analytics/alez/prepaid-churn", async (req, res) => {
+    try {
+      const filters = req.query; // Get filters from query parameters
+      const churnData = await bigQueryService.getPrepaidChurn(filters);
+      res.json(churnData);
+    } catch (error) {
+      console.error('Error fetching prepaid churn:', error);
+      res.status(500).json({ error: "Failed to fetch prepaid churn data" });
+    }
+  });
+
   // BigQuery connection and testing routes
   app.post("/api/bigquery/initialize", async (req, res) => {
     try {
