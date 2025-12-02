@@ -2104,6 +2104,75 @@ export class BigQueryService {
       const [churnRows] = await this.bigquery!.query({ query: churnQuery });
       const churnData = churnRows.length > 0 ? churnRows[0] : null;
 
+      // Get previous quarter totals for comparison
+      const prevQuarter = currentQuarter === 1 ? 4 : currentQuarter - 1;
+      const prevQuarterYear = currentQuarter === 1 ? currentYear - 1 : currentYear;
+      const prevQuarterStartMonth = (prevQuarter - 1) * 3 + 1;
+      const prevQuarterEndMonth = prevQuarter * 3;
+      
+      const prevQuarterQuery = `
+        WITH quarter_data AS (
+          SELECT 
+            SUM(total) as revenue,
+            COUNT(DISTINCT account_id) as customers
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+          WHERE ${filterClause}
+            AND EXTRACT(YEAR FROM DATE(sold_date)) = ${prevQuarterYear}
+            AND EXTRACT(MONTH FROM DATE(sold_date)) BETWEEN ${prevQuarterStartMonth} AND ${prevQuarterEndMonth}
+        ),
+        new_customers AS (
+          SELECT COUNT(DISTINCT account_id) as new_sales
+          FROM (
+            SELECT account_id, MIN(DATE(sold_date)) as first_activity
+            FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+            WHERE ${filterClause}
+            GROUP BY account_id
+          )
+          WHERE EXTRACT(YEAR FROM first_activity) = ${prevQuarterYear}
+            AND EXTRACT(MONTH FROM first_activity) BETWEEN ${prevQuarterStartMonth} AND ${prevQuarterEndMonth}
+        )
+        SELECT 
+          COALESCE(qd.revenue, 0) as revenue,
+          COALESCE(qd.customers, 0) as customers,
+          COALESCE(nc.new_sales, 0) as new_sales
+        FROM quarter_data qd, new_customers nc
+      `;
+
+      const [prevQuarterRows] = await this.bigquery!.query({ query: prevQuarterQuery });
+      const prevQuarterData = prevQuarterRows.length > 0 ? prevQuarterRows[0] : null;
+
+      // Get previous year totals for comparison
+      const prevYear = currentYear - 1;
+      
+      const prevYearQuery = `
+        WITH year_data AS (
+          SELECT 
+            SUM(total) as revenue,
+            COUNT(DISTINCT account_id) as customers
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+          WHERE ${filterClause}
+            AND EXTRACT(YEAR FROM DATE(sold_date)) = ${prevYear}
+        ),
+        new_customers AS (
+          SELECT COUNT(DISTINCT account_id) as new_sales
+          FROM (
+            SELECT account_id, MIN(DATE(sold_date)) as first_activity
+            FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+            WHERE ${filterClause}
+            GROUP BY account_id
+          )
+          WHERE EXTRACT(YEAR FROM first_activity) = ${prevYear}
+        )
+        SELECT 
+          COALESCE(yd.revenue, 0) as revenue,
+          COALESCE(yd.customers, 0) as customers,
+          COALESCE(nc.new_sales, 0) as new_sales
+        FROM year_data yd, new_customers nc
+      `;
+
+      const [prevYearRows] = await this.bigquery!.query({ query: prevYearQuery });
+      const prevYearData = prevYearRows.length > 0 ? prevYearRows[0] : null;
+
       // Calculate projections using historical averages
       const avgMonthlyRevenue = historical ? parseFloat(historical.avg_monthly_revenue) || 0 : 0;
       const avgMonthlyNewCustomers = historical ? parseFloat(historical.avg_monthly_new_customers) || 0 : 0;
@@ -2187,12 +2256,24 @@ export class BigQueryService {
           churnedCustomers: Math.round(quarterEndChurned),
           churnRate: monthlyChurnRate
         },
+        previousQuarter: {
+          label: `Q${prevQuarter} ${prevQuarterYear}`,
+          revenue: prevQuarterData ? parseFloat(prevQuarterData.revenue) || 0 : 0,
+          newSales: prevQuarterData ? parseInt(prevQuarterData.new_sales) || 0 : 0,
+          customers: prevQuarterData ? parseInt(prevQuarterData.customers) || 0 : 0
+        },
         yearProjection: {
           revenue: Math.round(yearEndRevenue),
           newSales: Math.round(yearEndNewSales),
           clientBase: yearEndClientBase,
           churnedCustomers: Math.round(yearEndChurned),
           churnRate: monthlyChurnRate
+        },
+        previousYear: {
+          label: `${prevYear}`,
+          revenue: prevYearData ? parseFloat(prevYearData.revenue) || 0 : 0,
+          newSales: prevYearData ? parseInt(prevYearData.new_sales) || 0 : 0,
+          customers: prevYearData ? parseInt(prevYearData.customers) || 0 : 0
         },
         averages: {
           monthlyRevenue: avgMonthlyRevenue,
@@ -2214,7 +2295,9 @@ export class BigQueryService {
         actual: { revenue: 0, newSales: 0, clientBase: 0, churnRate: 0 },
         monthProjection: { revenue: 0, newSales: 0, clientBase: 0, churnedCustomers: 0, churnRate: 0 },
         quarterProjection: { revenue: 0, newSales: 0, clientBase: 0, churnedCustomers: 0, churnRate: 0 },
+        previousQuarter: { label: '', revenue: 0, newSales: 0, customers: 0 },
         yearProjection: { revenue: 0, newSales: 0, clientBase: 0, churnedCustomers: 0, churnRate: 0 },
+        previousYear: { label: '', revenue: 0, newSales: 0, customers: 0 },
         averages: { monthlyRevenue: 0, monthlyNewCustomers: 0, monthlyTransactions: 0 }
       };
     }

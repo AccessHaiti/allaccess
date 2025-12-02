@@ -36,12 +36,24 @@ interface ProjectionsData {
     churnedCustomers: number;
     churnRate: number;
   };
+  previousQuarter: {
+    label: string;
+    revenue: number;
+    newSales: number;
+    customers: number;
+  };
   yearProjection: {
     revenue: number;
     newSales: number;
     clientBase: number;
     churnedCustomers: number;
     churnRate: number;
+  };
+  previousYear: {
+    label: string;
+    revenue: number;
+    newSales: number;
+    customers: number;
   };
   averages: {
     monthlyRevenue: number;
@@ -137,7 +149,7 @@ export function Projections() {
     );
   }
 
-  const { currentPeriod, actual, monthProjection, quarterProjection, yearProjection } = projections;
+  const { currentPeriod, actual, monthProjection, quarterProjection, previousQuarter, yearProjection, previousYear } = projections;
 
   return (
     <Card>
@@ -231,35 +243,35 @@ export function Projections() {
 
           <TabsContent value="quarter" className="space-y-4">
             <div className="text-sm text-muted-foreground mb-4">
-              Projection pour fin {currentPeriod.quarter}
+              Projection pour fin {currentPeriod.quarter} vs {previousQuarter.label}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <ProjectionCard
                 title="Nouvelles Ventes"
                 icon={<TrendingUp className="h-4 w-4 text-green-600" />}
-                actual={actual.newSales}
+                actual={previousQuarter.newSales}
                 projected={quarterProjection.newSales}
                 format="number"
-                trend="up"
-                actualLabel={actual.isLastMonthData ? "Mois dernier" : "Actuel"}
+                trend={quarterProjection.newSales > previousQuarter.newSales ? 'up' : 'down'}
+                actualLabel={previousQuarter.label}
               />
               <ProjectionCard
                 title="Revenus"
                 icon={<DollarSign className="h-4 w-4 text-blue-600" />}
-                actual={actual.revenue}
+                actual={previousQuarter.revenue}
                 projected={quarterProjection.revenue}
                 format="currency"
-                trend="up"
-                actualLabel={actual.isLastMonthData ? "Mois dernier" : "Actuel"}
+                trend={quarterProjection.revenue > previousQuarter.revenue ? 'up' : 'down'}
+                actualLabel={previousQuarter.label}
               />
               <ProjectionCard
                 title="Base Clients"
                 icon={<Users className="h-4 w-4 text-purple-600" />}
-                actual={actual.clientBase}
+                actual={previousQuarter.customers}
                 projected={quarterProjection.clientBase}
                 format="number"
-                trend={quarterProjection.clientBase > actual.clientBase ? 'up' : 'down'}
-                actualLabel="Base Actuelle"
+                trend={quarterProjection.clientBase > previousQuarter.customers ? 'up' : 'down'}
+                actualLabel={previousQuarter.label}
               />
               <ProjectionCard
                 title="Taux de Churn"
@@ -275,35 +287,35 @@ export function Projections() {
 
           <TabsContent value="year" className="space-y-4">
             <div className="text-sm text-muted-foreground mb-4">
-              Projection pour fin {currentPeriod.year}
+              Projection pour fin {currentPeriod.year} vs {previousYear.label}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <ProjectionCard
                 title="Nouvelles Ventes"
                 icon={<TrendingUp className="h-4 w-4 text-green-600" />}
-                actual={actual.newSales}
+                actual={previousYear.newSales}
                 projected={yearProjection.newSales}
                 format="number"
-                trend="up"
-                actualLabel={actual.isLastMonthData ? "Mois dernier" : "Actuel"}
+                trend={yearProjection.newSales > previousYear.newSales ? 'up' : 'down'}
+                actualLabel={previousYear.label}
               />
               <ProjectionCard
                 title="Revenus"
                 icon={<DollarSign className="h-4 w-4 text-blue-600" />}
-                actual={actual.revenue}
+                actual={previousYear.revenue}
                 projected={yearProjection.revenue}
                 format="currency"
-                trend="up"
-                actualLabel={actual.isLastMonthData ? "Mois dernier" : "Actuel"}
+                trend={yearProjection.revenue > previousYear.revenue ? 'up' : 'down'}
+                actualLabel={previousYear.label}
               />
               <ProjectionCard
                 title="Base Clients"
                 icon={<Users className="h-4 w-4 text-purple-600" />}
-                actual={actual.clientBase}
+                actual={previousYear.customers}
                 projected={yearProjection.clientBase}
                 format="number"
-                trend={yearProjection.clientBase > actual.clientBase ? 'up' : 'down'}
-                actualLabel="Base Actuelle"
+                trend={yearProjection.clientBase > previousYear.customers ? 'up' : 'down'}
+                actualLabel={previousYear.label}
               />
               <ProjectionCard
                 title="Taux de Churn"
