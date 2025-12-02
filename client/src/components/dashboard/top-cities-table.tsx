@@ -21,6 +21,8 @@ export default function TopCitiesTable({ entity, filters }: TopCitiesTableProps)
   if (filters?.departement) queryParams.set('departement', filters.departement);
   if (filters?.ville) queryParams.set('ville', filters.ville);
   if (filters?.periode) queryParams.set('periode', filters.periode);
+  if (filters?.startDate) queryParams.set('startDate', filters.startDate);
+  if (filters?.endDate) queryParams.set('endDate', filters.endDate);
   
   const queryString = queryParams.toString();
   const geoUrl = `/api/analytics/${entity}/geographical${queryString ? '?' + queryString : ''}`;

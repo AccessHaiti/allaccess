@@ -19,6 +19,8 @@ export default function NewSalesSection({ entity, filters, activeFiltersLabel }:
   if (filters?.departement) queryParams.set('departement', filters.departement);
   if (filters?.ville) queryParams.set('ville', filters.ville);
   if (filters?.periode) queryParams.set('periode', filters.periode);
+  if (filters?.startDate) queryParams.set('startDate', filters.startDate);
+  if (filters?.endDate) queryParams.set('endDate', filters.endDate);
   
   const queryString = queryParams.toString();
   const metricsUrl = `/api/analytics/${entity}/metrics${queryString ? '?' + queryString : ''}`;

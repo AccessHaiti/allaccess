@@ -18,18 +18,28 @@ interface WeeklyMetric {
 }
 
 export default function WeeklyPerformance({ entity, filters }: WeeklyPerformanceProps) {
+  // Build query params but EXCLUDE date filters - weekly performance always shows current week
   const queryParams = new URLSearchParams();
   if (filters?.vendeur) queryParams.set('vendeur', filters.vendeur);
   if (filters?.plan) queryParams.set('plan', filters.plan);
   if (filters?.departement) queryParams.set('departement', filters.departement);
   if (filters?.ville) queryParams.set('ville', filters.ville);
-  if (filters?.periode) queryParams.set('periode', filters.periode);
+  // Note: periode, startDate, endDate are intentionally NOT included
+  // This component always shows current week performance regardless of date filters
   
   const queryString = queryParams.toString();
   const trendsUrl = `/api/analytics/${entity}/trends${queryString ? '?' + queryString : ''}`;
 
+  // Create a filtered version of filters for queryKey (exclude date filters)
+  const nonDateFilters = {
+    vendeur: filters?.vendeur,
+    plan: filters?.plan,
+    departement: filters?.departement,
+    ville: filters?.ville
+  };
+  
   const { data: trends, isLoading } = useQuery({
-    queryKey: [trendsUrl, filters],
+    queryKey: [trendsUrl, nonDateFilters],
     queryFn: () => fetch(trendsUrl).then(res => res.json()),
   });
 
