@@ -1,9 +1,12 @@
 import { useState } from "react";
-import { Filter, ChevronDown, X, Menu, Settings } from "lucide-react";
+import { Filter, ChevronDown, X, Menu, Settings, Calendar as CalendarIcon } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { useQuery } from "@tanstack/react-query";
+import { format } from "date-fns";
 import type { Entity, Filters } from "@shared/schema";
 
 interface FiltersBarProps {
@@ -23,6 +26,13 @@ interface FilterOption {
 
 export default function FiltersBar({ selectedEntity, onEntityChange, filters, onFiltersChange }: FiltersBarProps) {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [customDateOpen, setCustomDateOpen] = useState(false);
+  const [startDate, setStartDate] = useState<Date | undefined>(
+    filters.startDate ? new Date(filters.startDate) : undefined
+  );
+  const [endDate, setEndDate] = useState<Date | undefined>(
+    filters.endDate ? new Date(filters.endDate) : undefined
+  );
   
   const { data: geoData, isLoading: geoLoading } = useQuery({
     queryKey: ["/api/analytics", selectedEntity, "geographical"],
@@ -48,7 +58,7 @@ export default function FiltersBar({ selectedEntity, onEntityChange, filters, on
       id: "periode",
       label: "Period",
       icon: "📅",
-      options: ["All time", "Today", "This week", "This month", "This quarter", "This year"],
+      options: ["All time", "Today", "This week", "This month", "This quarter", "This year", "Custom"],
       defaultValue: "All time"
     },
     {
@@ -93,13 +103,59 @@ export default function FiltersBar({ selectedEntity, onEntityChange, filters, on
 
   const handleFilterChange = (filterId: string, value: string) => {
     const isDefaultValue = value.startsWith("All");
+    
+    if (filterId === 'periode' && value === 'Custom') {
+      setCustomDateOpen(true);
+      return;
+    }
+    
+    if (filterId === 'periode' && value !== 'Custom') {
+      setStartDate(undefined);
+      setEndDate(undefined);
+      onFiltersChange({
+        ...filters,
+        [filterId]: isDefaultValue ? undefined : value,
+        startDate: undefined,
+        endDate: undefined
+      });
+      return;
+    }
+    
     onFiltersChange({
       ...filters,
       [filterId]: isDefaultValue ? undefined : value
     });
   };
 
+  const handleCustomDateApply = () => {
+    if (startDate && endDate) {
+      const startStr = format(startDate, 'yyyy-MM-dd');
+      const endStr = format(endDate, 'yyyy-MM-dd');
+      onFiltersChange({
+        ...filters,
+        periode: 'Custom',
+        startDate: startStr,
+        endDate: endStr
+      });
+      setCustomDateOpen(false);
+    }
+  };
+
+  const handleCustomDateClear = () => {
+    setStartDate(undefined);
+    setEndDate(undefined);
+    onFiltersChange({
+      ...filters,
+      periode: undefined,
+      startDate: undefined,
+      endDate: undefined
+    });
+    setCustomDateOpen(false);
+  };
+
   const clearAllFilters = () => {
+    setStartDate(undefined);
+    setEndDate(undefined);
     onFiltersChange({});
   };
 
@@ -193,6 +249,62 @@ export default function FiltersBar({ selectedEntity, onEntityChange, filters, on
           <div className="flex items-center space-x-3 flex-wrap gap-y-2">
             <FilterDropdowns options={filterOptions} />
           </div>
+
+          {/* Custom Date Range Picker */}
+          <Popover open={customDateOpen} onOpenChange={setCustomDateOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className={`h-8 text-xs ${filters.periode === 'Custom' ? 'ring-2 ring-blue-500 border-blue-500' : ''} ${!filters.startDate && !filters.endDate && filters.periode !== 'Custom' ? 'hidden' : ''}`}
+                data-testid="button-custom-date"
+              >
+                <CalendarIcon className="w-3 h-3 mr-1" />
+                {filters.startDate && filters.endDate 
+                  ? `${format(new Date(filters.startDate), 'MMM d, yyyy')} - ${format(new Date(filters.endDate), 'MMM d, yyyy')}`
+                  : 'Select dates'}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-4" align="start">
+              <div className="space-y-4">
+                <div className="text-sm font-medium">Select Date Range</div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-xs text-gray-500 mb-1 block">Start Date</label>
+                    <Calendar
+                      mode="single"
+                      selected={startDate}
+                      onSelect={setStartDate}
+                      initialFocus
+                      className="rounded border"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs text-gray-500 mb-1 block">End Date</label>
+                    <Calendar
+                      mode="single"
+                      selected={endDate}
+                      onSelect={setEndDate}
+                      className="rounded border"
+                      disabled={(date) => startDate ? date < startDate : false}
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end space-x-2 pt-2 border-t">
+                  <Button variant="outline" size="sm" onClick={handleCustomDateClear}>
+                    Clear
+                  </Button>
+                  <Button 
+                    size="sm" 
+                    onClick={handleCustomDateApply}
+                    disabled={!startDate || !endDate}
+                  >
+                    Apply
+                  </Button>
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
 
           {/* Clear All Filters Button */}
           <div className="flex items-center space-x-2 ml-auto">

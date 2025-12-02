@@ -38,6 +38,8 @@ export const filtersSchema = z.object({
   ville: z.string().optional(),
   vendeur: z.string().optional(),
   plan: z.string().optional(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
 });
 
 export type AnalyticsMetrics = z.infer<typeof analyticsMetricsSchema>;

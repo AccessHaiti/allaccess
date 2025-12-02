@@ -80,7 +80,7 @@ export class BigQueryService {
       }
       
       // Add date filter
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)');
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
@@ -109,7 +109,7 @@ export class BigQueryService {
       }
       
       // Add date filter
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date');
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
@@ -163,7 +163,7 @@ export class BigQueryService {
   }
 
   // Helper function to get date filter condition
-  private getDateFilterCondition(periode: string, dateColumn: string): string {
+  private getDateFilterCondition(periode: string, dateColumn: string, startDate?: string, endDate?: string): string {
     if (!periode || periode === 'All time') {
       return '';
     }
@@ -186,6 +186,11 @@ export class BigQueryService {
         break;
       case 'This year':
         condition = `${dateColumn} >= DATE_TRUNC(CURRENT_DATE(), YEAR) AND ${dateColumn} <= CURRENT_DATE()`;
+        break;
+      case 'Custom':
+        if (startDate && endDate) {
+          condition = `${dateColumn} >= '${startDate}' AND ${dateColumn} <= '${endDate}'`;
+        }
         break;
       default:
         condition = '';
@@ -217,7 +222,7 @@ export class BigQueryService {
       }
       
       // Add date filter
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)');
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
@@ -248,7 +253,7 @@ export class BigQueryService {
       }
       
       // Add date filter
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date');
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
@@ -310,7 +315,7 @@ export class BigQueryService {
       }
       
       // Add date filter
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)');
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
@@ -348,7 +353,7 @@ export class BigQueryService {
       }
       
       // Add date filter
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date');
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
@@ -415,7 +420,7 @@ export class BigQueryService {
       }
       
       // Add date filter
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)');
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
@@ -446,7 +451,7 @@ export class BigQueryService {
       }
       
       // Add date filter
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date');
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
@@ -512,7 +517,7 @@ export class BigQueryService {
       }
       
       // Add date filter
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)');
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
@@ -547,7 +552,7 @@ export class BigQueryService {
       }
       
       // Add date filter
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date');
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
@@ -668,7 +673,7 @@ export class BigQueryService {
       }
       
       // Add date filter
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)');
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
@@ -700,7 +705,7 @@ export class BigQueryService {
       }
       
       // Add date filter
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date');
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
@@ -764,7 +769,7 @@ export class BigQueryService {
       }
       
       // Add date filter
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)');
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
@@ -798,7 +803,7 @@ export class BigQueryService {
       }
       
       // Add date filter
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date');
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
