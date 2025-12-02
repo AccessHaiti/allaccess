@@ -207,11 +207,11 @@ export function Projections() {
                 trend={monthProjection.clientBase > actual.clientBase ? 'up' : 'down'}
               />
               <ProjectionCard
-                title="Churn Projeté"
+                title="Taux de Churn"
                 icon={<UserMinus className="h-4 w-4 text-red-600" />}
-                actual={`${actual.churnRate.toFixed(2)}%`}
-                projected={monthProjection.churnedCustomers}
-                format="number"
+                actual={actual.churnRate}
+                projected={monthProjection.churnRate}
+                format="percent"
                 trend="down"
               />
             </div>
@@ -247,11 +247,11 @@ export function Projections() {
                 trend={quarterProjection.clientBase > actual.clientBase ? 'up' : 'down'}
               />
               <ProjectionCard
-                title="Churn Projeté"
+                title="Taux de Churn"
                 icon={<UserMinus className="h-4 w-4 text-red-600" />}
-                actual={`${actual.churnRate.toFixed(2)}%`}
-                projected={quarterProjection.churnedCustomers}
-                format="number"
+                actual={actual.churnRate}
+                projected={quarterProjection.churnRate}
+                format="percent"
                 trend="down"
               />
             </div>
@@ -287,11 +287,11 @@ export function Projections() {
                 trend={yearProjection.clientBase > actual.clientBase ? 'up' : 'down'}
               />
               <ProjectionCard
-                title="Churn Projeté"
+                title="Taux de Churn"
                 icon={<UserMinus className="h-4 w-4 text-red-600" />}
-                actual={`${actual.churnRate.toFixed(2)}%`}
-                projected={yearProjection.churnedCustomers}
-                format="number"
+                actual={actual.churnRate}
+                projected={yearProjection.churnRate}
+                format="percent"
                 trend="down"
               />
             </div>
