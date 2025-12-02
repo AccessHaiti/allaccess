@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Dashboard from "@/pages/dashboard";
 import BigQueryExplorerPage from "@/pages/bigquery-explorer";
+import QueryCenter from "@/pages/query-center";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -16,6 +17,7 @@ function Router() {
       <Route path="/billing" component={Dashboard} />
       <Route path="/retails" component={Dashboard} />
       <Route path="/bigquery" component={BigQueryExplorerPage} />
+      <Route path="/query-center" component={QueryCenter} />
       <Route component={NotFound} />
     </Switch>
   );

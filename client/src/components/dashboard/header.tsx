@@ -1,7 +1,8 @@
-import { Download, RefreshCw } from "lucide-react";
+import { Download, RefreshCw, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { Link, useLocation } from "wouter";
 import type { Entity } from "@shared/schema";
 
 interface DashboardHeaderProps {
@@ -70,6 +71,19 @@ export default function DashboardHeader({
               </SelectContent>
             </Select>
             
+            {/* Query Center Link */}
+            <Link href="/query-center">
+              <Button 
+                variant="ghost" 
+                size="sm"
+                className="bg-white/10 hover:bg-white/20 text-white"
+                data-testid="button-query-center"
+              >
+                <MessageSquare className="w-4 h-4 mr-2" />
+                <span className="hidden sm:inline">Query Center</span>
+              </Button>
+            </Link>
+
             {/* Export Button */}
             <Button 
               variant="ghost" 
