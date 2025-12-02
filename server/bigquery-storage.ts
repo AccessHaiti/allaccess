@@ -75,7 +75,7 @@ export class BigQueryStorage implements IStorage {
 
   async getGeographicalData(entity: Entity, filters?: any): Promise<GeographicalData[]> {
     try {
-      const rawGeoData = await bigQueryService.getGeographicalData(entity);
+      const rawGeoData = await bigQueryService.getGeographicalData(entity, filters);
       
       // Transform raw BigQuery data with proper unique customer calculation
       const geoDataWithUniqueCustomers = await Promise.all(
@@ -100,9 +100,9 @@ export class BigQueryStorage implements IStorage {
     }
   }
 
-  async getPlanData(entity: Entity): Promise<any[]> {
+  async getPlanData(entity: Entity, filters?: any): Promise<any[]> {
     try {
-      const rawPlanData = await bigQueryService.getPlanData(entity);
+      const rawPlanData = await bigQueryService.getPlanData(entity, filters);
       
       return rawPlanData.map(data => ({
         plan: data.plan,
@@ -240,9 +240,9 @@ export class BigQueryStorage implements IStorage {
     }
   }
 
-  async getDepartmentTrends(entity: Entity): Promise<any[]> {
+  async getDepartmentTrends(entity: Entity, filters?: any): Promise<any[]> {
     try {
-      const rawData = await bigQueryService.getDepartmentTrends(entity);
+      const rawData = await bigQueryService.getDepartmentTrends(entity, filters);
       return rawData;
     } catch (error) {
       console.error(`Failed to get department trends for ${entity}:`, error);
@@ -250,9 +250,9 @@ export class BigQueryStorage implements IStorage {
     }
   }
 
-  async getRegionTrends(entity: Entity): Promise<any[]> {
+  async getRegionTrends(entity: Entity, filters?: any): Promise<any[]> {
     try {
-      const rawData = await bigQueryService.getRegionTrends(entity);
+      const rawData = await bigQueryService.getRegionTrends(entity, filters);
       return rawData;
     } catch (error) {
       console.error(`Failed to get region trends for ${entity}:`, error);
