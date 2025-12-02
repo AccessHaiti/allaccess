@@ -500,8 +500,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!messages || !Array.isArray(messages)) {
         return res.status(400).json({ error: "Messages array required" });
       }
-      const response = await aiChatService.chat(messages);
-      res.json(response);
+      const chatResponse = await aiChatService.chat(messages);
+      
+      // Format the response for the frontend
+      let responseText = "";
+      if (chatResponse.understanding) {
+        responseText += chatResponse.understanding + "\n\n";
+      }
+      if (chatResponse.analysis) {
+        responseText += chatResponse.analysis;
+      }
+      if (chatResponse.follow_up_questions && chatResponse.follow_up_questions.length > 0) {
+        responseText += "\n\n**Questions suggérées:**\n" + chatResponse.follow_up_questions.map(q => `• ${q}`).join("\n");
+      }
+      
+      res.json({ 
+        response: responseText.trim() || chatResponse.raw_response || "Réponse non disponible",
+        result: chatResponse.query_suggestion ? { 
+          metrics: { 
+            entity: chatResponse.query_suggestion.entity,
+            requestedMetrics: chatResponse.query_suggestion.metrics,
+            requestedDimensions: chatResponse.query_suggestion.dimensions
+          }
+        } : null
+      });
     } catch (error: any) {
       console.error('AI Chat error:', error);
       res.status(500).json({ error: error.message || "Failed to process chat" });

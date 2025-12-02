@@ -16,7 +16,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { MessageSquare, BarChart3, Save, Send, Loader2, Play, Trash2, Edit2, Plus, Bot, User, Download, RefreshCw } from "lucide-react";
 import { formatNumber, formatCurrency } from "@/lib/utils";
 import type { SavedQuery } from "@shared/schema";
-import DashboardHeader from "@/components/dashboard/header";
+import { Link } from "wouter";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 
 interface ChatMessage {
@@ -39,12 +39,27 @@ export default function QueryCenter() {
 
   return (
     <div className="min-h-screen bg-background">
-      <DashboardHeader 
-        selectedEntity="alez"
-        onEntityChange={() => {}}
-        dateRange="Last 30 Days"
-        onDateRangeChange={() => {}}
-      />
+      <header className="bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-lg">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            <div className="flex items-center space-x-4">
+              <Link href="/">
+                <span className="text-lg sm:text-xl font-bold tracking-tight cursor-pointer hover:text-blue-100">
+                  HTV Group Analytics
+                </span>
+              </Link>
+              <span className="text-blue-100 text-sm hidden md:inline">/ Query Center</span>
+            </div>
+            <div className="flex items-center space-x-2">
+              <Link href="/">
+                <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white">
+                  Back to Dashboard
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </header>
       
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-8">
