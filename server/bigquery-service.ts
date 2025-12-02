@@ -2173,6 +2173,74 @@ export class BigQueryService {
       const [prevYearRows] = await this.bigquery!.query({ query: prevYearQuery });
       const prevYearData = prevYearRows.length > 0 ? prevYearRows[0] : null;
 
+      // Get current quarter-to-date actuals (completed months only, excluding current month)
+      const currentQuarterStartMonth = (currentQuarter - 1) * 3 + 1;
+      
+      const currentQuarterToDateQuery = `
+        WITH quarter_data AS (
+          SELECT 
+            SUM(total) as revenue,
+            COUNT(DISTINCT account_id) as customers
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+          WHERE ${filterClause}
+            AND EXTRACT(YEAR FROM DATE(sold_date)) = ${currentYear}
+            AND EXTRACT(MONTH FROM DATE(sold_date)) >= ${currentQuarterStartMonth}
+            AND EXTRACT(MONTH FROM DATE(sold_date)) < ${currentMonth}
+        ),
+        new_customers AS (
+          SELECT COUNT(DISTINCT account_id) as new_sales
+          FROM (
+            SELECT account_id, MIN(DATE(sold_date)) as first_activity
+            FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+            WHERE ${filterClause}
+            GROUP BY account_id
+          )
+          WHERE EXTRACT(YEAR FROM first_activity) = ${currentYear}
+            AND EXTRACT(MONTH FROM first_activity) >= ${currentQuarterStartMonth}
+            AND EXTRACT(MONTH FROM first_activity) < ${currentMonth}
+        )
+        SELECT 
+          COALESCE(qd.revenue, 0) as revenue,
+          COALESCE(qd.customers, 0) as customers,
+          COALESCE(nc.new_sales, 0) as new_sales
+        FROM quarter_data qd, new_customers nc
+      `;
+
+      const [currentQTDRows] = await this.bigquery!.query({ query: currentQuarterToDateQuery });
+      const currentQTDData = currentQTDRows.length > 0 ? currentQTDRows[0] : null;
+
+      // Get current year-to-date actuals (completed months only, excluding current month)
+      const currentYearToDateQuery = `
+        WITH year_data AS (
+          SELECT 
+            SUM(total) as revenue,
+            COUNT(DISTINCT account_id) as customers
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+          WHERE ${filterClause}
+            AND EXTRACT(YEAR FROM DATE(sold_date)) = ${currentYear}
+            AND EXTRACT(MONTH FROM DATE(sold_date)) < ${currentMonth}
+        ),
+        new_customers AS (
+          SELECT COUNT(DISTINCT account_id) as new_sales
+          FROM (
+            SELECT account_id, MIN(DATE(sold_date)) as first_activity
+            FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+            WHERE ${filterClause}
+            GROUP BY account_id
+          )
+          WHERE EXTRACT(YEAR FROM first_activity) = ${currentYear}
+            AND EXTRACT(MONTH FROM first_activity) < ${currentMonth}
+        )
+        SELECT 
+          COALESCE(yd.revenue, 0) as revenue,
+          COALESCE(yd.customers, 0) as customers,
+          COALESCE(nc.new_sales, 0) as new_sales
+        FROM year_data yd, new_customers nc
+      `;
+
+      const [currentYTDRows] = await this.bigquery!.query({ query: currentYearToDateQuery });
+      const currentYTDData = currentYTDRows.length > 0 ? currentYTDRows[0] : null;
+
       // Calculate projections using historical averages
       const avgMonthlyRevenue = historical ? parseFloat(historical.avg_monthly_revenue) || 0 : 0;
       const avgMonthlyNewCustomers = historical ? parseFloat(historical.avg_monthly_new_customers) || 0 : 0;
@@ -2213,17 +2281,26 @@ export class BigQueryService {
       const monthEndChurned = Math.round(currentActiveBase * (monthlyChurnRate / 100));
       const monthEndClientBase = currentActiveBase + Math.round(monthEndNewSales) - monthEndChurned;
 
-      // Quarter-end projections (add remaining months using averages)
-      const quarterEndRevenue = monthEndRevenue + (avgMonthlyRevenue * remainingMonthsInQuarter);
-      const quarterEndNewSales = monthEndNewSales + (avgMonthlyNewCustomers * remainingMonthsInQuarter);
-      const quarterEndChurned = monthEndChurned * (1 + remainingMonthsInQuarter);
-      const quarterEndClientBase = currentActiveBase + Math.round(quarterEndNewSales) - Math.round(quarterEndChurned);
+      // Quarter-to-date actuals (completed months in current quarter)
+      const quarterToDateRevenue = currentQTDData ? parseFloat(currentQTDData.revenue) || 0 : 0;
+      const quarterToDateNewSales = currentQTDData ? parseInt(currentQTDData.new_sales) || 0 : 0;
+      
+      // Year-to-date actuals (completed months in current year)
+      const yearToDateRevenue = currentYTDData ? parseFloat(currentYTDData.revenue) || 0 : 0;
+      const yearToDateNewSales = currentYTDData ? parseInt(currentYTDData.new_sales) || 0 : 0;
 
-      // Year-end projections
-      const yearEndRevenue = monthEndRevenue + (avgMonthlyRevenue * remainingMonthsInYear);
-      const yearEndNewSales = monthEndNewSales + (avgMonthlyNewCustomers * remainingMonthsInYear);
-      const yearEndChurned = monthEndChurned * (1 + remainingMonthsInYear);
-      const yearEndClientBase = currentActiveBase + Math.round(yearEndNewSales) - Math.round(yearEndChurned);
+      // Quarter-end projections = QTD actuals + current month projection
+      // (current month is the last month of Q4, so no additional months to project)
+      const quarterEndRevenue = quarterToDateRevenue + monthEndRevenue;
+      const quarterEndNewSales = quarterToDateNewSales + Math.round(monthEndNewSales);
+      const quarterEndChurned = monthEndChurned * 3; // Approximate 3 months of churn for quarter
+      const quarterEndClientBase = currentActiveBase + quarterEndNewSales - quarterEndChurned;
+
+      // Year-end projections = YTD actuals + current month projection
+      const yearEndRevenue = yearToDateRevenue + monthEndRevenue;
+      const yearEndNewSales = yearToDateNewSales + Math.round(monthEndNewSales);
+      const yearEndChurned = monthEndChurned * 12; // Approximate 12 months of churn for year
+      const yearEndClientBase = currentActiveBase + yearEndNewSales - yearEndChurned;
 
       return {
         currentPeriod: {
