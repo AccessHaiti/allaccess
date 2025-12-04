@@ -1,0 +1,386 @@
+CEO DASHBOARD - COMPREHENSIVE COMPONENT DOCUMENTATION
+Overview
+The CEO Dashboard (client/src/pages/ceo.tsx) is a comprehensive executive analytics page that provides a 360° view of HTV Group's business performance across all entities (Alèz, Hainet, Tele Haiti).
+
+🎨 PAGE STRUCTURE
+1. Header Section
+Component: DashboardHeader
+Purpose: Navigation and entity selection
+Features:
+Dropdown menu to switch between entities
+Currently shows "CEO Dashboard"
+Allows navigation to Alèz, Hainet, Tele Haiti, or Billing pages
+2. Page Title & Metadata
+Purpose: Page identification and data freshness indicator
+Features: Real-time timestamp showing when data was last fetched
+📦 MAIN COMPONENTS
+Component 1: Debug Info Panel 🔧
+Type: Card (Yellow background - development only)
+
+Purpose: Development debugging information
+
+Data Displayed:
+
+Total MRR value
+Total customer count
+Number of trend months available
+Number of regions with data
+Number of entities tracked
+Visual Style:
+
+Yellow background (bg-yellow-50)
+Yellow border (border-yellow-200)
+Monospace font for technical data
+Recommendation: Remove in production
+
+Component 2: No Data Alert ⚠️
+Type: Card (Blue background)
+
+Trigger: Shows when totalMRR === 0 && totalCustomers === 0
+
+Purpose: Inform user why no data is displayed
+
+Content:
+
+Alert icon (AlertTriangle)
+Explanation of possible causes:
+No data in BigQuery tables
+Filters too restrictive
+Schema mismatch
+Data needs importing
+Recommended Actions Listed:
+
+Verify BigQuery tables have data
+Check table schema
+Remove filters
+Run test queries
+Visual Style:
+
+Blue background (bg-blue-50)
+Blue border (border-blue-200)
+Bullet-point lists for clarity
+Component 3: AI Insight Banner 🤖
+Type: Card (Gradient background)
+
+Trigger: Shows when insight text exists
+
+Purpose: Display AI-generated business insights in natural language
+
+Layout:
+
+Bar chart icon (BarChart3) on left
+Title: "AI Business Insight"
+Natural language insight text
+Example Insights:
+
+"HTV Group is growing with 12.5% MRR change this month"
+"ALEZ leads with 15.3% growth"
+"Strong customer retention at 3.2% churn"
+"Top performing region: Ouest with $XXX,XXX in MRR"
+Visual Style:
+
+Gradient background (bg-gradient-to-r from-blue-600 to-indigo-600)
+White text
+Large readable font (text-lg)
+Component 4: Key Metrics Grid 📊
+Type: 4-Card Grid Layout
+
+Purpose: Display critical business KPIs at a glance
+
+Card 4a: Total MRR 💰
+Icon: Dollar sign (blue)
+Left Border: Blue accent (border-l-blue-600)
+Primary Metric: Total MRR in USD
+Secondary Metric: Month-over-month growth percentage
+Trend Indicator:
+Green arrow up (positive growth)
+Red arrow down (negative growth)
+Gray horizontal (no change)
+Card 4b: Total Customers 👥
+Icon: Users (green)
+Left Border: Green accent (border-l-green-600)
+Primary Metric: Total customer count (formatted with commas)
+Secondary Metric: Month-over-month customer growth %
+Trend Indicator: Color-coded arrow
+Card 4c: Average ARPU 📈
+Icon: Activity (purple)
+Left Border: Purple accent (border-l-purple-600)
+Primary Metric: Average Revenue Per User in USD
+Secondary Metric: "Per customer/month" label
+Purpose: Shows revenue efficiency
+Card 4d: Average Churn Rate ⚠️
+Icon: Alert triangle (orange)
+Left Border: Orange accent (border-l-orange-600)
+Primary Metric: Average churn rate as percentage
+Secondary Metric: Status indicator
+"⚠️ Above target" (red) if > 5%
+"✓ Within target" (green) if ≤ 5%
+Purpose: Customer retention health check
+Component 5: MRR Trend Chart 📈
+Type: ResponsiveContainer with LineChart (Recharts)
+
+Purpose: Visualize 12-month revenue trends across all entities
+
+Chart Configuration:
+
+Chart Type: Multi-line chart
+Height: 400px
+Responsive: Yes (100% width)
+Data Lines (4 total):
+
+Alèz Line - Blue (#2563eb)
+Hainet Line - Green (#16a34a)
+Tele Haiti Line - Purple (#9333ea)
+Total Line - Bold gray (#1f2937), 3px stroke width
+Chart Elements:
+
+X-Axis: Billing periods (e.g., "2024-01", "2024-02")
+Y-Axis: Currency values (formatted)
+Grid: Subtle gray lines
+Tooltip: Shows detailed values on hover
+Legend: Entity names at bottom
+Special Features:
+
+Dot markers on data points
+Smooth curve interpolation (monotone)
+Automatic currency formatting on Y-axis
+Component 6: Customer Growth Chart 👥
+Type: ResponsiveContainer with AreaChart (Recharts)
+
+Purpose: Show customer acquisition trends by entity
+
+Chart Configuration:
+
+Chart Type: Stacked area chart
+Height: 400px
+Responsive: Yes
+Data Areas (3 layers):
+
+Alèz Area - Blue fill (#3b82f6), stacked
+Hainet Area - Green fill (#10b981), stacked
+Tele Haiti Area - Purple fill (#a855f7), stacked
+Visual Effect:
+
+Semi-transparent fills (opacity ~0.6)
+Layered/stacked visualization
+Shows cumulative customer growth
+Easy to see which entity contributes most
+Chart Elements:
+
+Grid lines
+Tooltip with all entity values
+Legend
+Formatted number values
+Component 7: Entity Comparison Chart 📊
+Type: ResponsiveContainer with BarChart (Recharts)
+
+Purpose: Side-by-side comparison of entity MRR
+
+Chart Configuration:
+
+Chart Type: Grouped bar chart
+Height: 300px
+Responsive: Yes
+Bars (3 per period):
+
+Alèz - Blue bars
+Hainet - Green bars
+Tele Haiti - Purple bars
+Layout:
+
+Bars grouped by period
+Easy visual comparison
+Color-coded by entity
+Shows relative performance
+Use Case:
+
+Compare entity performance side-by-side
+Identify strongest/weakest entity
+Track changes over time
+Component 8: Geographic Revenue Chart 🗺️
+Type: ResponsiveContainer with BarChart (Recharts)
+
+Purpose: Display top 10 performing geographic regions
+
+Chart Configuration:
+
+Chart Type: Horizontal bar chart
+Height: 400px
+Layout: Vertical (horizontal bars)
+Data:
+
+X-Axis: Total MRR (currency formatted)
+Y-Axis: Department/region names
+Bar Color: Blue (#3b82f6)
+Features:
+
+Sorted by revenue (highest to lowest)
+Shows top 10 regions only
+Easy to identify best markets
+Currency formatting on axis
+Component 9: Top Regions Table 📋
+Type: Card with data table
+
+Purpose: Detailed breakdown of top 10 performing regions
+
+Columns:
+
+Rank - Position (1-10)
+Department - Region name
+Total MRR - Revenue in USD (formatted with commas)
+Customers - Customer count (formatted with commas)
+ARPU - Average revenue per user (calculated, formatted)
+Visual Style:
+
+Zebra striping (alternating row colors)
+Header row with dark background
+Borders between cells
+Hover effect on rows
+Calculations:
+
+ARPU = MRR / Customers (per region)
+Automatically sorted by MRR
+Component 10: Entity Performance Cards 🏢
+Type: 3-Card Grid (Alèz, Hainet, Tele Haiti)
+
+Purpose: Detailed metrics for each entity
+
+Card Layout (repeated 3 times):
+
+Card Header:
+Entity name (uppercase)
+Building icon
+Hover shadow effect
+Metrics Displayed:
+MRR
+
+Large blue number
+Growth percentage below (color-coded)
+Trend arrow
+Customers
+
+Bold count
+Formatted with commas
+ARPU
+
+Currency formatted
+Per customer metric
+Churn Rate
+
+Percentage display
+Color-coded:
+Red if > 5%
+Green if ≤ 5%
+Visual Features:
+
+Card border on hover
+Organized vertical layout
+Clear data hierarchy
+Color-coded indicators
+Component 11: Critical Alerts Panel 🚨
+Type: Card with alert list
+
+Trigger: Shows when alerts.length > 0
+
+Purpose: Display automated problem detection
+
+Alert Types:
+
+Critical (red background)
+
+Border: Red
+Background: bg-red-50
+Icon: 🔴
+Warning (yellow background)
+
+Border: Yellow
+Background: bg-yellow-50
+Icon: ⚠️
+Info (blue background)
+
+Border: Blue
+Background: bg-blue-50
+Icon: ℹ️
+Alert Content:
+
+Severity indicator
+Problem description
+Specific metric that triggered alert
+Entity name (if applicable)
+Example Alerts:
+
+"Average churn rate of 7.2% exceeds target of 5%"
+"ALEZ MRR declined by 8.3%"
+"TELEHAITI churn rate at 9.1% - immediate action required"
+🎯 DATA FLOW
+State Management:
+Data Fetching:
+Endpoint: /api/analytics/ceo/summary
+Method: GET with query parameters
+Frequency: On mount and when filters change
+Error Handling: Try-catch with user-friendly error display
+Data Structure:
+🎨 VISUAL DESIGN
+Color Scheme:
+Alèz: Blue (#2563eb, #3b82f6)
+Hainet: Green (#16a34a, #10b981)
+Tele Haiti: Purple (#9333ea, #a855f7)
+Positive Trends: Green
+Negative Trends: Red
+Neutral: Gray
+Alerts: Red (critical), Yellow (warning), Blue (info)
+Typography:
+Page Title: 4xl, bold
+Section Titles: 2xl, bold
+Metric Values: 3xl, bold
+Labels: sm, medium weight
+Body Text: Base size
+Layout:
+Max Width: 1800px
+Padding: 8 (2rem)
+Grid Gaps: 6 (1.5rem)
+Card Padding: 6 (1.5rem)
+Responsive: Mobile, tablet, desktop
+🔄 LOADING STATES
+Loading UI:
+Page title: "CEO Dashboard - Loading..."
+4 animated skeleton cards
+Pulsing animation effect
+Gray placeholder boxes
+Error UI:
+Red border card
+Error message display
+Retry button
+Helpful troubleshooting info
+📱 RESPONSIVE DESIGN
+Grid Breakpoints:
+Mobile (< 768px): Single column layout
+Tablet (768px - 1024px): 2 columns for key metrics
+Desktop (> 1024px): 4 columns for key metrics, 3 for entities
+Chart Responsiveness:
+All charts use ResponsiveContainer
+Automatically adjust to viewport
+Maintain aspect ratios
+Touch-friendly on mobile
+🔧 HELPER FUNCTIONS
+formatCurrency(value: number)
+Formats numbers as USD currency
+No decimal places
+Comma separators
+Returns: "$1,234,567"
+formatChartCurrency(value: number)
+Abbreviates large numbers
+$1.5M for millions
+$150K for thousands
+Used in chart axes
+getTrendIcon(value: number)
+Returns: <TrendingUp> (green) if positive
+Returns: <TrendingDown> (red) if negative
+Returns: <Activity> (gray) if zero
+getTrendColor(value: number)
+Returns: "text-green-600" if positive
+Returns: "text-red-600" if negative
+Returns: "text-gray-600" if zero
+handleEntityChange(entity: Entity)
+Navigates to selected entity page
+Routes: /ceo, /alez, /hainet, /telehaiti,

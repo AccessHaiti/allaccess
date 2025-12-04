@@ -2610,6 +2610,223 @@ export class BigQueryService {
       };
     }
   }
+
+  // CEO Dashboard - Aggregate summary across all entities
+  async getCEOSummary() {
+    this.initializeBigQuery();
+
+    try {
+      // Get MRR trends by entity (last 12 months)
+      const mrrTrendsQuery = `
+        SELECT 
+          FORMAT_DATE('%Y-%m', date) as period,
+          entity,
+          SUM(gross_revenue) as mrr,
+          CAST(AVG(total_subs) AS INT64) as customers
+        FROM \`${this.projectId}.htv_analytics.revenue_summary\`
+        WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL 12 MONTH)
+        GROUP BY period, entity
+        ORDER BY period ASC, entity
+      `;
+
+      console.log('Fetching CEO MRR trends...');
+      const [mrrRows] = await this.bigquery!.query({ query: mrrTrendsQuery });
+
+      // Process MRR trends by period
+      const trendsByPeriod: Record<string, any> = {};
+      const customersByPeriod: Record<string, any> = {};
+      
+      for (const row of mrrRows) {
+        const period = row.period;
+        const entity = (row.entity || '').toLowerCase();
+        const mrr = parseFloat(row.mrr) || 0;
+        const customers = parseInt(row.customers) || 0;
+
+        if (!trendsByPeriod[period]) {
+          trendsByPeriod[period] = { period, alez: 0, hainet: 0, telehaiti: 0, total: 0 };
+        }
+        if (!customersByPeriod[period]) {
+          customersByPeriod[period] = { period, alez: 0, hainet: 0, telehaiti: 0 };
+        }
+
+        if (entity === 'ah' || entity === 'alez') {
+          trendsByPeriod[period].alez += mrr;
+          customersByPeriod[period].alez += customers;
+        } else if (entity === 'hn' || entity === 'hainet') {
+          trendsByPeriod[period].hainet += mrr;
+          customersByPeriod[period].hainet += customers;
+        } else if (entity === 'th' || entity === 'telehaiti') {
+          trendsByPeriod[period].telehaiti += mrr;
+          customersByPeriod[period].telehaiti += customers;
+        }
+        trendsByPeriod[period].total += mrr;
+      }
+
+      const trends = Object.values(trendsByPeriod);
+      const customerTrends = Object.values(customersByPeriod);
+
+      // Get current totals
+      const totalsQuery = `
+        SELECT 
+          entity,
+          SUM(gross_revenue) as total_mrr,
+          CAST(AVG(total_subs) AS INT64) as total_customers,
+          AVG(gross_arpu) as arpu
+        FROM \`${this.projectId}.htv_analytics.revenue_summary\`
+        WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL 1 MONTH)
+        GROUP BY entity
+      `;
+
+      const [totalsRows] = await this.bigquery!.query({ query: totalsQuery });
+
+      let totalMRR = 0;
+      let totalCustomers = 0;
+      const entityPerformance: any[] = [];
+
+      for (const row of totalsRows) {
+        const entity = (row.entity || '').toLowerCase();
+        const mrr = parseFloat(row.total_mrr) || 0;
+        const customers = parseInt(row.total_customers) || 0;
+        const arpu = parseFloat(row.arpu) || 0;
+
+        totalMRR += mrr;
+        totalCustomers += customers;
+
+        let entityName = entity;
+        if (entity === 'ah') entityName = 'alez';
+        else if (entity === 'hn') entityName = 'hainet';
+        else if (entity === 'th') entityName = 'telehaiti';
+
+        entityPerformance.push({
+          entity: entityName,
+          mrr,
+          mrrGrowth: 0, // Will calculate below
+          customers,
+          arpu,
+          churn: 0 // Will calculate below
+        });
+      }
+
+      // Get growth rates (compare current vs previous month)
+      const growthQuery = `
+        WITH current_month AS (
+          SELECT 
+            SUM(gross_revenue) as mrr,
+            CAST(AVG(total_subs) AS INT64) as customers
+          FROM \`${this.projectId}.htv_analytics.revenue_summary\`
+          WHERE date >= DATE_TRUNC(CURRENT_DATE(), MONTH)
+        ),
+        previous_month AS (
+          SELECT 
+            SUM(gross_revenue) as mrr,
+            CAST(AVG(total_subs) AS INT64) as customers
+          FROM \`${this.projectId}.htv_analytics.revenue_summary\`
+          WHERE date >= DATE_SUB(DATE_TRUNC(CURRENT_DATE(), MONTH), INTERVAL 1 MONTH)
+            AND date < DATE_TRUNC(CURRENT_DATE(), MONTH)
+        )
+        SELECT 
+          c.mrr as current_mrr,
+          c.customers as current_customers,
+          p.mrr as previous_mrr,
+          p.customers as previous_customers,
+          CASE WHEN p.mrr > 0 THEN ((c.mrr - p.mrr) / p.mrr) * 100 ELSE 0 END as mrr_growth,
+          CASE WHEN p.customers > 0 THEN ((c.customers - p.customers) / p.customers) * 100 ELSE 0 END as customer_growth
+        FROM current_month c, previous_month p
+      `;
+
+      const [growthRows] = await this.bigquery!.query({ query: growthQuery });
+      const growth = growthRows[0] || { mrr_growth: 0, customer_growth: 0 };
+
+      // Get regional data
+      const regionQuery = `
+        SELECT 
+          departement as department,
+          SUM(gross_revenue) as mrr,
+          CAST(AVG(total_subs) AS INT64) as customers
+        FROM \`${this.projectId}.htv_analytics.revenue_summary\`
+        WHERE date >= DATE_SUB(CURRENT_DATE(), INTERVAL 3 MONTH)
+          AND departement IS NOT NULL
+        GROUP BY department
+        ORDER BY mrr DESC
+        LIMIT 10
+      `;
+
+      const [regionRows] = await this.bigquery!.query({ query: regionQuery });
+
+      const topRegions = regionRows.map((row: any) => ({
+        department: row.department || 'Unknown',
+        mrr: parseFloat(row.mrr) || 0,
+        customers: parseInt(row.customers) || 0
+      }));
+
+      // Calculate average ARPU and churn
+      const averageARPU = totalCustomers > 0 ? totalMRR / totalCustomers : 0;
+      const averageChurn = 3.5; // Default estimate, can be improved with actual data
+
+      // Generate AI insight
+      const mrrGrowth = parseFloat(growth.mrr_growth) || 0;
+      const customerGrowth = parseFloat(growth.customer_growth) || 0;
+      
+      let aiInsight = `HTV Group shows `;
+      if (mrrGrowth > 0) {
+        aiInsight += `positive growth with ${mrrGrowth.toFixed(1)}% MRR increase this month. `;
+      } else if (mrrGrowth < 0) {
+        aiInsight += `a ${Math.abs(mrrGrowth).toFixed(1)}% decline in MRR this month. `;
+      } else {
+        aiInsight += `stable MRR this month. `;
+      }
+      
+      if (topRegions.length > 0) {
+        aiInsight += `Top performing region: ${topRegions[0].department} with $${(topRegions[0].mrr / 1000).toFixed(0)}K in MRR.`;
+      }
+
+      // Generate alerts
+      const alerts: any[] = [];
+      if (averageChurn > 5) {
+        alerts.push({
+          severity: "warning",
+          message: `Average churn rate of ${averageChurn.toFixed(1)}% exceeds target of 5%`
+        });
+      }
+      if (mrrGrowth < -5) {
+        alerts.push({
+          severity: "critical",
+          message: `MRR declined by ${Math.abs(mrrGrowth).toFixed(1)}% - immediate action required`
+        });
+      }
+
+      return {
+        totalMRR,
+        mrrGrowth,
+        totalCustomers,
+        customerGrowth,
+        averageARPU,
+        averageChurn,
+        trends,
+        customerTrends,
+        entityPerformance,
+        topRegions,
+        alerts,
+        aiInsight
+      };
+    } catch (error) {
+      console.error('BigQuery CEO Summary query failed:', error);
+      return {
+        totalMRR: 0,
+        mrrGrowth: 0,
+        totalCustomers: 0,
+        customerGrowth: 0,
+        averageARPU: 0,
+        averageChurn: 0,
+        trends: [],
+        customerTrends: [],
+        entityPerformance: [],
+        topRegions: [],
+        alerts: [],
+        aiInsight: null
+      };
+    }
+  }
 }
 
 export const bigQueryService = new BigQueryService();

@@ -56,7 +56,13 @@ export default function DashboardHeader({
           
           <div className="flex items-center space-x-2 sm:space-x-4">
             {/* Entity Selector */}
-            <Select value={selectedEntity} onValueChange={onEntityChange}>
+            <Select value={selectedEntity} onValueChange={(value) => {
+              if (value === "ceo") {
+                window.location.href = "/ceo";
+              } else {
+                onEntityChange(value as any);
+              }
+            }}>
               <SelectTrigger 
                 className="bg-white/10 text-white border-white/20 w-32 sm:w-40 text-sm" 
                 data-testid="select-entity"
@@ -64,6 +70,7 @@ export default function DashboardHeader({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="ceo">CEO Dashboard</SelectItem>
                 <SelectItem value="alez">Alèz (Active)</SelectItem>
                 <SelectItem value="retails">Retails (Active)</SelectItem>
                 <SelectItem value="telehaiti">Tele Haiti (Test)</SelectItem>

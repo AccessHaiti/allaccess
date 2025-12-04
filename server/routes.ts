@@ -296,6 +296,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // CEO Dashboard Summary - aggregates data from all entities
+  app.get("/api/analytics/ceo/summary", async (req, res) => {
+    try {
+      const summary = await bigQueryService.getCEOSummary();
+      res.json(summary);
+    } catch (error) {
+      console.error('Error fetching CEO summary:', error);
+      res.status(500).json({ error: "Failed to fetch CEO summary data" });
+    }
+  });
+
   // BigQuery connection and testing routes
   app.post("/api/bigquery/initialize", async (req, res) => {
     try {
