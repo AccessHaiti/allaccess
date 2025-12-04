@@ -25,16 +25,16 @@ interface CEOSummary {
   averageChurn: number;
   trends: Array<{
     period: string;
-    alez: number;
+    accessHaiti: number;
     hainet: number;
-    telehaiti: number;
+    teleHaiti: number;
     total: number;
   }>;
   customerTrends: Array<{
     period: string;
-    alez: number;
+    accessHaiti: number;
     hainet: number;
-    telehaiti: number;
+    teleHaiti: number;
   }>;
   entityPerformance: Array<{
     entity: string;
@@ -271,9 +271,9 @@ export default function CEODashboard() {
                       labelFormatter={(label) => `Period: ${label}`}
                     />
                     <Legend />
-                    <Line type="monotone" dataKey="alez" name="Alèz" stroke="#2563eb" strokeWidth={2} dot={{ r: 3 }} />
+                    <Line type="monotone" dataKey="accessHaiti" name="Access Haiti" stroke="#2563eb" strokeWidth={2} dot={{ r: 3 }} />
                     <Line type="monotone" dataKey="hainet" name="Hainet" stroke="#16a34a" strokeWidth={2} dot={{ r: 3 }} />
-                    <Line type="monotone" dataKey="telehaiti" name="Tele Haiti" stroke="#9333ea" strokeWidth={2} dot={{ r: 3 }} />
+                    <Line type="monotone" dataKey="teleHaiti" name="Tele Haiti" stroke="#9333ea" strokeWidth={2} dot={{ r: 3 }} />
                     <Line type="monotone" dataKey="total" name="Total" stroke="#1f2937" strokeWidth={3} dot={{ r: 4 }} />
                   </LineChart>
                 </ResponsiveContainer>
@@ -294,9 +294,9 @@ export default function CEODashboard() {
                     <YAxis tickFormatter={(v) => formatNumber(v)} tick={{ fontSize: 11 }} />
                     <Tooltip formatter={(value: number) => formatNumber(value)} />
                     <Legend />
-                    <Area type="monotone" dataKey="alez" name="Alèz" stackId="1" fill="#3b82f6" stroke="#2563eb" fillOpacity={0.6} />
+                    <Area type="monotone" dataKey="accessHaiti" name="Access Haiti" stackId="1" fill="#3b82f6" stroke="#2563eb" fillOpacity={0.6} />
                     <Area type="monotone" dataKey="hainet" name="Hainet" stackId="1" fill="#10b981" stroke="#16a34a" fillOpacity={0.6} />
-                    <Area type="monotone" dataKey="telehaiti" name="Tele Haiti" stackId="1" fill="#a855f7" stroke="#9333ea" fillOpacity={0.6} />
+                    <Area type="monotone" dataKey="teleHaiti" name="Tele Haiti" stackId="1" fill="#a855f7" stroke="#9333ea" fillOpacity={0.6} />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -318,9 +318,9 @@ export default function CEODashboard() {
                     <YAxis tickFormatter={formatChartCurrency} tick={{ fontSize: 11 }} />
                     <Tooltip formatter={(value: number) => formatCurrency(value)} />
                     <Legend />
-                    <Bar dataKey="alez" name="Alèz" fill="#3b82f6" />
+                    <Bar dataKey="accessHaiti" name="Access Haiti" fill="#3b82f6" />
                     <Bar dataKey="hainet" name="Hainet" fill="#10b981" />
-                    <Bar dataKey="telehaiti" name="Tele Haiti" fill="#a855f7" />
+                    <Bar dataKey="teleHaiti" name="Tele Haiti" fill="#a855f7" />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

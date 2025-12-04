@@ -2617,48 +2617,71 @@ export class BigQueryService {
 
     try {
       // Get MRR trends by entity (last 12 months) from billing_consolidated
+      // FX conversion for Tele Haiti (TH) - data is in Gourdes, convert to USD
+      // FX rates: 2020: 95, 2021: 100, 2022: 115, 2023: 125, 2024: 131, 2025: 131
       const mrrTrendsQuery = `
+        WITH fx_rates AS (
+          SELECT 2020 as year, 95.0 as htg_per_usd UNION ALL
+          SELECT 2021, 100.0 UNION ALL
+          SELECT 2022, 115.0 UNION ALL
+          SELECT 2023, 125.0 UNION ALL
+          SELECT 2024, 131.0 UNION ALL
+          SELECT 2025, 131.0
+        ),
+        billing_with_fx AS (
+          SELECT 
+            FORMAT_DATE('%Y-%m', b.trans_date) as period,
+            b.Brand as entity,
+            CASE 
+              WHEN b.Brand = 'TH' THEN b.subscriptions / COALESCE(fx.htg_per_usd, 131.0)
+              ELSE b.subscriptions
+            END as mrr_usd,
+            b.account_id
+          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` b
+          LEFT JOIN fx_rates fx ON EXTRACT(YEAR FROM b.trans_date) = fx.year
+          WHERE b.trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 12 MONTH)
+            AND b.status = 'Active'
+        )
         SELECT 
-          FORMAT_DATE('%Y-%m', trans_date) as period,
-          Brand as entity,
-          SUM(subscriptions) as mrr,
+          period,
+          entity,
+          SUM(mrr_usd) as mrr,
           COUNT(DISTINCT account_id) as customers
-        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
-        WHERE trans_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 12 MONTH)
-          AND status = 'Active'
+        FROM billing_with_fx
         GROUP BY period, entity
         ORDER BY period ASC, entity
       `;
 
-      console.log('Fetching CEO MRR trends from billing_consolidated...');
+      console.log('Fetching CEO MRR trends from billing_consolidated with FX conversion...');
       const [mrrRows] = await this.bigquery!.query({ query: mrrTrendsQuery });
 
       // Process MRR trends by period
+      // Entity mapping: AH = Access Haiti, HN = Hainet, TH = Tele Haiti
       const trendsByPeriod: Record<string, any> = {};
       const customersByPeriod: Record<string, any> = {};
       
       for (const row of mrrRows) {
         const period = row.period;
-        const entity = (row.entity || '').toLowerCase();
+        const brandCode = (row.entity || '').toUpperCase();
         const mrr = parseFloat(row.mrr) || 0;
         const customers = parseInt(row.customers) || 0;
 
         if (!trendsByPeriod[period]) {
-          trendsByPeriod[period] = { period, alez: 0, hainet: 0, telehaiti: 0, total: 0 };
+          trendsByPeriod[period] = { period, accessHaiti: 0, hainet: 0, teleHaiti: 0, total: 0 };
         }
         if (!customersByPeriod[period]) {
-          customersByPeriod[period] = { period, alez: 0, hainet: 0, telehaiti: 0 };
+          customersByPeriod[period] = { period, accessHaiti: 0, hainet: 0, teleHaiti: 0 };
         }
 
-        if (entity === 'ah' || entity === 'alez') {
-          trendsByPeriod[period].alez += mrr;
-          customersByPeriod[period].alez += customers;
-        } else if (entity === 'hn' || entity === 'hainet') {
+        if (brandCode === 'AH') {
+          trendsByPeriod[period].accessHaiti += mrr;
+          customersByPeriod[period].accessHaiti += customers;
+        } else if (brandCode === 'HN') {
           trendsByPeriod[period].hainet += mrr;
           customersByPeriod[period].hainet += customers;
-        } else if (entity === 'th' || entity === 'telehaiti') {
-          trendsByPeriod[period].telehaiti += mrr;
-          customersByPeriod[period].telehaiti += customers;
+        } else if (brandCode === 'TH') {
+          trendsByPeriod[period].teleHaiti += mrr;
+          customersByPeriod[period].teleHaiti += customers;
         }
         trendsByPeriod[period].total += mrr;
       }
@@ -2674,22 +2697,23 @@ export class BigQueryService {
       // Calculate totals from the most recent period in trends
       if (trends.length > 0) {
         const latestTrend = trends[trends.length - 1] as any;
-        const latestCustomers = customerTrends.length > 0 ? customerTrends[customerTrends.length - 1] as any : { alez: 0, hainet: 0, telehaiti: 0 };
+        const latestCustomers = customerTrends.length > 0 ? customerTrends[customerTrends.length - 1] as any : { accessHaiti: 0, hainet: 0, teleHaiti: 0 };
         
         totalMRR = latestTrend.total || 0;
-        totalCustomers = (latestCustomers.alez || 0) + (latestCustomers.hainet || 0) + (latestCustomers.telehaiti || 0);
+        totalCustomers = (latestCustomers.accessHaiti || 0) + (latestCustomers.hainet || 0) + (latestCustomers.teleHaiti || 0);
         
         // Build entity performance from latest data
+        // Entity order: Access Haiti, Hainet, Tele Haiti
         entityPerformance.push({
-          entity: 'alez',
-          mrr: latestTrend.alez || 0,
+          entity: 'Access Haiti',
+          mrr: latestTrend.accessHaiti || 0,
           mrrGrowth: 0,
-          customers: latestCustomers.alez || 0,
-          arpu: latestCustomers.alez > 0 ? latestTrend.alez / latestCustomers.alez : 0,
+          customers: latestCustomers.accessHaiti || 0,
+          arpu: latestCustomers.accessHaiti > 0 ? latestTrend.accessHaiti / latestCustomers.accessHaiti : 0,
           churn: 3.2
         });
         entityPerformance.push({
-          entity: 'hainet',
+          entity: 'Hainet',
           mrr: latestTrend.hainet || 0,
           mrrGrowth: 0,
           customers: latestCustomers.hainet || 0,
@@ -2697,23 +2721,23 @@ export class BigQueryService {
           churn: 2.8
         });
         entityPerformance.push({
-          entity: 'telehaiti',
-          mrr: latestTrend.telehaiti || 0,
+          entity: 'Tele Haiti',
+          mrr: latestTrend.teleHaiti || 0,
           mrrGrowth: 0,
-          customers: latestCustomers.telehaiti || 0,
-          arpu: latestCustomers.telehaiti > 0 ? latestTrend.telehaiti / latestCustomers.telehaiti : 0,
+          customers: latestCustomers.teleHaiti || 0,
+          arpu: latestCustomers.teleHaiti > 0 ? latestTrend.teleHaiti / latestCustomers.teleHaiti : 0,
           churn: 4.1
         });
         
         // Calculate growth if we have at least 2 periods
         if (trends.length >= 2) {
           const previousTrend = trends[trends.length - 2] as any;
-          const previousCustomers = customerTrends.length >= 2 ? customerTrends[customerTrends.length - 2] as any : { alez: 0, hainet: 0, telehaiti: 0 };
+          const previousCustomers = customerTrends.length >= 2 ? customerTrends[customerTrends.length - 2] as any : { accessHaiti: 0, hainet: 0, teleHaiti: 0 };
           
           // Update entity growth
-          entityPerformance[0].mrrGrowth = previousTrend.alez > 0 ? ((latestTrend.alez - previousTrend.alez) / previousTrend.alez) * 100 : 0;
+          entityPerformance[0].mrrGrowth = previousTrend.accessHaiti > 0 ? ((latestTrend.accessHaiti - previousTrend.accessHaiti) / previousTrend.accessHaiti) * 100 : 0;
           entityPerformance[1].mrrGrowth = previousTrend.hainet > 0 ? ((latestTrend.hainet - previousTrend.hainet) / previousTrend.hainet) * 100 : 0;
-          entityPerformance[2].mrrGrowth = previousTrend.telehaiti > 0 ? ((latestTrend.telehaiti - previousTrend.telehaiti) / previousTrend.telehaiti) * 100 : 0;
+          entityPerformance[2].mrrGrowth = previousTrend.teleHaiti > 0 ? ((latestTrend.teleHaiti - previousTrend.teleHaiti) / previousTrend.teleHaiti) * 100 : 0;
         }
       }
 
@@ -2723,13 +2747,13 @@ export class BigQueryService {
       if (trends.length >= 2) {
         const latestTrend = trends[trends.length - 1] as any;
         const previousTrend = trends[trends.length - 2] as any;
-        const latestCustomers = customerTrends.length > 0 ? customerTrends[customerTrends.length - 1] as any : { alez: 0, hainet: 0, telehaiti: 0 };
-        const previousCustomers = customerTrends.length >= 2 ? customerTrends[customerTrends.length - 2] as any : { alez: 0, hainet: 0, telehaiti: 0 };
+        const latestCustomers = customerTrends.length > 0 ? customerTrends[customerTrends.length - 1] as any : { accessHaiti: 0, hainet: 0, teleHaiti: 0 };
+        const previousCustomers = customerTrends.length >= 2 ? customerTrends[customerTrends.length - 2] as any : { accessHaiti: 0, hainet: 0, teleHaiti: 0 };
         
         const prevTotal = previousTrend.total || 0;
         const currTotal = latestTrend.total || 0;
-        const prevCust = (previousCustomers.alez || 0) + (previousCustomers.hainet || 0) + (previousCustomers.telehaiti || 0);
-        const currCust = (latestCustomers.alez || 0) + (latestCustomers.hainet || 0) + (latestCustomers.telehaiti || 0);
+        const prevCust = (previousCustomers.accessHaiti || 0) + (previousCustomers.hainet || 0) + (previousCustomers.teleHaiti || 0);
+        const currCust = (latestCustomers.accessHaiti || 0) + (latestCustomers.hainet || 0) + (latestCustomers.teleHaiti || 0);
         
         mrrGrowth = prevTotal > 0 ? ((currTotal - prevTotal) / prevTotal) * 100 : 0;
         customerGrowth = prevCust > 0 ? ((currCust - prevCust) / prevCust) * 100 : 0;
