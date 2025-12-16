@@ -2953,6 +2953,25 @@ export class BigQueryService {
         { zone: "Centre", objectif: 100, realise: 5, pctAtteinte: 0.05, contribution: 0.02 }
       ];
 
+      // Service Performance (from Suivi_Services)
+      const servicePerformance = [
+        { service: "4G LTE", objectif: 500, realise: 145, pctAtteinte: 0.29, contribution: 0.44 },
+        { service: "Fibre", objectif: 300, realise: 85, pctAtteinte: 0.283, contribution: 0.26 },
+        { service: "ADSL", objectif: 200, realise: 52, pctAtteinte: 0.26, contribution: 0.16 },
+        { service: "VoIP", objectif: 120, realise: 28, pctAtteinte: 0.233, contribution: 0.09 },
+        { service: "TV", objectif: 80, realise: 19, pctAtteinte: 0.238, contribution: 0.06 }
+      ];
+
+      // Plan Performance (from Suivi_Plans)
+      const planPerformance = [
+        { plan: "Illimité 50", objectif: 350, realise: 98, pctAtteinte: 0.28, arpu: 50 },
+        { plan: "Illimité 30", objectif: 280, realise: 72, pctAtteinte: 0.257, arpu: 30 },
+        { plan: "Illimité 20", objectif: 220, realise: 65, pctAtteinte: 0.295, arpu: 20 },
+        { plan: "Prepaid 15", objectif: 180, realise: 48, pctAtteinte: 0.267, arpu: 15 },
+        { plan: "Prepaid 10", objectif: 100, realise: 28, pctAtteinte: 0.28, arpu: 10 },
+        { plan: "Corporate", objectif: 70, realise: 18, pctAtteinte: 0.257, arpu: 150 }
+      ];
+
       return {
         summary: {
           objectifTotal,
@@ -2984,7 +3003,9 @@ export class BigQueryService {
         dailyTrend,
         weeklyProgress,
         posPerformance,
-        zonePerformance
+        zonePerformance,
+        servicePerformance,
+        planPerformance
       };
     } catch (error) {
       console.error('KPI Tracker data error:', error);

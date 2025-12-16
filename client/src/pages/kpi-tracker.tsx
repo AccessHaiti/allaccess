@@ -68,6 +68,20 @@ interface KPITrackerData {
     pctAtteinte: number;
     contribution: number;
   }>;
+  servicePerformance: Array<{
+    service: string;
+    objectif: number;
+    realise: number;
+    pctAtteinte: number;
+    contribution: number;
+  }>;
+  planPerformance: Array<{
+    plan: string;
+    objectif: number;
+    realise: number;
+    pctAtteinte: number;
+    arpu: number;
+  }>;
 }
 
 const COLORS = {
@@ -144,7 +158,7 @@ export default function KPITrackerDashboard() {
     );
   }
 
-  const { summary, mix, dailyTrend, weeklyProgress, posPerformance, zonePerformance } = data;
+  const { summary, mix, dailyTrend, weeklyProgress, posPerformance, zonePerformance, servicePerformance, planPerformance } = data;
 
   const mixChartData = [
     { name: "New Sales", value: mix.newSales.realise, target: mix.newSales.objectif },
@@ -512,6 +526,79 @@ export default function KPITrackerDashboard() {
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Services and Plans Performance */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+          {/* Service Performance */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Performance par Service</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[280px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={servicePerformance} layout="vertical">
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis type="number" tick={{ fontSize: 11 }} />
+                    <YAxis type="category" dataKey="service" tick={{ fontSize: 10 }} width={60} />
+                    <Tooltip formatter={(value: number, name: string) => [formatNumber(value), name === "realise" ? "Réalisé" : "Objectif"]} />
+                    <Legend />
+                    <Bar dataKey="objectif" name="Objectif" fill="#e5e7eb" />
+                    <Bar dataKey="realise" name="Réalisé" fill="#8b5cf6" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-4 space-y-2">
+                {servicePerformance?.slice(0, 3).map((s) => (
+                  <div key={s.service} className="flex justify-between items-center text-sm">
+                    <span className="font-medium">{s.service}</span>
+                    <div className="flex items-center gap-2">
+                      <span className={s.pctAtteinte >= 0.5 ? "text-green-600" : "text-yellow-600"}>
+                        {(s.pctAtteinte * 100).toFixed(1)}%
+                      </span>
+                      <span className="text-muted-foreground">({(s.contribution * 100).toFixed(0)}% contrib)</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Plan Performance */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Performance par Plan</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[280px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={planPerformance} layout="vertical">
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis type="number" tick={{ fontSize: 11 }} />
+                    <YAxis type="category" dataKey="plan" tick={{ fontSize: 10 }} width={80} />
+                    <Tooltip formatter={(value: number, name: string) => [formatNumber(value), name === "realise" ? "Réalisé" : "Objectif"]} />
+                    <Legend />
+                    <Bar dataKey="objectif" name="Objectif" fill="#e5e7eb" />
+                    <Bar dataKey="realise" name="Réalisé" fill="#f59e0b" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-4 space-y-2">
+                {planPerformance?.slice(0, 3).map((p) => (
+                  <div key={p.plan} className="flex justify-between items-center text-sm">
+                    <span className="font-medium">{p.plan}</span>
+                    <div className="flex items-center gap-2">
+                      <span className={p.pctAtteinte >= 0.5 ? "text-green-600" : "text-yellow-600"}>
+                        {(p.pctAtteinte * 100).toFixed(1)}%
+                      </span>
+                      <span className="text-muted-foreground">(ARPU ${p.arpu})</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             </CardContent>
           </Card>
