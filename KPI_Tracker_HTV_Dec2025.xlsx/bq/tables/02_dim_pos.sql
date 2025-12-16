@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS `YOUR_PROJECT.YOUR_DATASET.dim_pos` (
+  pos_id STRING,
+  pos_name STRING,
+  zone_id STRING
+);
+
