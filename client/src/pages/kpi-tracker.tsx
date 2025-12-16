@@ -68,6 +68,20 @@ interface KPITrackerData {
     pctAtteinte: number;
     contribution: number;
   }>;
+  categoryPerformance: Array<{
+    category: string;
+    objectif: number;
+    realise: number;
+    pctAtteinte: number;
+    contribution: number;
+  }>;
+  planPerformance: Array<{
+    plan: string;
+    category: string;
+    objectif: number;
+    realise: number;
+    pctAtteinte: number;
+  }>;
 }
 
 const COLORS = {
@@ -144,7 +158,7 @@ export default function KPITrackerDashboard() {
     );
   }
 
-  const { summary, mix, dailyTrend, weeklyProgress, posPerformance, zonePerformance } = data;
+  const { summary, mix, dailyTrend, weeklyProgress, posPerformance, zonePerformance, categoryPerformance, planPerformance } = data;
 
   const mixChartData = [
     { name: "New Sales", value: mix.newSales.realise, target: mix.newSales.objectif },
@@ -512,6 +526,79 @@ export default function KPITrackerDashboard() {
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Category and Plan Performance */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+          {/* Category Performance (AirFiber, Fiber, LTE, TV) */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Activations par Catégorie</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[280px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={categoryPerformance}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis dataKey="category" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} />
+                    <Tooltip formatter={(value: number, name: string) => [formatNumber(value), name === "realise" ? "Réalisé" : "Objectif"]} />
+                    <Legend />
+                    <Bar dataKey="objectif" name="Objectif" fill="#e5e7eb" />
+                    <Bar dataKey="realise" name="Réalisé" fill="#8b5cf6" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                {categoryPerformance?.map((c) => (
+                  <div key={c.category} className="flex justify-between items-center text-sm p-2 bg-muted/30 rounded">
+                    <span className="font-medium">{c.category}</span>
+                    <div className="text-right">
+                      <span className={c.pctAtteinte >= 0.5 ? "text-green-600" : "text-yellow-600"}>
+                        {(c.pctAtteinte * 100).toFixed(1)}%
+                      </span>
+                      <span className="text-muted-foreground ml-1 text-xs">({(c.contribution * 100).toFixed(0)}%)</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Plan Performance (individual plans) */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Activations par Plan</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[280px] overflow-y-auto">
+                <table className="w-full text-sm">
+                  <thead className="sticky top-0 bg-background">
+                    <tr className="border-b">
+                      <th className="text-left p-2 font-medium">Plan</th>
+                      <th className="text-left p-2 font-medium">Cat.</th>
+                      <th className="text-right p-2 font-medium">Obj.</th>
+                      <th className="text-right p-2 font-medium">Réal.</th>
+                      <th className="text-right p-2 font-medium">%</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {planPerformance?.map((p, idx) => (
+                      <tr key={p.plan} className={idx % 2 === 0 ? "" : "bg-muted/30"}>
+                        <td className="p-2 font-medium text-xs">{p.plan}</td>
+                        <td className="p-2 text-xs text-muted-foreground">{p.category}</td>
+                        <td className="p-2 text-right">{p.objectif}</td>
+                        <td className="p-2 text-right">{p.realise}</td>
+                        <td className={`p-2 text-right ${p.pctAtteinte >= 0.5 ? "text-green-600" : "text-yellow-600"}`}>
+                          {(p.pctAtteinte * 100).toFixed(1)}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </CardContent>
           </Card>

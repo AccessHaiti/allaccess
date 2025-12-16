@@ -2953,23 +2953,32 @@ export class BigQueryService {
         { zone: "Centre", objectif: 100, realise: 5, pctAtteinte: 0.05, contribution: 0.02 }
       ];
 
-      // Service Performance (from Suivi_Services)
-      const servicePerformance = [
-        { service: "4G LTE", objectif: 500, realise: 145, pctAtteinte: 0.29, contribution: 0.44 },
-        { service: "Fibre", objectif: 300, realise: 85, pctAtteinte: 0.283, contribution: 0.26 },
-        { service: "ADSL", objectif: 200, realise: 52, pctAtteinte: 0.26, contribution: 0.16 },
-        { service: "VoIP", objectif: 120, realise: 28, pctAtteinte: 0.233, contribution: 0.09 },
-        { service: "TV", objectif: 80, realise: 19, pctAtteinte: 0.238, contribution: 0.06 }
+      // Category Performance (AirFiber, Fiber, LTE, TV)
+      const categoryPerformance = [
+        { category: "AirFiber", objectif: 400, realise: 112, pctAtteinte: 0.28, contribution: 0.34 },
+        { category: "Fiber", objectif: 350, realise: 95, pctAtteinte: 0.271, contribution: 0.29 },
+        { category: "LTE", objectif: 300, realise: 78, pctAtteinte: 0.26, contribution: 0.24 },
+        { category: "TV", objectif: 150, realise: 44, pctAtteinte: 0.293, contribution: 0.13 }
       ];
 
-      // Plan Performance (from Suivi_Plans)
+      // Plan Performance (individual plans)
       const planPerformance = [
-        { plan: "Illimité 50", objectif: 350, realise: 98, pctAtteinte: 0.28, arpu: 50 },
-        { plan: "Illimité 30", objectif: 280, realise: 72, pctAtteinte: 0.257, arpu: 30 },
-        { plan: "Illimité 20", objectif: 220, realise: 65, pctAtteinte: 0.295, arpu: 20 },
-        { plan: "Prepaid 15", objectif: 180, realise: 48, pctAtteinte: 0.267, arpu: 15 },
-        { plan: "Prepaid 10", objectif: 100, realise: 28, pctAtteinte: 0.28, arpu: 10 },
-        { plan: "Corporate", objectif: 70, realise: 18, pctAtteinte: 0.257, arpu: 150 }
+        { plan: "AirFiber Basic", category: "AirFiber", objectif: 80, realise: 28, pctAtteinte: 0.35 },
+        { plan: "AirFiber Plus", category: "AirFiber", objectif: 70, realise: 22, pctAtteinte: 0.314 },
+        { plan: "AirFiber 1", category: "AirFiber", objectif: 60, realise: 18, pctAtteinte: 0.30 },
+        { plan: "AirFiberMax Basic", category: "AirFiber", objectif: 50, realise: 15, pctAtteinte: 0.30 },
+        { plan: "Fiber Home", category: "Fiber", objectif: 90, realise: 32, pctAtteinte: 0.356 },
+        { plan: "Fiber Home Pro", category: "Fiber", objectif: 70, realise: 22, pctAtteinte: 0.314 },
+        { plan: "Fiber Biz", category: "Fiber", objectif: 50, realise: 14, pctAtteinte: 0.28 },
+        { plan: "Fiber Light", category: "Fiber", objectif: 40, realise: 10, pctAtteinte: 0.25 },
+        { plan: "LTE Basic Plus 15 Mbps", category: "LTE", objectif: 80, realise: 25, pctAtteinte: 0.313 },
+        { plan: "LTE Regular Plus 20 Mbps", category: "LTE", objectif: 60, realise: 18, pctAtteinte: 0.30 },
+        { plan: "LTE-Standard", category: "LTE", objectif: 50, realise: 14, pctAtteinte: 0.28 },
+        { plan: "LTE-Premium", category: "LTE", objectif: 40, realise: 10, pctAtteinte: 0.25 },
+        { plan: "GO", category: "TV", objectif: 40, realise: 15, pctAtteinte: 0.375 },
+        { plan: "Premier", category: "TV", objectif: 35, realise: 12, pctAtteinte: 0.343 },
+        { plan: "TV-SUPER", category: "TV", objectif: 30, realise: 9, pctAtteinte: 0.30 },
+        { plan: "TV-FULL", category: "TV", objectif: 25, realise: 5, pctAtteinte: 0.20 }
       ];
 
       return {
@@ -3004,7 +3013,7 @@ export class BigQueryService {
         weeklyProgress,
         posPerformance,
         zonePerformance,
-        servicePerformance,
+        categoryPerformance,
         planPerformance
       };
     } catch (error) {
