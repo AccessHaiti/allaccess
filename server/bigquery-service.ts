@@ -2853,6 +2853,164 @@ export class BigQueryService {
       };
     }
   }
+  // KPI Tracker Dashboard - Sales activations tracking based on KPI_Tracker_HTV_Dec2025 spec
+  async getKPITrackerData() {
+    this.initializeBigQuery();
+
+    try {
+      // For now, return sample data matching the KPI Tracker spec
+      // This will be replaced with actual BigQuery queries when kpi_* tables are created
+      
+      // Campaign targets from Paramètres
+      const objectifTotal = 1200;
+      const objectifClients = 600;
+      const ratioTarget = 2.0;
+      const mixNewSalesTarget = 0.80;
+      const mixUpgradeUpsaleTarget = 0.15;
+      const mixWinbackTarget = 0.05;
+      
+      // Weekly targets (S1-S4)
+      const weeklyTargets = [
+        { weekLabel: "S1", objectif: 240 },
+        { weekLabel: "S2", objectif: 300 },
+        { weekLabel: "S3", objectif: 360 },
+        { weekLabel: "S4", objectif: 300 }
+      ];
+
+      // Sample daily data (from Suivi_Quotidien)
+      const dailyData = [
+        { date: "01/12", jour: "Lun", newSales: 12, upgrade: 1, upsale: 2, winback: 4, clients: 10 },
+        { date: "02/12", jour: "Mar", newSales: 15, upgrade: 0, upsale: 3, winback: 5, clients: 12 },
+        { date: "03/12", jour: "Mer", newSales: 10, upgrade: 2, upsale: 1, winback: 3, clients: 9 },
+        { date: "04/12", jour: "Jeu", newSales: 18, upgrade: 1, upsale: 4, winback: 6, clients: 15 },
+        { date: "05/12", jour: "Ven", newSales: 20, upgrade: 0, upsale: 2, winback: 5, clients: 14 },
+        { date: "06/12", jour: "Sam", newSales: 8, upgrade: 1, upsale: 1, winback: 2, clients: 7 },
+        { date: "07/12", jour: "Dim", newSales: 5, upgrade: 0, upsale: 0, winback: 1, clients: 4 },
+        { date: "08/12", jour: "Lun", newSales: 14, upgrade: 1, upsale: 3, winback: 5, clients: 12 },
+        { date: "09/12", jour: "Mar", newSales: 16, upgrade: 2, upsale: 4, winback: 6, clients: 14 },
+        { date: "10/12", jour: "Mer", newSales: 13, upgrade: 0, upsale: 2, winback: 4, clients: 10 },
+        { date: "11/12", jour: "Jeu", newSales: 19, upgrade: 1, upsale: 5, winback: 7, clients: 16 },
+        { date: "12/12", jour: "Ven", newSales: 17, upgrade: 2, upsale: 3, winback: 8, clients: 15 },
+        { date: "13/12", jour: "Sam", newSales: 9, upgrade: 0, upsale: 2, winback: 3, clients: 8 },
+        { date: "14/12", jour: "Dim", newSales: 6, upgrade: 1, upsale: 1, winback: 2, clients: 5 },
+        { date: "15/12", jour: "Lun", newSales: 11, upgrade: 0, upsale: 4, winback: 6, clients: 11 },
+        { date: "16/12", jour: "Mar", newSales: 12, upgrade: 0, upsale: 4, winback: 4, clients: 12 }
+      ];
+
+      // Calculate cumulative and objective values
+      const dailyTargetRate = objectifTotal / 31; // Daily target
+      let cumul = 0;
+      const dailyTrend = dailyData.map((day, index) => {
+        const totalJour = day.newSales + day.upgrade + day.upsale + day.winback;
+        cumul += totalJour;
+        const objCumul = Math.round((index + 1) * dailyTargetRate);
+        return {
+          ...day,
+          totalJour,
+          cumul,
+          objCumul,
+          pctAtteinte: cumul / objCumul
+        };
+      });
+
+      // Calculate totals
+      const totals = dailyData.reduce((acc, day) => ({
+        newSales: acc.newSales + day.newSales,
+        upgrade: acc.upgrade + day.upgrade,
+        upsale: acc.upsale + day.upsale,
+        winback: acc.winback + day.winback,
+        clients: acc.clients + day.clients
+      }), { newSales: 0, upgrade: 0, upsale: 0, winback: 0, clients: 0 });
+
+      const realiseTotal = totals.newSales + totals.upgrade + totals.upsale + totals.winback;
+      const pctAtteinte = realiseTotal / objectifTotal;
+
+      // Weekly progress calculation
+      const weeklyProgress = [
+        { weekLabel: "S1", objectif: 240, realise: 102, pctAtteinte: 0.425 },
+        { weekLabel: "S2", objectif: 300, realise: 132, pctAtteinte: 0.44 },
+        { weekLabel: "S3", objectif: 360, realise: 72, pctAtteinte: 0.20 },
+        { weekLabel: "S4", objectif: 300, realise: 0, pctAtteinte: 0 }
+      ];
+
+      // POS Performance (from Suivi_POS)
+      const posPerformance = [
+        { pos: "Access HQ", objectif: 200, total: 95, pctAtteinte: 0.475, ecart: -105, statut: "En retard" },
+        { pos: "Pétion-Ville", objectif: 120, total: 68, pctAtteinte: 0.567, ecart: -52, statut: "En retard" },
+        { pos: "Delmas", objectif: 100, total: 52, pctAtteinte: 0.52, ecart: -48, statut: "En retard" },
+        { pos: "Carrefour", objectif: 80, total: 35, pctAtteinte: 0.438, ecart: -45, statut: "En retard" },
+        { pos: "Cap-Haïtien", objectif: 60, total: 28, pctAtteinte: 0.467, ecart: -32, statut: "En retard" },
+        { pos: "Les Cayes", objectif: 28, total: 15, pctAtteinte: 0.536, ecart: -13, statut: "Attention" },
+        { pos: "Gonaïves", objectif: 20, total: 13, pctAtteinte: 0.65, ecart: -7, statut: "Attention" }
+      ];
+
+      // Zone Performance (from Suivi_Zones)
+      const zonePerformance = [
+        { zone: "Ouest", objectif: 500, realise: 250, pctAtteinte: 0.50, contribution: 0.82 },
+        { zone: "Nord", objectif: 250, realise: 28, pctAtteinte: 0.112, contribution: 0.09 },
+        { zone: "Sud", objectif: 200, realise: 15, pctAtteinte: 0.075, contribution: 0.05 },
+        { zone: "Artibonite", objectif: 150, realise: 8, pctAtteinte: 0.053, contribution: 0.03 },
+        { zone: "Centre", objectif: 100, realise: 5, pctAtteinte: 0.05, contribution: 0.02 }
+      ];
+
+      return {
+        summary: {
+          objectifTotal,
+          realiseTotal,
+          pctAtteinte,
+          ecart: realiseTotal - objectifTotal,
+          objectifClients,
+          realiseClients: totals.clients,
+          ratioServicesClient: realiseTotal / totals.clients,
+          ratioTarget
+        },
+        mix: {
+          newSales: {
+            objectif: Math.round(objectifTotal * mixNewSalesTarget),
+            realise: totals.newSales,
+            pct: totals.newSales / (objectifTotal * mixNewSalesTarget)
+          },
+          upgradeUpsale: {
+            objectif: Math.round(objectifTotal * mixUpgradeUpsaleTarget),
+            realise: totals.upgrade + totals.upsale,
+            pct: (totals.upgrade + totals.upsale) / (objectifTotal * mixUpgradeUpsaleTarget)
+          },
+          winback: {
+            objectif: Math.round(objectifTotal * mixWinbackTarget),
+            realise: totals.winback,
+            pct: totals.winback / (objectifTotal * mixWinbackTarget)
+          }
+        },
+        dailyTrend,
+        weeklyProgress,
+        posPerformance,
+        zonePerformance
+      };
+    } catch (error) {
+      console.error('KPI Tracker data error:', error);
+      return {
+        summary: {
+          objectifTotal: 0,
+          realiseTotal: 0,
+          pctAtteinte: 0,
+          ecart: 0,
+          objectifClients: 0,
+          realiseClients: 0,
+          ratioServicesClient: 0,
+          ratioTarget: 2.0
+        },
+        mix: {
+          newSales: { objectif: 0, realise: 0, pct: 0 },
+          upgradeUpsale: { objectif: 0, realise: 0, pct: 0 },
+          winback: { objectif: 0, realise: 0, pct: 0 }
+        },
+        dailyTrend: [],
+        weeklyProgress: [],
+        posPerformance: [],
+        zonePerformance: []
+      };
+    }
+  }
 }
 
 export const bigQueryService = new BigQueryService();

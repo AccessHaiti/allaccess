@@ -307,6 +307,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // KPI Tracker Dashboard - sales activations tracking
+  app.get("/api/analytics/kpi-tracker", async (req, res) => {
+    try {
+      const data = await bigQueryService.getKPITrackerData();
+      res.json(data);
+    } catch (error) {
+      console.error('Error fetching KPI tracker data:', error);
+      res.status(500).json({ error: "Failed to fetch KPI tracker data" });
+    }
+  });
+
   // BigQuery connection and testing routes
   app.post("/api/bigquery/initialize", async (req, res) => {
     try {
