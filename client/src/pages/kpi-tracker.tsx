@@ -14,6 +14,7 @@ import {
 import { formatNumber } from "@/lib/utils";
 import { 
   LineChart, Line, AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
+  ComposedChart, ReferenceLine,
   XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend 
 } from "recharts";
 
@@ -358,17 +359,46 @@ export default function KPITrackerDashboard() {
             </CardContent>
           </Card>
 
-          {/* Daily Activations by Type */}
+          {/* Daily Activations vs Target */}
           <Card>
             <CardHeader>
-              <CardTitle>Activations Quotidiennes par Type</CardTitle>
+              <CardTitle>Activations Quotidiennes vs Cible</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="h-[350px]">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={dailyTrend}>
+                  <ComposedChart data={dailyTrend.map(d => ({ ...d, cibleJour: Math.round(summary.objectifTotal / 31) }))}>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                     <XAxis dataKey="date" tick={{ fontSize: 10 }} interval={2} />
+                    <YAxis tick={{ fontSize: 11 }} />
+                    <Tooltip formatter={(value: number, name: string) => [
+                      formatNumber(value), 
+                      name === "totalJour" ? "Réalisé" : name === "cibleJour" ? "Cible" : name
+                    ]} />
+                    <Legend />
+                    <Bar dataKey="totalJour" name="Activations" fill={COLORS.newSales} />
+                    <Line type="monotone" dataKey="cibleJour" name="Cible Jour" stroke={COLORS.target} strokeWidth={2} dot={false} />
+                    <ReferenceLine y={Math.round(summary.objectifTotal / 31)} stroke={COLORS.target} strokeDasharray="5 5" label={{ value: "Cible", position: "right", fontSize: 10, fill: COLORS.target }} />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Charts Row 1b - Detailed breakdown */}
+        <div className="grid grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
+          {/* Daily Activations by Type */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Détail Activations par Type</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[300px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={dailyTrend}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis dataKey="date" tick={{ fontSize: 10 }} interval={1} />
                     <YAxis tick={{ fontSize: 11 }} />
                     <Tooltip />
                     <Legend />
