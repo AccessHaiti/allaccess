@@ -166,8 +166,8 @@ export default function KPITrackerDashboard() {
           </div>
         </div>
 
-        {/* KPI Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        {/* KPI Summary Cards - Row 1 */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
           <Card className="border-l-4 border-l-blue-600">
             <CardContent className="p-6">
               <div className="flex items-center gap-2 text-blue-600 mb-2">
@@ -222,6 +222,24 @@ export default function KPITrackerDashboard() {
             </CardContent>
           </Card>
 
+          <Card className="border-l-4 border-l-cyan-600">
+            <CardContent className="p-6">
+              <div className="flex items-center gap-2 text-cyan-600 mb-2">
+                <TrendingUp className="h-5 w-5" />
+                <span className="text-sm font-medium">Moyenne/Jour</span>
+              </div>
+              <p className="text-3xl font-bold text-foreground">
+                {dailyTrend.length > 0 ? (summary.realiseTotal / dailyTrend.length).toFixed(1) : "0"}
+              </p>
+              <p className="text-sm mt-3 text-muted-foreground">
+                Cible: {(summary.objectifTotal / 31).toFixed(1)}/jour
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* KPI Summary Cards - Row 2 (Mix Breakdown) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <Card className="border-l-4 border-l-orange-600">
             <CardContent className="p-6">
               <div className="flex items-center gap-2 text-orange-600 mb-2">
@@ -232,8 +250,68 @@ export default function KPITrackerDashboard() {
                 {formatNumber(mix.newSales.realise)}
                 <span className="text-lg text-muted-foreground ml-2">/ {formatNumber(mix.newSales.objectif)}</span>
               </p>
-              <p className={`text-sm mt-3 ${mix.newSales.pct >= 0.8 ? "text-green-600" : "text-yellow-600"}`}>
-                {(mix.newSales.pct * 100).toFixed(1)}% de l'objectif
+              <div className="mt-3">
+                <Progress value={mix.newSales.pct * 100} className="h-2" />
+                <p className={`text-sm mt-1 ${mix.newSales.pct >= 0.5 ? "text-green-600" : "text-yellow-600"}`}>
+                  {(mix.newSales.pct * 100).toFixed(1)}% (cible 80%)
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-l-4 border-l-emerald-600">
+            <CardContent className="p-6">
+              <div className="flex items-center gap-2 text-emerald-600 mb-2">
+                <TrendingUp className="h-5 w-5" />
+                <span className="text-sm font-medium">Upgrade/Upsale</span>
+              </div>
+              <p className="text-3xl font-bold text-foreground">
+                {formatNumber(mix.upgradeUpsale.realise)}
+                <span className="text-lg text-muted-foreground ml-2">/ {formatNumber(mix.upgradeUpsale.objectif)}</span>
+              </p>
+              <div className="mt-3">
+                <Progress value={mix.upgradeUpsale.pct * 100} className="h-2" />
+                <p className={`text-sm mt-1 ${mix.upgradeUpsale.pct >= 0.5 ? "text-green-600" : "text-yellow-600"}`}>
+                  {(mix.upgradeUpsale.pct * 100).toFixed(1)}% (cible 15%)
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-l-4 border-l-violet-600">
+            <CardContent className="p-6">
+              <div className="flex items-center gap-2 text-violet-600 mb-2">
+                <Activity className="h-5 w-5" />
+                <span className="text-sm font-medium">Winback</span>
+              </div>
+              <p className="text-3xl font-bold text-foreground">
+                {formatNumber(mix.winback.realise)}
+                <span className="text-lg text-muted-foreground ml-2">/ {formatNumber(mix.winback.objectif)}</span>
+              </p>
+              <div className="mt-3">
+                <Progress value={Math.min(mix.winback.pct * 100, 100)} className="h-2" />
+                <p className={`text-sm mt-1 ${mix.winback.pct >= 1 ? "text-green-600" : "text-yellow-600"}`}>
+                  {(mix.winback.pct * 100).toFixed(1)}% (cible 5%)
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-l-4 border-l-rose-600">
+            <CardContent className="p-6">
+              <div className="flex items-center gap-2 text-rose-600 mb-2">
+                <Target className="h-5 w-5" />
+                <span className="text-sm font-medium">Projection Fin Mois</span>
+              </div>
+              <p className="text-3xl font-bold text-foreground">
+                {dailyTrend.length > 0 ? formatNumber(Math.round((summary.realiseTotal / dailyTrend.length) * 31)) : "0"}
+              </p>
+              <p className={`text-sm mt-3 ${(summary.realiseTotal / dailyTrend.length) * 31 >= summary.objectifTotal ? "text-green-600" : "text-red-600"}`}>
+                {dailyTrend.length > 0 ? (
+                  (summary.realiseTotal / dailyTrend.length) * 31 >= summary.objectifTotal 
+                    ? `+${formatNumber(Math.round((summary.realiseTotal / dailyTrend.length) * 31 - summary.objectifTotal))} vs objectif`
+                    : `${formatNumber(Math.round((summary.realiseTotal / dailyTrend.length) * 31 - summary.objectifTotal))} vs objectif`
+                ) : "N/A"}
               </p>
             </CardContent>
           </Card>
