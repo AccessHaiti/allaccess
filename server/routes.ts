@@ -7,6 +7,7 @@ import { aiChatService } from "./ai-chat-service";
 import { db } from "./db";
 import { savedQueries } from "@shared/schema";
 import { eq } from "drizzle-orm";
+import * as fs from "fs";
 
 // Simple in-memory session store for BigQuery authentication
 const bigQuerySessions = new Map<string, { authenticated: boolean; expiresAt: Date }>();
@@ -304,6 +305,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching CEO summary:', error);
       res.status(500).json({ error: "Failed to fetch CEO summary data" });
+    }
+  });
+
+  // CEO Dashboard ARPU Report - from Excel file data
+  app.get("/api/analytics/ceo/arpu-report", async (req, res) => {
+    try {
+      const arpuDataPath = './server/arpu-report-data.json';
+      if (fs.existsSync(arpuDataPath)) {
+        const arpuData = JSON.parse(fs.readFileSync(arpuDataPath, 'utf-8'));
+        res.json(arpuData);
+      } else {
+        res.status(404).json({ error: "ARPU report data not found" });
+      }
+    } catch (error) {
+      console.error('Error fetching ARPU report:', error);
+      res.status(500).json({ error: "Failed to fetch ARPU report data" });
     }
   });
 

@@ -1,0 +1,133 @@
+{
+  "latestMonth": "2025-12",
+  "entities": {
+    "accessHaiti": {
+      "name": "Access Haiti",
+      "totalSubs": 12780,
+      "totalRevenue": 533909.16,
+      "churnRate": 5.28,
+      "overallARPU": 41.78,
+      "services": [
+        {
+          "name": "4G LTE",
+          "subs": 2859,
+          "revenue": 125488.27,
+          "arpu": 43.89
+        },
+        {
+          "name": "Corporate",
+          "subs": 55,
+          "revenue": 258777.27,
+          "arpu": 1718.79
+        },
+        {
+          "name": "VoIP",
+          "subs": 159,
+          "revenue": 2344.0,
+          "arpu": 14.74
+        },
+        {
+          "name": "TV",
+          "subs": 3286,
+          "revenue": 40642.44,
+          "arpu": 12.37
+        },
+        {
+          "name": "AirFiber",
+          "subs": 829,
+          "revenue": 58416.81,
+          "arpu": 69.28
+        },
+        {
+          "name": "Fiber",
+          "subs": 2069,
+          "revenue": 168584.22,
+          "arpu": 0
+        }
+      ]
+    },
+    "hainet": {
+      "name": "Hainet",
+      "totalSubs": 4408,
+      "totalRevenue": 172968.17,
+      "churnRate": 1.79,
+      "overallARPU": 39.24,
+      "services": [
+        {
+          "name": "4G LTE",
+          "subs": 1660,
+          "revenue": 65840.91,
+          "arpu": 39.66
+        },
+        {
+          "name": "FiberMax",
+          "subs": 331,
+          "revenue": 22773.64,
+          "arpu": 68.95
+        },
+        {
+          "name": "FTTH",
+          "subs": 716,
+          "revenue": 50173.72,
+          "arpu": 70.21
+        },
+        {
+          "name": "Corporate",
+          "subs": 15,
+          "revenue": 11941.0,
+          "arpu": 796.07
+        },
+        {
+          "name": "VoIP",
+          "subs": 70,
+          "revenue": 1131.82,
+          "arpu": 16.17
+        },
+        {
+          "name": "TV",
+          "subs": 1584,
+          "revenue": 16801.3,
+          "arpu": 10.61
+        }
+      ]
+    },
+    "teleHaiti": {
+      "name": "Tele Haiti",
+      "totalSubs": 3403,
+      "totalRevenue": 35543.54,
+      "churnRate": 4.86,
+      "overallARPU": 10.44,
+      "services": [
+        {
+          "name": "TV (IPTV)",
+          "subs": 3403,
+          "revenue": 35543.54,
+          "arpu": 10.44
+        }
+      ]
+    }
+  },
+  "htvTotal": {
+    "totalSubs": 20591,
+    "totalRevenue": 742420.87,
+    "overallARPU": 36.06
+  },
+  "serviceBreakdown": {
+    "contractInternet": {
+      "subs": 8716,
+      "revenue": 589402.47
+    },
+    "prepaidInternet": {
+      "subs": 3373,
+      "revenue": 72670.0
+    },
+    "voip": {
+      "subs": 229,
+      "revenue": 3475.82
+    },
+    "tv": {
+      "subs": 8273,
+      "revenue": 76872.58
+    }
+  }
+}

@@ -57,6 +57,42 @@ interface CEOSummary {
   aiInsight?: string;
 }
 
+interface ServiceARPU {
+  name: string;
+  subs: number;
+  revenue: number;
+  arpu: number;
+}
+
+interface EntityARPU {
+  name: string;
+  totalSubs: number;
+  totalRevenue: number;
+  churnRate: number;
+  overallARPU: number;
+  services: ServiceARPU[];
+}
+
+interface ARPUReport {
+  latestMonth: string;
+  entities: {
+    accessHaiti: EntityARPU;
+    hainet: EntityARPU;
+    teleHaiti: EntityARPU;
+  };
+  htvTotal: {
+    totalSubs: number;
+    totalRevenue: number;
+    overallARPU: number;
+  };
+  serviceBreakdown: {
+    contractInternet: { subs: number; revenue: number };
+    prepaidInternet: { subs: number; revenue: number };
+    voip: { subs: number; revenue: number };
+    tv: { subs: number; revenue: number };
+  };
+}
+
 export default function CEODashboard() {
   const [, setLocation] = useLocation();
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
@@ -64,6 +100,10 @@ export default function CEODashboard() {
   const { data, isLoading, error, refetch } = useQuery<CEOSummary>({
     queryKey: ["/api/analytics/ceo/summary"],
     refetchInterval: 60000,
+  });
+
+  const { data: arpuReport } = useQuery<ARPUReport>({
+    queryKey: ["/api/analytics/ceo/arpu-report"],
   });
 
   useEffect(() => {
@@ -415,6 +455,255 @@ export default function CEODashboard() {
             </Card>
           ))}
         </div>
+
+        {/* ARPU Report Section */}
+        {arpuReport && (
+          <>
+            <div className="mb-6">
+              <h2 className="text-2xl font-bold text-foreground mb-2">ARPU Report - {arpuReport.latestMonth}</h2>
+              <p className="text-muted-foreground">Detailed subscriber and ARPU analysis by entity and service</p>
+            </div>
+
+            {/* HTV Total Summary */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+              <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-2 text-blue-700 mb-2">
+                    <Users className="h-5 w-5" />
+                    <span className="text-sm font-medium">Total HTV Subscribers</span>
+                  </div>
+                  <p className="text-3xl font-bold text-blue-800">{formatNumber(arpuReport.htvTotal.totalSubs)}</p>
+                </CardContent>
+              </Card>
+              <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-2 text-green-700 mb-2">
+                    <DollarSign className="h-5 w-5" />
+                    <span className="text-sm font-medium">Total HTV Revenue</span>
+                  </div>
+                  <p className="text-3xl font-bold text-green-800">{formatCurrency(arpuReport.htvTotal.totalRevenue)}</p>
+                </CardContent>
+              </Card>
+              <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-2 text-purple-700 mb-2">
+                    <Activity className="h-5 w-5" />
+                    <span className="text-sm font-medium">Overall HTV ARPU</span>
+                  </div>
+                  <p className="text-3xl font-bold text-purple-800">{formatCurrency(arpuReport.htvTotal.overallARPU)}</p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Service Breakdown Chart */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Subscribers by Service Type</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="h-[300px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={[
+                        { name: "Internet Contrat", subs: arpuReport.serviceBreakdown.contractInternet.subs },
+                        { name: "Internet Prepaid", subs: arpuReport.serviceBreakdown.prepaidInternet.subs },
+                        { name: "VoIP", subs: arpuReport.serviceBreakdown.voip.subs },
+                        { name: "TV", subs: arpuReport.serviceBreakdown.tv.subs }
+                      ]}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                        <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                        <YAxis tickFormatter={(v) => formatNumber(v)} tick={{ fontSize: 11 }} />
+                        <Tooltip formatter={(value: number) => formatNumber(value)} />
+                        <Bar dataKey="subs" name="Abonnés" fill="#3b82f6" />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Revenue by Service Type</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="h-[300px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={[
+                        { name: "Internet Contrat", revenue: arpuReport.serviceBreakdown.contractInternet.revenue },
+                        { name: "Internet Prepaid", revenue: arpuReport.serviceBreakdown.prepaidInternet.revenue },
+                        { name: "VoIP", revenue: arpuReport.serviceBreakdown.voip.revenue },
+                        { name: "TV", revenue: arpuReport.serviceBreakdown.tv.revenue }
+                      ]}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                        <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                        <YAxis tickFormatter={formatChartCurrency} tick={{ fontSize: 11 }} />
+                        <Tooltip formatter={(value: number) => formatCurrency(value)} />
+                        <Bar dataKey="revenue" name="Revenus" fill="#10b981" />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* ARPU by Service per Entity */}
+            <Card className="mb-8">
+              <CardHeader>
+                <CardTitle>ARPU par Service et Entité</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  {/* Access Haiti */}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between border-b pb-2">
+                      <h3 className="font-bold text-blue-600">{arpuReport.entities.accessHaiti.name}</h3>
+                      <div className="text-right">
+                        <p className="text-sm text-muted-foreground">ARPU Global</p>
+                        <p className="font-bold">{formatCurrency(arpuReport.entities.accessHaiti.overallARPU)}</p>
+                      </div>
+                    </div>
+                    <div className="text-sm space-y-1 mb-2">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Abonnés:</span>
+                        <span className="font-medium">{formatNumber(arpuReport.entities.accessHaiti.totalSubs)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Revenus:</span>
+                        <span className="font-medium">{formatCurrency(arpuReport.entities.accessHaiti.totalRevenue)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Churn:</span>
+                        <span className={`font-medium ${arpuReport.entities.accessHaiti.churnRate > 5 ? "text-red-600" : "text-green-600"}`}>
+                          {arpuReport.entities.accessHaiti.churnRate.toFixed(2)}%
+                        </span>
+                      </div>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="bg-muted">
+                            <th className="text-left p-2">Service</th>
+                            <th className="text-right p-2">Subs</th>
+                            <th className="text-right p-2">Revenue</th>
+                            <th className="text-right p-2">ARPU</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {arpuReport.entities.accessHaiti.services.map((service, idx) => (
+                            <tr key={service.name} className={idx % 2 === 0 ? "" : "bg-muted/30"}>
+                              <td className="p-2 font-medium">{service.name}</td>
+                              <td className="p-2 text-right">{formatNumber(service.subs)}</td>
+                              <td className="p-2 text-right">{formatCurrency(service.revenue)}</td>
+                              <td className="p-2 text-right font-medium text-blue-600">{formatCurrency(service.arpu)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Hainet */}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between border-b pb-2">
+                      <h3 className="font-bold text-green-600">{arpuReport.entities.hainet.name}</h3>
+                      <div className="text-right">
+                        <p className="text-sm text-muted-foreground">ARPU Global</p>
+                        <p className="font-bold">{formatCurrency(arpuReport.entities.hainet.overallARPU)}</p>
+                      </div>
+                    </div>
+                    <div className="text-sm space-y-1 mb-2">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Abonnés:</span>
+                        <span className="font-medium">{formatNumber(arpuReport.entities.hainet.totalSubs)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Revenus:</span>
+                        <span className="font-medium">{formatCurrency(arpuReport.entities.hainet.totalRevenue)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Churn:</span>
+                        <span className={`font-medium ${arpuReport.entities.hainet.churnRate > 5 ? "text-red-600" : "text-green-600"}`}>
+                          {arpuReport.entities.hainet.churnRate.toFixed(2)}%
+                        </span>
+                      </div>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="bg-muted">
+                            <th className="text-left p-2">Service</th>
+                            <th className="text-right p-2">Subs</th>
+                            <th className="text-right p-2">Revenue</th>
+                            <th className="text-right p-2">ARPU</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {arpuReport.entities.hainet.services.map((service, idx) => (
+                            <tr key={service.name} className={idx % 2 === 0 ? "" : "bg-muted/30"}>
+                              <td className="p-2 font-medium">{service.name}</td>
+                              <td className="p-2 text-right">{formatNumber(service.subs)}</td>
+                              <td className="p-2 text-right">{formatCurrency(service.revenue)}</td>
+                              <td className="p-2 text-right font-medium text-green-600">{formatCurrency(service.arpu)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Tele Haiti */}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between border-b pb-2">
+                      <h3 className="font-bold text-purple-600">{arpuReport.entities.teleHaiti.name}</h3>
+                      <div className="text-right">
+                        <p className="text-sm text-muted-foreground">ARPU Global</p>
+                        <p className="font-bold">{formatCurrency(arpuReport.entities.teleHaiti.overallARPU)}</p>
+                      </div>
+                    </div>
+                    <div className="text-sm space-y-1 mb-2">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Abonnés:</span>
+                        <span className="font-medium">{formatNumber(arpuReport.entities.teleHaiti.totalSubs)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Revenus:</span>
+                        <span className="font-medium">{formatCurrency(arpuReport.entities.teleHaiti.totalRevenue)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Churn:</span>
+                        <span className={`font-medium ${arpuReport.entities.teleHaiti.churnRate > 5 ? "text-red-600" : "text-green-600"}`}>
+                          {arpuReport.entities.teleHaiti.churnRate.toFixed(2)}%
+                        </span>
+                      </div>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="bg-muted">
+                            <th className="text-left p-2">Service</th>
+                            <th className="text-right p-2">Subs</th>
+                            <th className="text-right p-2">Revenue</th>
+                            <th className="text-right p-2">ARPU</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {arpuReport.entities.teleHaiti.services.map((service, idx) => (
+                            <tr key={service.name} className={idx % 2 === 0 ? "" : "bg-muted/30"}>
+                              <td className="p-2 font-medium">{service.name}</td>
+                              <td className="p-2 text-right">{formatNumber(service.subs)}</td>
+                              <td className="p-2 text-right">{formatCurrency(service.revenue)}</td>
+                              <td className="p-2 text-right font-medium text-purple-600">{formatCurrency(service.arpu)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </>
+        )}
 
         {summary.alerts && summary.alerts.length > 0 && (
           <Card className="mb-8">
