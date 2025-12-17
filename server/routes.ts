@@ -324,6 +324,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // CEO Dashboard Historical Analysis - Complete business analysis 2020-2025
+  app.get("/api/analytics/ceo/historical", async (req, res) => {
+    try {
+      const historicalData = await bigQueryService.getCEOHistoricalAnalysis();
+      res.json(historicalData);
+    } catch (error) {
+      console.error('Error fetching CEO historical analysis:', error);
+      res.status(500).json({ error: "Failed to fetch CEO historical analysis data" });
+    }
+  });
+
   // KPI Tracker Dashboard - sales activations tracking
   app.get("/api/analytics/kpi-tracker", async (req, res) => {
     try {

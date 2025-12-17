@@ -2853,6 +2853,287 @@ export class BigQueryService {
       };
     }
   }
+  // CEO Historical Analysis - Complete business analysis 2020-2025
+  async getCEOHistoricalAnalysis() {
+    this.initializeBigQuery();
+
+    try {
+      // FX rates for TH conversion
+      const fxRates = `
+        WITH fx_rates AS (
+          SELECT 2020 as year, 95.0 as htg_per_usd UNION ALL
+          SELECT 2021, 100.0 UNION ALL
+          SELECT 2022, 115.0 UNION ALL
+          SELECT 2023, 125.0 UNION ALL
+          SELECT 2024, 131.0 UNION ALL
+          SELECT 2025, 131.0
+        )
+      `;
+
+      // 1. Monthly Subscriber Trends (2020-2025)
+      const subscriberQuery = `
+        ${fxRates}
+        SELECT 
+          FORMAT_DATE('%Y-%m', trans_date) as period,
+          COUNT(DISTINCT account_id) as subscribers
+        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
+        WHERE trans_date >= '2020-01-01'
+          AND status = 'Active'
+        GROUP BY period
+        ORDER BY period
+      `;
+
+      // 2. Monthly Revenue Trends (with FX conversion)
+      const revenueQuery = `
+        ${fxRates},
+        monthly_revenue AS (
+          SELECT 
+            FORMAT_DATE('%Y-%m', b.trans_date) as period,
+            EXTRACT(YEAR FROM b.trans_date) as year,
+            SUM(CASE 
+              WHEN b.Brand = 'TH' THEN b.subscriptions / f.htg_per_usd
+              ELSE b.subscriptions 
+            END) as revenue
+          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` b
+          LEFT JOIN fx_rates f ON EXTRACT(YEAR FROM b.trans_date) = f.year
+          WHERE b.trans_date >= '2020-01-01'
+            AND b.subscriptions > 0
+          GROUP BY period, year
+        )
+        SELECT period, revenue FROM monthly_revenue ORDER BY period
+      `;
+
+      // 3. ARPU by Service Type
+      const arpuByServiceQuery = `
+        ${fxRates},
+        service_arpu AS (
+          SELECT 
+            FORMAT_DATE('%Y-%m', b.trans_date) as period,
+            EXTRACT(YEAR FROM b.trans_date) as year,
+            CASE 
+              WHEN LOWER(b.trans_description) LIKE '%4g%' OR LOWER(b.trans_description) LIKE '%lte%' 
+                   OR LOWER(b.trans_description) LIKE '%fiber%' OR LOWER(b.trans_description) LIKE '%airfiber%'
+                   OR LOWER(b.trans_description) LIKE '%internet%' THEN 'Internet'
+              WHEN LOWER(b.trans_description) LIKE '%tv%' OR LOWER(b.trans_description) LIKE '%cable%' THEN 'TV'
+              WHEN LOWER(b.trans_description) LIKE '%voip%' OR LOWER(b.trans_description) LIKE '%phone%' 
+                   OR LOWER(b.trans_description) LIKE '%voice%' THEN 'VoIP'
+              ELSE 'Other'
+            END as service_type,
+            SUM(CASE 
+              WHEN b.Brand = 'TH' THEN b.subscriptions / f.htg_per_usd
+              ELSE b.subscriptions 
+            END) as revenue,
+            COUNT(DISTINCT b.account_id) as subs
+          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` b
+          LEFT JOIN fx_rates f ON EXTRACT(YEAR FROM b.trans_date) = f.year
+          WHERE b.trans_date >= '2020-01-01'
+            AND b.subscriptions > 0
+            AND b.status = 'Active'
+          GROUP BY period, year, service_type
+        )
+        SELECT 
+          period,
+          service_type,
+          CASE WHEN subs > 0 THEN revenue / subs ELSE 0 END as arpu
+        FROM service_arpu
+        ORDER BY period, service_type
+      `;
+
+      // 4. Monthly Churn Rate
+      const churnQuery = `
+        WITH monthly_active AS (
+          SELECT 
+            FORMAT_DATE('%Y-%m', trans_date) as period,
+            COUNT(DISTINCT account_id) as active_subs
+          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
+          WHERE trans_date >= '2020-01-01' AND status = 'Active'
+          GROUP BY period
+        ),
+        monthly_churned AS (
+          SELECT 
+            FORMAT_DATE('%Y-%m', trans_date) as period,
+            COUNT(DISTINCT account_id) as churned_subs
+          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
+          WHERE trans_date >= '2020-01-01' AND status = 'Cancelled'
+          GROUP BY period
+        )
+        SELECT 
+          a.period,
+          CASE WHEN a.active_subs > 0 
+            THEN (COALESCE(c.churned_subs, 0) / a.active_subs) * 100 
+            ELSE 0 
+          END as churn_rate
+        FROM monthly_active a
+        LEFT JOIN monthly_churned c ON a.period = c.period
+        ORDER BY a.period
+      `;
+
+      // 5. Annual Revenue Comparison
+      const annualRevenueQuery = `
+        ${fxRates}
+        SELECT 
+          EXTRACT(YEAR FROM b.trans_date) as year,
+          SUM(CASE 
+            WHEN b.Brand = 'TH' THEN b.subscriptions / f.htg_per_usd
+            ELSE b.subscriptions 
+          END) as revenue
+        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` b
+        LEFT JOIN fx_rates f ON EXTRACT(YEAR FROM b.trans_date) = f.year
+        WHERE b.trans_date >= '2020-01-01'
+          AND b.subscriptions > 0
+        GROUP BY year
+        ORDER BY year
+      `;
+
+      // 6. Annual Net Subscriber Change
+      const annualSubsChangeQuery = `
+        WITH yearly_subs AS (
+          SELECT 
+            EXTRACT(YEAR FROM trans_date) as year,
+            COUNT(DISTINCT CASE WHEN status = 'Active' THEN account_id END) as new_subs,
+            COUNT(DISTINCT CASE WHEN status = 'Cancelled' THEN account_id END) as lost_subs
+          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
+          WHERE trans_date >= '2020-01-01'
+          GROUP BY year
+        )
+        SELECT 
+          year,
+          new_subs - lost_subs as net_change
+        FROM yearly_subs
+        ORDER BY year
+      `;
+
+      // 7. Quarterly Revenue Heatmap
+      const quarterlyRevenueQuery = `
+        ${fxRates}
+        SELECT 
+          EXTRACT(YEAR FROM b.trans_date) as year,
+          EXTRACT(QUARTER FROM b.trans_date) as quarter,
+          SUM(CASE 
+            WHEN b.Brand = 'TH' THEN b.subscriptions / f.htg_per_usd
+            ELSE b.subscriptions 
+          END) as revenue
+        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` b
+        LEFT JOIN fx_rates f ON EXTRACT(YEAR FROM b.trans_date) = f.year
+        WHERE b.trans_date >= '2020-01-01'
+          AND b.subscriptions > 0
+        GROUP BY year, quarter
+        ORDER BY year, quarter
+      `;
+
+      // Execute all queries in parallel
+      const [
+        [subscriberRows],
+        [revenueRows],
+        [arpuRows],
+        [churnRows],
+        [annualRevenueRows],
+        [annualSubsRows],
+        [quarterlyRows]
+      ] = await Promise.all([
+        this.bigquery!.query({ query: subscriberQuery }),
+        this.bigquery!.query({ query: revenueQuery }),
+        this.bigquery!.query({ query: arpuByServiceQuery }),
+        this.bigquery!.query({ query: churnQuery }),
+        this.bigquery!.query({ query: annualRevenueQuery }),
+        this.bigquery!.query({ query: annualSubsChangeQuery }),
+        this.bigquery!.query({ query: quarterlyRevenueQuery })
+      ]);
+
+      // Process subscriber trends
+      const subscriberTrends = subscriberRows.map((row: any) => ({
+        period: row.period,
+        subscribers: parseInt(row.subscribers) || 0
+      }));
+
+      // Find peak subscribers
+      const peakSubs = Math.max(...subscriberTrends.map((t: any) => t.subscribers));
+      const peakPeriod = subscriberTrends.find((t: any) => t.subscribers === peakSubs)?.period || '';
+
+      // Process revenue trends
+      const revenueTrends = revenueRows.map((row: any) => ({
+        period: row.period,
+        revenue: parseFloat(row.revenue) || 0
+      }));
+
+      // Process ARPU by service type - pivot the data
+      const arpuByPeriod: Record<string, any> = {};
+      arpuRows.forEach((row: any) => {
+        if (!arpuByPeriod[row.period]) {
+          arpuByPeriod[row.period] = { period: row.period, overall: 0, internet: 0, tv: 0, voip: 0 };
+        }
+        const arpu = parseFloat(row.arpu) || 0;
+        if (row.service_type === 'Internet') arpuByPeriod[row.period].internet = arpu;
+        else if (row.service_type === 'TV') arpuByPeriod[row.period].tv = arpu;
+        else if (row.service_type === 'VoIP') arpuByPeriod[row.period].voip = arpu;
+      });
+      
+      // Calculate overall ARPU per period
+      const arpuTrends = Object.values(arpuByPeriod).map((p: any) => ({
+        ...p,
+        overall: (p.internet + p.tv + p.voip) / 3 || p.internet || p.tv || p.voip || 0
+      }));
+
+      // Process churn rates
+      const churnTrends = churnRows.map((row: any) => ({
+        period: row.period,
+        churnRate: parseFloat(row.churn_rate) || 0
+      }));
+
+      // Process annual revenue
+      const annualRevenue = annualRevenueRows.map((row: any) => ({
+        year: parseInt(row.year),
+        revenue: parseFloat(row.revenue) || 0
+      }));
+
+      // Process annual subscriber change
+      const annualSubsChange = annualSubsRows.map((row: any) => ({
+        year: parseInt(row.year),
+        netChange: parseInt(row.net_change) || 0
+      }));
+
+      // Process quarterly heatmap
+      const quarterlyHeatmap: Record<number, Record<number, number>> = {};
+      quarterlyRows.forEach((row: any) => {
+        const year = parseInt(row.year);
+        const quarter = parseInt(row.quarter);
+        if (!quarterlyHeatmap[year]) quarterlyHeatmap[year] = {};
+        quarterlyHeatmap[year][quarter] = parseFloat(row.revenue) || 0;
+      });
+
+      const heatmapData = Object.entries(quarterlyHeatmap).map(([year, quarters]) => ({
+        year: parseInt(year),
+        Q1: quarters[1] || 0,
+        Q2: quarters[2] || 0,
+        Q3: quarters[3] || 0,
+        Q4: quarters[4] || 0
+      }));
+
+      return {
+        subscriberTrends,
+        peakSubscribers: { count: peakSubs, period: peakPeriod },
+        revenueTrends,
+        arpuTrends,
+        churnTrends,
+        annualRevenue,
+        annualSubsChange,
+        quarterlyHeatmap: heatmapData
+      };
+    } catch (error) {
+      console.error('CEO Historical Analysis query failed:', error);
+      return {
+        subscriberTrends: [],
+        peakSubscribers: { count: 0, period: '' },
+        revenueTrends: [],
+        arpuTrends: [],
+        churnTrends: [],
+        annualRevenue: [],
+        annualSubsChange: [],
+        quarterlyHeatmap: []
+      };
+    }
+  }
+
   // KPI Tracker Dashboard - Sales activations tracking based on KPI_Tracker_HTV_Dec2025 spec
   async getKPITrackerData() {
     this.initializeBigQuery();
