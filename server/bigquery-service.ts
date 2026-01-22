@@ -1602,6 +1602,49 @@ export class BigQueryService {
     }
   }
 
+  // Get sales by city (pos) with MRC/OTC breakdown for Retails
+  async getSalesByCity(entity: string, filters: any = {}) {
+    this.initializeBigQuery();
+    
+    if (entity !== 'retails') {
+      return [];
+    }
+
+    try {
+      const query = `
+        SELECT 
+          pos as city,
+          SUM(CASE WHEN product_category = 'MRC' THEN 1 ELSE 0 END) as mrc_count,
+          SUM(CASE WHEN product_category = 'OTC' THEN 1 ELSE 0 END) as otc_count,
+          SUM(total_price) as total_revenue,
+          SUM(CASE WHEN product_category = 'MRC' THEN total_price ELSE 0 END) as mrc_revenue,
+          SUM(CASE WHEN product_category = 'OTC' THEN total_price ELSE 0 END) as otc_revenue
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE pos IS NOT NULL AND pos != ''
+        GROUP BY pos
+        ORDER BY total_revenue DESC
+        LIMIT 20
+      `;
+
+      console.log('Fetching Sales by City for Retails...');
+      const [rows] = await this.bigquery!.query({ query });
+      
+      console.log(`Found ${rows.length} cities with sales data`);
+      
+      return rows.map((row: any) => ({
+        city: row.city || 'Unknown',
+        mrcCount: parseInt(row.mrc_count) || 0,
+        otcCount: parseInt(row.otc_count) || 0,
+        totalRevenue: parseFloat(row.total_revenue) || 0,
+        mrcRevenue: parseFloat(row.mrc_revenue) || 0,
+        otcRevenue: parseFloat(row.otc_revenue) || 0
+      }));
+    } catch (error) {
+      console.error('BigQuery sales by city query failed:', error);
+      return [];
+    }
+  }
+
   // Revenue Analytics Methods using revenue_summary table from htv_analytics dataset
   async getRevenueOverview(entity: string) {
     this.initializeBigQuery();

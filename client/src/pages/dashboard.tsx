@@ -29,6 +29,7 @@ import { ChurnAnalysis } from "@/components/dashboard/churn-analysis";
 import { PrepaidChurnAnalysis } from "@/components/dashboard/prepaid-churn-analysis";
 import { Projections } from "@/components/dashboard/projections";
 import { RetailsKPIDashboard } from "@/components/dashboard/retails-kpi-dashboard";
+import { SalesByCity } from "@/components/dashboard/sales-by-city";
 import type { Entity, Filters } from "@shared/schema";
 import { formatActiveFilters } from "@/lib/utils";
 
@@ -188,6 +189,13 @@ export default function Dashboard() {
             <div className="mt-8 mb-8">
               <RevenueGrowth entity={selectedEntity} filters={filters} />
             </div>
+
+            {/* Sales by City - Only for Retails */}
+            {selectedEntity === "retails" && (
+              <div className="mt-8 mb-8">
+                <SalesByCity entity={selectedEntity} filters={filters} />
+              </div>
+            )}
 
             {/* Prepaid Churn Analysis - Only for Alèz */}
             {selectedEntity === "alez" && (

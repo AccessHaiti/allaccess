@@ -192,6 +192,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get sales by city for retails
+  app.get("/api/analytics/:entity/sales-by-city", async (req, res) => {
+    try {
+      const entity = entitySchema.parse(req.params.entity);
+      const filters = req.query;
+      const salesByCity = await bigQueryService.getSalesByCity(entity, filters);
+      res.json(salesByCity);
+    } catch (error) {
+      console.error('Error fetching sales by city:', error);
+      res.status(500).json({ error: "Failed to fetch sales by city" });
+    }
+  });
+
   // Get plan performance data for an entity
   app.get("/api/analytics/:entity/plans", async (req, res) => {
     try {
