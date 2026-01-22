@@ -1602,7 +1602,7 @@ export class BigQueryService {
     }
   }
 
-  // Get sales by city (pos) with MRC/OTC breakdown for Retails
+  // Get sales by city (pos) with MRC/OTC breakdown for Retails - Current month only
   async getSalesByCity(entity: string, filters: any = {}) {
     this.initializeBigQuery();
     
@@ -1611,6 +1611,10 @@ export class BigQueryService {
     }
 
     try {
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      const currentMonth = now.getMonth() + 1;
+      
       const query = `
         SELECT 
           pos as city,
@@ -1621,6 +1625,8 @@ export class BigQueryService {
           SUM(CASE WHEN product_category = 'OTC' THEN total_price ELSE 0 END) as otc_revenue
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE pos IS NOT NULL AND pos != ''
+          AND EXTRACT(YEAR FROM close_date) = ${currentYear}
+          AND EXTRACT(MONTH FROM close_date) = ${currentMonth}
         GROUP BY pos
         ORDER BY total_revenue DESC
         LIMIT 20

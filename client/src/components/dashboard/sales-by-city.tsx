@@ -49,7 +49,7 @@ export function SalesByCity({ entity, filters }: SalesByCityProps) {
             <CardTitle className="text-lg">Ventes par Ville</CardTitle>
           </div>
           <span className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded">
-            Top 20
+            {new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
           </span>
         </div>
       </CardHeader>
