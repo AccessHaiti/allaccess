@@ -179,6 +179,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get sales trends (MRC/OTC/Unique Customers) for retails
+  app.get("/api/analytics/:entity/sales-trends", async (req, res) => {
+    try {
+      const entity = entitySchema.parse(req.params.entity);
+      const filters = req.query;
+      const salesTrends = await bigQueryService.getSalesTrends(entity, filters);
+      res.json(salesTrends);
+    } catch (error) {
+      console.error('Error fetching sales trends:', error);
+      res.status(500).json({ error: "Failed to fetch sales trends" });
+    }
+  });
+
   // Get plan performance data for an entity
   app.get("/api/analytics/:entity/plans", async (req, res) => {
     try {

@@ -1559,6 +1559,45 @@ export class BigQueryService {
   // This caused person names to appear instead of telecom services
   // The correct implementation is at line 906
 
+  // Get monthly sales trends with MRC/OTC/Unique Customers breakdown for Retails
+  async getSalesTrends(entity: string, filters: any = {}) {
+    this.initializeBigQuery();
+    
+    if (entity !== 'retails') {
+      return [];
+    }
+
+    try {
+      // Query monthly breakdown of MRC services, OTC services, and unique customers
+      const query = `
+        SELECT 
+          FORMAT_DATE('%Y-%m', close_date) as month,
+          SUM(CASE WHEN LOWER(product_category) = 'mrc' THEN 1 ELSE 0 END) as mrc_services,
+          SUM(CASE WHEN LOWER(product_category) = 'otc' THEN 1 ELSE 0 END) as otc_services,
+          COUNT(DISTINCT account_name) as unique_customers
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE close_date IS NOT NULL
+        GROUP BY month
+        ORDER BY month ASC
+      `;
+
+      console.log('Fetching Sales Trends (MRC/OTC/Customers) for Retails...');
+      const [rows] = await this.bigquery!.query({ query });
+      
+      console.log(`Found ${rows.length} months of sales trend data`);
+      
+      return rows.map((row: any) => ({
+        month: row.month,
+        mrcServices: parseInt(row.mrc_services) || 0,
+        otcServices: parseInt(row.otc_services) || 0,
+        uniqueCustomers: parseInt(row.unique_customers) || 0
+      }));
+    } catch (error) {
+      console.error('BigQuery sales trends query failed:', error);
+      return [];
+    }
+  }
+
   // Revenue Analytics Methods using revenue_summary table from htv_analytics dataset
   async getRevenueOverview(entity: string) {
     this.initializeBigQuery();

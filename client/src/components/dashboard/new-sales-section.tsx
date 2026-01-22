@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatNumber, formatCurrency } from "@/lib/utils";
-import { Users, UserPlus, TrendingUp, Target } from "lucide-react";
-import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
+import { Users, UserPlus, TrendingUp, Target, Package, ShoppingCart } from "lucide-react";
+import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, BarChart, Bar } from "recharts";
 import type { Entity } from "@shared/schema";
 
 interface NewSalesSectionProps {
@@ -27,29 +27,43 @@ export default function NewSalesSection({ entity, filters, activeFiltersLabel }:
   const trendsUrl = `/api/analytics/${entity}/trends${queryString ? '?' + queryString : ''}`;
   const newCustomersUrl = `/api/analytics/${entity}/new-customers${queryString ? '?' + queryString : ''}`;
   const newSalesUrl = `/api/analytics/${entity}/new-sales${queryString ? '?' + queryString : ''}`;
+  const salesTrendsUrl = `/api/analytics/${entity}/sales-trends${queryString ? '?' + queryString : ''}`;
 
   const { data: newCustomersData, isLoading: newCustomersLoading } = useQuery({
     queryKey: [newCustomersUrl, filters],
     queryFn: () => fetch(newCustomersUrl).then(res => res.json()),
+    enabled: entity !== 'retails',
   });
 
   const { data: trendsData, isLoading: trendsLoading } = useQuery({
     queryKey: [trendsUrl, filters],
     queryFn: () => fetch(trendsUrl).then(res => res.json()),
+    enabled: entity !== 'retails',
   });
 
   const { data: metrics, isLoading: metricsLoading } = useQuery({
     queryKey: [metricsUrl, filters],
     queryFn: () => fetch(metricsUrl).then(res => res.json()),
+    enabled: entity !== 'retails',
   });
 
   // New API call to get specific new sales metrics from sales_alez table
   const { data: newSalesMetrics, isLoading: newSalesLoading } = useQuery({
     queryKey: [newSalesUrl, filters],
     queryFn: () => fetch(newSalesUrl).then(res => res.json()),
+    enabled: entity !== 'retails',
   });
 
-  const isLoading = newCustomersLoading || metricsLoading || trendsLoading || newSalesLoading;
+  // Sales trends for Retails (MRC/OTC/Customers)
+  const { data: salesTrendsData, isLoading: salesTrendsLoading } = useQuery({
+    queryKey: [salesTrendsUrl, filters],
+    queryFn: () => fetch(salesTrendsUrl).then(res => res.json()),
+    enabled: entity === 'retails',
+  });
+
+  const isLoading = entity === 'retails' 
+    ? salesTrendsLoading 
+    : (newCustomersLoading || metricsLoading || trendsLoading || newSalesLoading);
 
   if (isLoading) {
     return (
@@ -74,6 +88,211 @@ export default function NewSalesSection({ entity, filters, activeFiltersLabel }:
     );
   }
 
+  // Special rendering for Retails entity with MRC/OTC/Customers chart
+  if (entity === 'retails') {
+    if (!salesTrendsData || !Array.isArray(salesTrendsData) || salesTrendsData.length === 0) {
+      return (
+        <Card>
+          <CardContent className="p-6">
+            <div className="text-center py-8 text-muted-foreground">
+              Aucune donnée de tendances disponible
+            </div>
+          </CardContent>
+        </Card>
+      );
+    }
+
+    // Prepare chart data for Retails (filter from 2024 onwards)
+    const retailsChartData = salesTrendsData
+      .filter((data: any) => {
+        const year = parseInt(data.month.split('-')[0]);
+        return year >= 2024;
+      })
+      .map((data: any) => {
+        const [year, month] = data.month.split('-');
+        const monthNames = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Aoû", "Sep", "Oct", "Nov", "Déc"];
+        const monthIndex = parseInt(month) - 1;
+        const monthName = `${monthNames[monthIndex]} ${year}`;
+        
+        return {
+          month: monthName,
+          monthCode: data.month,
+          mrcServices: data.mrcServices,
+          otcServices: data.otcServices,
+          uniqueCustomers: data.uniqueCustomers
+        };
+      });
+
+    // Calculate current month totals
+    const currentMonthData = retailsChartData[retailsChartData.length - 1] || { mrcServices: 0, otcServices: 0, uniqueCustomers: 0 };
+    const previousMonthData = retailsChartData[retailsChartData.length - 2] || { mrcServices: 0, otcServices: 0, uniqueCustomers: 0 };
+    
+    const mrcGrowth = previousMonthData.mrcServices > 0 
+      ? ((currentMonthData.mrcServices - previousMonthData.mrcServices) / previousMonthData.mrcServices * 100)
+      : 0;
+    const otcGrowth = previousMonthData.otcServices > 0 
+      ? ((currentMonthData.otcServices - previousMonthData.otcServices) / previousMonthData.otcServices * 100)
+      : 0;
+    const customersGrowth = previousMonthData.uniqueCustomers > 0 
+      ? ((currentMonthData.uniqueCustomers - previousMonthData.uniqueCustomers) / previousMonthData.uniqueCustomers * 100)
+      : 0;
+
+    const retailsKPIs = [
+      {
+        title: "MRC Services (Ce Mois)",
+        value: formatNumber(currentMonthData.mrcServices),
+        change: `${mrcGrowth > 0 ? '+' : ''}${mrcGrowth.toFixed(1)}% vs mois précédent`,
+        changeType: mrcGrowth >= 0 ? "positive" as const : "negative" as const,
+        icon: Package,
+        iconBg: "bg-blue-100",
+        iconColor: "text-blue-600",
+      },
+      {
+        title: "OTC Services (Ce Mois)",
+        value: formatNumber(currentMonthData.otcServices),
+        change: `${otcGrowth > 0 ? '+' : ''}${otcGrowth.toFixed(1)}% vs mois précédent`,
+        changeType: otcGrowth >= 0 ? "positive" as const : "negative" as const,
+        icon: ShoppingCart,
+        iconBg: "bg-orange-100",
+        iconColor: "text-orange-600",
+      },
+      {
+        title: "Clients Uniques (Ce Mois)",
+        value: formatNumber(currentMonthData.uniqueCustomers),
+        change: `${customersGrowth > 0 ? '+' : ''}${customersGrowth.toFixed(1)}% vs mois précédent`,
+        changeType: customersGrowth >= 0 ? "positive" as const : "negative" as const,
+        icon: Users,
+        iconBg: "bg-emerald-100",
+        iconColor: "text-emerald-600",
+      },
+    ];
+
+    return (
+      <Card data-testid="card-new-sales-section">
+        <CardContent className="p-6">
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h3 className="text-xl font-bold text-foreground">New Sales & Unique Customers{activeFiltersLabel ? ` - ${activeFiltersLabel}` : ''}</h3>
+              <p className="text-sm text-muted-foreground">
+                Services MRC, OTC et clients uniques par mois
+              </p>
+            </div>
+          </div>
+
+          {/* KPI Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+            {retailsKPIs.map((card) => {
+              const Icon = card.icon;
+              return (
+                <Card key={card.title} className="transition-all duration-200 hover:shadow-md">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                          {card.title}
+                        </p>
+                        <p className="text-xl font-bold text-foreground mt-1">
+                          {card.value}
+                        </p>
+                        <p className={`text-xs mt-1 ${
+                          card.changeType === 'positive' ? 'text-green-600' : 
+                          card.changeType === 'negative' ? 'text-red-600' : 
+                          'text-muted-foreground'
+                        }`}>
+                          {card.change}
+                        </p>
+                      </div>
+                      <div className={`${card.iconBg} p-2 rounded-lg`}>
+                        <Icon className={`w-5 h-5 ${card.iconColor}`} />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+
+          {/* MRC/OTC/Customers Chart */}
+          <div className="mt-6">
+            <h4 className="text-lg font-semibold text-foreground mb-4">
+              Évolution: Services MRC, Services OTC & Clients Uniques
+            </h4>
+            <div className="mb-4 p-3 bg-muted/50 rounded-lg">
+              <p className="text-sm text-muted-foreground">
+                <strong>Services MRC</strong>: Nombre total de services récurrents (abonnements)<br/>
+                <strong>Services OTC</strong>: Nombre total de services ponctuels (one-time charges)<br/>
+                <strong>Clients Uniques</strong>: Nombre de clients distincts ayant effectué un achat
+              </p>
+            </div>
+            <div className="h-96">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={retailsChartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(214.3 31.8% 91.4%)" />
+                  <XAxis 
+                    dataKey="month" 
+                    stroke="hsl(215.4 16.3% 46.9%)"
+                    fontSize={10}
+                    angle={-45}
+                    textAnchor="end"
+                    height={60}
+                  />
+                  <YAxis 
+                    stroke="hsl(215.4 16.3% 46.9%)"
+                    fontSize={11}
+                  />
+                  <Tooltip 
+                    contentStyle={{
+                      backgroundColor: "hsl(0 0% 100%)",
+                      border: "1px solid hsl(214.3 31.8% 91.4%)",
+                      borderRadius: "6px",
+                    }}
+                    formatter={(value: any, name: string) => {
+                      const labels: Record<string, string> = {
+                        'mrcServices': 'Services MRC',
+                        'otcServices': 'Services OTC',
+                        'uniqueCustomers': 'Clients Uniques'
+                      };
+                      return [formatNumber(value), labels[name] || name];
+                    }}
+                  />
+                  <Legend 
+                    formatter={(value) => {
+                      const labels: Record<string, string> = {
+                        'mrcServices': 'Services MRC',
+                        'otcServices': 'Services OTC',
+                        'uniqueCustomers': 'Clients Uniques'
+                      };
+                      return labels[value] || value;
+                    }}
+                  />
+                  <Bar 
+                    dataKey="mrcServices" 
+                    fill="hsl(221.2 83.2% 53.3%)" 
+                    name="mrcServices"
+                    radius={[2, 2, 0, 0]}
+                  />
+                  <Bar 
+                    dataKey="otcServices" 
+                    fill="hsl(24.6 95% 53.1%)" 
+                    name="otcServices"
+                    radius={[2, 2, 0, 0]}
+                  />
+                  <Bar 
+                    dataKey="uniqueCustomers" 
+                    fill="hsl(142.1 76.2% 36.3%)" 
+                    name="uniqueCustomers"
+                    radius={[2, 2, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // Original logic for non-Retails entities (Alez)
   if (!newCustomersData || !trendsData || !metrics || !newSalesMetrics || !Array.isArray(newCustomersData) || newCustomersData.length === 0) {
     return (
       <Card>
