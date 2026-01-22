@@ -1333,8 +1333,10 @@ export class BigQueryService {
           COUNT(*) as total_services,
           SUM(total_price) as total_sales,
           COUNT(DISTINCT account_name) as total_accounts,
-          SUM(CASE WHEN product_category = 'MRC' THEN total_price ELSE 0 END) as total_mrc,
-          SUM(CASE WHEN product_category = 'OTC' THEN total_price ELSE 0 END) as total_otc
+          SUM(CASE WHEN product_category = 'MRC' THEN total_price ELSE 0 END) as total_mrc_amount,
+          SUM(CASE WHEN product_category = 'OTC' THEN total_price ELSE 0 END) as total_otc_amount,
+          SUM(CASE WHEN product_category = 'MRC' THEN 1 ELSE 0 END) as mrc_services,
+          SUM(CASE WHEN product_category = 'OTC' THEN 1 ELSE 0 END) as otc_services
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE EXTRACT(YEAR FROM close_date) = ${currentYear}
       `;
@@ -1345,6 +1347,8 @@ export class BigQueryService {
       if (rows.length === 0) {
         return {
           totalServices: 0,
+          mrcServices: 0,
+          otcServices: 0,
           totalSales: 0,
           totalAccounts: 0,
           arpu: 0,
@@ -1360,11 +1364,13 @@ export class BigQueryService {
 
       return {
         totalServices: parseInt(data.total_services) || 0,
+        mrcServices: parseInt(data.mrc_services) || 0,
+        otcServices: parseInt(data.otc_services) || 0,
         totalSales: totalSales,
         totalAccounts: totalAccounts,
         arpu: arpu,
-        totalMRC: parseFloat(data.total_mrc) || 0,
-        totalOTC: parseFloat(data.total_otc) || 0
+        totalMRC: parseFloat(data.total_mrc_amount) || 0,
+        totalOTC: parseFloat(data.total_otc_amount) || 0
       };
     } catch (error) {
       console.error('BigQuery Current Year Overview query failed:', error);

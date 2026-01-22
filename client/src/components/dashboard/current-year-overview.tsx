@@ -4,6 +4,8 @@ import { BarChart3, DollarSign, Users, CreditCard, Repeat, Banknote } from "luci
 
 interface CurrentYearOverview {
   totalServices: number;
+  mrcServices: number;
+  otcServices: number;
   totalSales: number; 
   totalAccounts: number;
   arpu: number;
@@ -43,46 +45,46 @@ export function CurrentYearOverview({ entity }: CurrentYearOverviewProps) {
 
   const kpiCards = [
     {
-      title: "Total Services",
-      value: overview?.totalServices ?? 0,
-      icon: BarChart3,
+      title: "MRC Services",
+      value: overview?.mrcServices ?? 0,
+      icon: Repeat,
       format: formatNumber,
-      description: "All services under accounts"
+      description: "Monthly Recurring services"
     },
     {
-      title: "Total Sales",
-      value: overview?.totalSales ?? 0,
-      icon: DollarSign,
-      format: formatCurrency,
-      description: "Sum of amount"
+      title: "OTC Services",
+      value: overview?.otcServices ?? 0,
+      icon: Banknote,
+      format: formatNumber,
+      description: "One-Time Charge services"
     },
     {
       title: "Total Accounts", 
       value: overview?.totalAccounts ?? 0,
       icon: Users,
       format: formatNumber,
-      description: "Unique account_name"
-    },
-    {
-      title: "ARPU",
-      value: overview?.arpu ?? 0,
-      icon: CreditCard,
-      format: formatCurrency,
-      description: "Total revenue / unique customers"
+      description: "Unique customers"
     },
     {
       title: "Total MRC",
       value: overview?.totalMRC ?? 0,
-      icon: Repeat,
+      icon: DollarSign,
       format: formatCurrency,
       description: "Monthly Recurring Charges"
     },
     {
       title: "Total OTC",
       value: overview?.totalOTC ?? 0,
-      icon: Banknote,
+      icon: CreditCard,
       format: formatCurrency,
       description: "One-Time Charges"
+    },
+    {
+      title: "ARPU",
+      value: overview?.arpu ?? 0,
+      icon: BarChart3,
+      format: formatCurrency,
+      description: "Average Revenue Per User"
     }
   ];
 
