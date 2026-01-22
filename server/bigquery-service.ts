@@ -1572,8 +1572,8 @@ export class BigQueryService {
       const query = `
         SELECT 
           FORMAT_DATE('%Y-%m', close_date) as month,
-          SUM(CASE WHEN LOWER(product_category) = 'mrc' THEN 1 ELSE 0 END) as mrc_services,
-          SUM(CASE WHEN LOWER(product_category) = 'otc' THEN 1 ELSE 0 END) as otc_services,
+          SUM(CASE WHEN product_category = 'MRC' THEN 1 ELSE 0 END) as mrc_services,
+          SUM(CASE WHEN product_category = 'OTC' THEN 1 ELSE 0 END) as otc_services,
           COUNT(DISTINCT account_name) as unique_customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE close_date IS NOT NULL
