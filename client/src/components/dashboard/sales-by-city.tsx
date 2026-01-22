@@ -19,7 +19,7 @@ interface CityData {
 
 export function SalesByCity({ entity, filters }: SalesByCityProps) {
   const { data, isLoading, error } = useQuery<CityData[]>({
-    queryKey: ['/api/analytics', entity, 'sales-by-city', filters],
+    queryKey: [`/api/analytics/${entity}/sales-by-city`],
     enabled: entity === 'retails',
   });
 
