@@ -132,10 +132,10 @@ export default function Dashboard() {
         ) : selectedEntity === "retails" ? (
           <>
             <div className="mb-8">
-              <RetailsKPIDashboard entity={selectedEntity} />
+              <CurrentYearOverview entity={selectedEntity} />
             </div>
             <div className="mb-8">
-              <CurrentYearOverview entity={selectedEntity} />
+              <RetailsKPIDashboard entity={selectedEntity} />
             </div>
           </>
         ) : (

@@ -1327,18 +1327,19 @@ export class BigQueryService {
     }
 
     try {
+      const currentYear = new Date().getFullYear();
       const query = `
         SELECT 
           COUNT(*) as total_services,
-          SUM(amount) as total_sales,
+          SUM(total_price) as total_sales,
           COUNT(DISTINCT account_name) as total_accounts,
-          SUM(CASE WHEN product_category = 'MRC' THEN amount ELSE 0 END) as total_mrc,
-          SUM(CASE WHEN product_category = 'OTC' THEN amount ELSE 0 END) as total_otc
+          SUM(CASE WHEN product_category = 'MRC' THEN total_price ELSE 0 END) as total_mrc,
+          SUM(CASE WHEN product_category = 'OTC' THEN total_price ELSE 0 END) as total_otc
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-        WHERE EXTRACT(YEAR FROM close_date) = 2025
+        WHERE EXTRACT(YEAR FROM close_date) = ${currentYear}
       `;
 
-      console.log('Fetching Current Year Overview (2025)...');
+      console.log(`Fetching Current Year Overview (${currentYear})...`);
       const [rows] = await this.bigquery!.query({ query });
       
       if (rows.length === 0) {
