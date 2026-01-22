@@ -1568,12 +1568,14 @@ export class BigQueryService {
     }
 
     try {
-      // Query monthly breakdown of MRC services, OTC services, and unique customers
+      // Query monthly breakdown of MRC/OTC services, revenue, and unique customers
       const query = `
         SELECT 
           FORMAT_DATE('%Y-%m', close_date) as month,
           SUM(CASE WHEN product_category = 'MRC' THEN 1 ELSE 0 END) as mrc_services,
           SUM(CASE WHEN product_category = 'OTC' THEN 1 ELSE 0 END) as otc_services,
+          SUM(CASE WHEN product_category = 'MRC' THEN total_price ELSE 0 END) as mrc_revenue,
+          SUM(CASE WHEN product_category = 'OTC' THEN total_price ELSE 0 END) as otc_revenue,
           COUNT(DISTINCT account_name) as unique_customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE close_date IS NOT NULL
@@ -1590,6 +1592,8 @@ export class BigQueryService {
         month: row.month,
         mrcServices: parseInt(row.mrc_services) || 0,
         otcServices: parseInt(row.otc_services) || 0,
+        mrcRevenue: parseFloat(row.mrc_revenue) || 0,
+        otcRevenue: parseFloat(row.otc_revenue) || 0,
         uniqueCustomers: parseInt(row.unique_customers) || 0
       }));
     } catch (error) {
