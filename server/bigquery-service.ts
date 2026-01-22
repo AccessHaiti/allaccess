@@ -1159,26 +1159,18 @@ export class BigQueryService {
       };
     }
 
-    // Get current date info for MTD comparison - limit to 10 days for consistent comparison
+    // Get current date info for YoY MTD comparison
     const now = new Date();
     const currentYear = now.getFullYear();
     const currentMonth = now.getMonth() + 1; // 1-based
-    const currentDay = Math.min(10, now.getDate()); // Limit to 10 days for consistent period comparison
+    const currentDay = now.getDate(); // Use actual current day for accurate YTD
     
-    // Calculate previous month for comparison
-    const previousDate = new Date(currentYear, currentMonth - 2, 1); // Go back 1 month
-    const previousYear = previousDate.getFullYear();
-    const previousMonth = previousDate.getMonth() + 1;
-
-    // For MTD comparison, we'll use September 2025 vs August 2025 (real telecom data)
-    // This compares current month against previous month using reliable service data  
-    const targetCurrentYear = 2025;
-    const targetCurrentMonth = 9; // September (current month)
-    const targetPreviousYear = 2025;
-    const targetPreviousMonth = 8; // August (previous month for comparison)
+    // Compare with same month last year (YoY comparison)
+    const previousYear = currentYear - 1;
+    const previousMonth = currentMonth; // Same month last year
 
     try {
-      // Query for current month MTD (1st September to current day) - using same logic as getSalesTargets
+      // Query for current month MTD (Jan 1 to current day this year)
       const currentMTDQuery = `
         SELECT 
           product,
@@ -1186,8 +1178,8 @@ export class BigQueryService {
           COUNT(DISTINCT account_name) as account_count,
           COUNT(*) as total_transactions
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-        WHERE EXTRACT(YEAR FROM close_date) = ${targetCurrentYear}
-          AND EXTRACT(MONTH FROM close_date) = ${targetCurrentMonth}
+        WHERE EXTRACT(YEAR FROM close_date) = ${currentYear}
+          AND EXTRACT(MONTH FROM close_date) = ${currentMonth}
           AND EXTRACT(DAY FROM close_date) <= ${currentDay}
           AND product IS NOT NULL
           AND LOWER(product_category) = 'mrc'
@@ -1195,7 +1187,7 @@ export class BigQueryService {
         ORDER BY revenue DESC
       `;
 
-      // Query for previous month MTD (1st August to same day) - using same logic as getSalesTargets
+      // Query for same month last year MTD (Jan 1 to same day last year)
       const previousMTDQuery = `
         SELECT 
           product,
@@ -1203,8 +1195,8 @@ export class BigQueryService {
           COUNT(DISTINCT account_name) as account_count,
           COUNT(*) as total_transactions
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-        WHERE EXTRACT(YEAR FROM close_date) = ${targetPreviousYear}
-          AND EXTRACT(MONTH FROM close_date) = ${targetPreviousMonth}
+        WHERE EXTRACT(YEAR FROM close_date) = ${previousYear}
+          AND EXTRACT(MONTH FROM close_date) = ${previousMonth}
           AND EXTRACT(DAY FROM close_date) <= ${currentDay}
           AND product IS NOT NULL
           AND LOWER(product_category) = 'mrc'
@@ -1212,7 +1204,9 @@ export class BigQueryService {
         ORDER BY revenue DESC
       `;
 
-      console.log(`Fetching Sales To Date MTD: Sept 1-${currentDay} vs Aug 1-${currentDay}`);
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const monthName = monthNames[currentMonth - 1];
+      console.log(`Fetching Sales To Date YoY: ${monthName} 1-${currentDay}, ${currentYear} vs ${monthName} 1-${currentDay}, ${previousYear}`);
       const [currentRows] = await this.bigquery!.query({ query: currentMTDQuery });
       const [previousRows] = await this.bigquery!.query({ query: previousMTDQuery });
 
@@ -1226,8 +1220,8 @@ export class BigQueryService {
         'Voice Line': { revenueTarget: 6000, accountTarget: 40 }
       };
 
-      console.log('September MTD raw data:', currentRows.slice(0, 5));
-      console.log('August MTD raw data:', previousRows.slice(0, 5));
+      console.log(`${monthName} ${currentYear} MTD raw data:`, currentRows.slice(0, 5));
+      console.log(`${monthName} ${previousYear} MTD raw data:`, previousRows.slice(0, 5));
 
       // Process current month data - using raw product name for now
       const currentData = new Map();
@@ -1299,8 +1293,8 @@ export class BigQueryService {
         totalRevenueTarget,
         totalSubscriptionsTarget,
         period: {
-          currentPeriod: `${targetCurrentYear}-${targetCurrentMonth.toString().padStart(2, '0')}-01 to ${targetCurrentYear}-${targetCurrentMonth.toString().padStart(2, '0')}-${currentDay.toString().padStart(2, '0')}`,
-          previousPeriod: `${targetPreviousYear}-${targetPreviousMonth.toString().padStart(2, '0')}-01 to ${targetPreviousYear}-${targetPreviousMonth.toString().padStart(2, '0')}-${currentDay.toString().padStart(2, '0')}`,
+          currentPeriod: `${currentYear}-${currentMonth.toString().padStart(2, '0')}-01 to ${currentYear}-${currentMonth.toString().padStart(2, '0')}-${currentDay.toString().padStart(2, '0')}`,
+          previousPeriod: `${previousYear}-${previousMonth.toString().padStart(2, '0')}-01 to ${previousYear}-${previousMonth.toString().padStart(2, '0')}-${currentDay.toString().padStart(2, '0')}`,
           dayOfMonth: currentDay
         }
       };
