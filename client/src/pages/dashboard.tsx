@@ -3,7 +3,6 @@ import { useLocation } from "wouter";
 import DashboardHeader from "@/components/dashboard/header";
 import FiltersBar from "@/components/dashboard/filters-bar";
 import KPIGrid from "@/components/dashboard/kpi-grid";
-import MonthlyPerformance from "@/components/dashboard/monthly-performance";
 import WeeklyPerformance from "@/components/dashboard/weekly-performance";
 import WeeklyChart from "@/components/dashboard/weekly-chart";
 import FinancialKPIs from "@/components/dashboard/financial-kpis";
@@ -204,7 +203,6 @@ export default function Dashboard() {
 
             {/* Performance Sections */}
             <div className="space-y-8 mb-8">
-              <MonthlyPerformance entity={selectedEntity} filters={filters} />
               <WeeklyPerformance entity={selectedEntity} filters={filters} />
               <WeeklyChart entity={selectedEntity} filters={filters} />
             </div>
