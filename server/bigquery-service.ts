@@ -1212,12 +1212,12 @@ export class BigQueryService {
 
       // Service targets - including all services even if they have 0 sales
       const serviceTargets = {
-        'LTE': { revenueTarget: 12000, accountTarget: 450 },
+        'LTE': { revenueTarget: 15000, accountTarget: 450 },
         'TV': { revenueTarget: 9000, accountTarget: 520 },
-        'Air Fiber': { revenueTarget: 8000, accountTarget: 150 },
+        'Air Fiber': { revenueTarget: 15000, accountTarget: 150 },
         'Fiber': { revenueTarget: 10000, accountTarget: 150 },
-        'IP Fixe': { revenueTarget: 5000, accountTarget: 40 },
-        'Voice Line': { revenueTarget: 6000, accountTarget: 40 }
+        'IP Fixe': { revenueTarget: 1000, accountTarget: 40 },
+        'Voiceline': { revenueTarget: 2000, accountTarget: 40 }
       };
 
       console.log(`${monthName} ${currentYear} MTD raw data:`, currentRows.slice(0, 5));
@@ -1495,11 +1495,11 @@ export class BigQueryService {
       // Define CORRECT business targets for each product service
       const categoryTargets: Record<string, { revenueTarget: number; accountTarget: number }> = {
         'TV': { revenueTarget: 9000, accountTarget: 520 },
-        'LTE': { revenueTarget: 12000, accountTarget: 450 },
-        'Air Fiber': { revenueTarget: 8000, accountTarget: 150 },
+        'LTE': { revenueTarget: 15000, accountTarget: 450 },
+        'Air Fiber': { revenueTarget: 15000, accountTarget: 150 },
         'Fiber': { revenueTarget: 10000, accountTarget: 150 },
-        'IP Fixe': { revenueTarget: 5000, accountTarget: 40 },
-        'Voice Line': { revenueTarget: 6000, accountTarget: 40 }
+        'IP Fixe': { revenueTarget: 1000, accountTarget: 40 },
+        'Voiceline': { revenueTarget: 2000, accountTarget: 40 }
       };
 
       // Create a map of actual data from BigQuery (ALL sales data)
