@@ -226,7 +226,7 @@ export default function NewSalesSection({ entity, filters, activeFiltersLabel }:
             </div>
             <div className="h-96">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={retailsChartData}>
+                <LineChart data={retailsChartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(214.3 31.8% 91.4%)" />
                   <XAxis 
                     dataKey="month" 
@@ -265,25 +265,31 @@ export default function NewSalesSection({ entity, filters, activeFiltersLabel }:
                       return labels[value] || value;
                     }}
                   />
-                  <Bar 
+                  <Line 
+                    type="monotone"
                     dataKey="mrcServices" 
-                    fill="hsl(221.2 83.2% 53.3%)" 
+                    stroke="hsl(221.2 83.2% 53.3%)" 
+                    strokeWidth={2}
+                    dot={{ fill: "hsl(221.2 83.2% 53.3%)", strokeWidth: 2, r: 3 }}
                     name="mrcServices"
-                    radius={[2, 2, 0, 0]}
                   />
-                  <Bar 
+                  <Line 
+                    type="monotone"
                     dataKey="otcServices" 
-                    fill="hsl(24.6 95% 53.1%)" 
+                    stroke="hsl(24.6 95% 53.1%)" 
+                    strokeWidth={2}
+                    dot={{ fill: "hsl(24.6 95% 53.1%)", strokeWidth: 2, r: 3 }}
                     name="otcServices"
-                    radius={[2, 2, 0, 0]}
                   />
-                  <Bar 
+                  <Line 
+                    type="monotone"
                     dataKey="uniqueCustomers" 
-                    fill="hsl(142.1 76.2% 36.3%)" 
+                    stroke="hsl(142.1 76.2% 36.3%)" 
+                    strokeWidth={2}
+                    dot={{ fill: "hsl(142.1 76.2% 36.3%)", strokeWidth: 2, r: 3 }}
                     name="uniqueCustomers"
-                    radius={[2, 2, 0, 0]}
                   />
-                </BarChart>
+                </LineChart>
               </ResponsiveContainer>
             </div>
           </div>
