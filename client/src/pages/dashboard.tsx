@@ -29,6 +29,7 @@ import { YearOverYearComparison } from "@/components/dashboard/year-over-year-co
 import { ChurnAnalysis } from "@/components/dashboard/churn-analysis";
 import { PrepaidChurnAnalysis } from "@/components/dashboard/prepaid-churn-analysis";
 import { Projections } from "@/components/dashboard/projections";
+import { RetailsKPIDashboard } from "@/components/dashboard/retails-kpi-dashboard";
 import type { Entity, Filters } from "@shared/schema";
 import { formatActiveFilters } from "@/lib/utils";
 
@@ -129,9 +130,14 @@ export default function Dashboard() {
             </div>
           </>
         ) : selectedEntity === "retails" ? (
-          <div className="mb-8">
-            <CurrentYearOverview entity={selectedEntity} />
-          </div>
+          <>
+            <div className="mb-8">
+              <RetailsKPIDashboard entity={selectedEntity} />
+            </div>
+            <div className="mb-8">
+              <CurrentYearOverview entity={selectedEntity} />
+            </div>
+          </>
         ) : (
           /* KPI Grid for other entities */
           <KPIGrid entity={selectedEntity} />

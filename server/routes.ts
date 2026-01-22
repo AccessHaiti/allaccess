@@ -402,6 +402,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Retails KPI Dashboard
+  app.get("/api/analytics/retails/kpi-dashboard", async (req, res) => {
+    try {
+      const data = await bigQueryService.getRetailsKPIDashboard();
+      res.json(data);
+    } catch (error) {
+      console.error('Error fetching retails KPI dashboard:', error);
+      res.status(500).json({ error: "Failed to fetch retails KPI dashboard" });
+    }
+  });
+
   // BigQuery connection and testing routes
   app.post("/api/bigquery/initialize", async (req, res) => {
     try {

@@ -3468,6 +3468,224 @@ export class BigQueryService {
       };
     }
   }
+
+  async getRetailsKPIDashboard() {
+    this.initializeBigQuery();
+
+    try {
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      const currentMonth = now.getMonth() + 1;
+      
+      // Get current month name in French
+      const monthNames = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 
+                          'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+      const periodLabel = `${monthNames[currentMonth - 1]} ${currentYear}`;
+
+      // Fetch real data from sales_htv
+      const query = `
+        SELECT 
+          type,
+          COUNT(*) as count,
+          COUNT(DISTINCT account_name) as unique_clients,
+          SUM(total_price) as revenue
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE EXTRACT(YEAR FROM close_date) = ${currentYear}
+          AND EXTRACT(MONTH FROM close_date) = ${currentMonth}
+        GROUP BY type
+        ORDER BY count DESC
+      `;
+
+      const [rows] = await this.bigquery!.query({ query });
+
+      // Calculate totals from real data
+      let totalActivations = 0;
+      let totalClients = 0;
+      let newSalesCount = 0;
+      let upgradeUpsaleCount = 0;
+      let winbackCount = 0;
+      let migrationCount = 0;
+
+      rows.forEach((row: any) => {
+        const count = parseInt(row.count) || 0;
+        const clients = parseInt(row.unique_clients) || 0;
+        totalActivations += count;
+        totalClients += clients;
+
+        const type = (row.type || '').toLowerCase();
+        if (type.includes('new sales') || type === 'new sales') {
+          newSalesCount = count;
+        } else if (type.includes('upgrade') || type.includes('upsale')) {
+          upgradeUpsaleCount += count;
+        } else if (type.includes('winback')) {
+          winbackCount = count;
+        } else if (type.includes('migration')) {
+          migrationCount = count;
+        }
+      });
+
+      // Targets (configurable - based on Excel screenshot)
+      const objectifActivations = 1200;
+      const objectifNewSales = 930;
+      const objectifUpgradeUpsale = 180;
+      const objectifWinback = 60;
+      const objectifMigration = 30;
+      const objectifClients = 600;
+      const ratioClientService = 2;
+
+      // Weekly progression query
+      const weeklyQuery = `
+        SELECT 
+          EXTRACT(WEEK FROM close_date) as week_num,
+          MIN(close_date) as week_start,
+          MAX(close_date) as week_end,
+          COUNT(*) as count
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE EXTRACT(YEAR FROM close_date) = ${currentYear}
+          AND EXTRACT(MONTH FROM close_date) = ${currentMonth}
+        GROUP BY week_num
+        ORDER BY week_num
+      `;
+
+      const [weeklyRows] = await this.bigquery!.query({ query: weeklyQuery });
+
+      // Calculate weekly progression
+      const weeklyObjectif = 240; // Weekly target
+      let cumulObj = 0;
+      let cumulReel = 0;
+      const weeklyProgression = weeklyRows.slice(0, 5).map((row: any, index: number) => {
+        const realise = parseInt(row.count) || 0;
+        cumulObj += weeklyObjectif;
+        cumulReel += realise;
+        const weekStart = row.week_start?.value || '';
+        const weekEnd = row.week_end?.value || '';
+        
+        return {
+          semaine: `S${index + 1}`,
+          dates: weekStart && weekEnd ? `${weekStart.slice(5)} - ${weekEnd.slice(5)}` : `Semaine ${index + 1}`,
+          objectif: weeklyObjectif,
+          realise,
+          percentAtteinte: weeklyObjectif > 0 ? (realise / weeklyObjectif) * 100 : 0,
+          cumulObj,
+          cumulReel,
+          percentCumul: cumulObj > 0 ? (cumulReel / cumulObj) * 100 : 0
+        };
+      });
+
+      // Fill remaining weeks if less than 5
+      while (weeklyProgression.length < 5) {
+        const index = weeklyProgression.length;
+        cumulObj += weeklyObjectif;
+        weeklyProgression.push({
+          semaine: `S${index + 1}`,
+          dates: `Semaine ${index + 1}`,
+          objectif: weeklyObjectif,
+          realise: 0,
+          percentAtteinte: 0,
+          cumulObj,
+          cumulReel,
+          percentCumul: cumulObj > 0 ? (cumulReel / cumulObj) * 100 : 0
+        });
+      }
+
+      // Build mix tracking
+      const mixTracking = [
+        {
+          type: "New Sales",
+          ciblePercent: 75.0,
+          realise: newSalesCount,
+          realisePercent: totalActivations > 0 ? (newSalesCount / totalActivations) * 100 : 0,
+          ecartPercent: 0,
+          conforme: false
+        },
+        {
+          type: "Upgrade/Upsale",
+          ciblePercent: 15.0,
+          realise: upgradeUpsaleCount,
+          realisePercent: totalActivations > 0 ? (upgradeUpsaleCount / totalActivations) * 100 : 0,
+          ecartPercent: 0,
+          conforme: false
+        },
+        {
+          type: "Winback",
+          ciblePercent: 5.0,
+          realise: winbackCount,
+          realisePercent: totalActivations > 0 ? (winbackCount / totalActivations) * 100 : 0,
+          ecartPercent: 0,
+          conforme: false
+        },
+        {
+          type: "Migration",
+          ciblePercent: 5.0,
+          realise: migrationCount,
+          realisePercent: totalActivations > 0 ? (migrationCount / totalActivations) * 100 : 0,
+          ecartPercent: 0,
+          conforme: false
+        }
+      ];
+
+      // Calculate ecart and conforme
+      mixTracking.forEach(row => {
+        row.ecartPercent = row.realisePercent - row.ciblePercent;
+        row.conforme = row.ecartPercent >= -2; // Within 2% tolerance
+      });
+
+      return {
+        period: periodLabel,
+        objectifActivations,
+        ratioClientService,
+        indicators: [
+          {
+            label: "Total Activations",
+            target: objectifActivations,
+            actual: totalActivations,
+            percentage: objectifActivations > 0 ? (totalActivations / objectifActivations) * 100 : 0
+          },
+          {
+            label: "New Sales",
+            target: objectifNewSales,
+            actual: newSalesCount,
+            percentage: objectifNewSales > 0 ? (newSalesCount / objectifNewSales) * 100 : 0
+          },
+          {
+            label: "Upgrade/Upsale",
+            target: objectifUpgradeUpsale,
+            actual: upgradeUpsaleCount,
+            percentage: objectifUpgradeUpsale > 0 ? (upgradeUpsaleCount / objectifUpgradeUpsale) * 100 : 0
+          },
+          {
+            label: "Winback",
+            target: objectifWinback,
+            actual: winbackCount,
+            percentage: objectifWinback > 0 ? (winbackCount / objectifWinback) * 100 : 0
+          },
+          {
+            label: "Migration",
+            target: objectifMigration,
+            actual: migrationCount,
+            percentage: objectifMigration > 0 ? (migrationCount / objectifMigration) * 100 : 0
+          },
+          {
+            label: "Clients Acquis",
+            target: objectifClients,
+            actual: totalClients,
+            percentage: objectifClients > 0 ? (totalClients / objectifClients) * 100 : 0
+          }
+        ],
+        summary: {
+          totalActivations,
+          totalClients,
+          ratioClientService: totalClients > 0 ? totalActivations / totalClients : 0,
+          overallProgress: objectifActivations > 0 ? Math.round((totalActivations / objectifActivations) * 100) : 0
+        },
+        mixTracking,
+        weeklyProgression
+      };
+    } catch (error) {
+      console.error('Error fetching retails KPI dashboard:', error);
+      throw error;
+    }
+  }
 }
 
 export const bigQueryService = new BigQueryService();
