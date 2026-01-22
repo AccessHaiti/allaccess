@@ -439,15 +439,15 @@ export class BigQueryService {
     } else if (entity === 'retails') {
       let whereConditions = ["TRUE"];
       
-      // Add filter conditions
+      // Add filter conditions - using actual sales_htv schema columns
       if (filters.vendeur) {
-        whereConditions.push(`salesperson = '${filters.vendeur}'`);
+        whereConditions.push(`opportunity_owner = '${filters.vendeur}'`);
       }
       if (filters.departement) {
-        whereConditions.push(`department = '${filters.departement}'`);
+        whereConditions.push(`brand = '${filters.departement}'`);
       }
       if (filters.ville) {
-        whereConditions.push(`city = '${filters.ville}'`);
+        whereConditions.push(`pos = '${filters.ville}'`);
       }
       
       // Add date filter
@@ -456,15 +456,16 @@ export class BigQueryService {
         whereConditions.push(dateFilter);
       }
       
+      // sales_htv uses: pos (point of sale), brand (department equivalent)
       query = `
         SELECT 
-          city,
-          department,
-          SUM(amount) as revenue,
+          pos as city,
+          brand as department,
+          SUM(total_price) as revenue,
           COUNT(*) as transactions
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
-        GROUP BY city, department
+        GROUP BY pos, brand
         ORDER BY revenue DESC
       `;
     } else {
@@ -693,15 +694,15 @@ export class BigQueryService {
     } else if (entity === 'retails') {
       let whereConditions = ["TRUE"];
       
-      // Add filter conditions
+      // Add filter conditions - using actual sales_htv schema columns
       if (filters.vendeur) {
-        whereConditions.push(`salesperson = '${filters.vendeur}'`);
+        whereConditions.push(`opportunity_owner = '${filters.vendeur}'`);
       }
       if (filters.departement) {
-        whereConditions.push(`department = '${filters.departement}'`);
+        whereConditions.push(`brand = '${filters.departement}'`);
       }
       if (filters.ville) {
-        whereConditions.push(`city = '${filters.ville}'`);
+        whereConditions.push(`pos = '${filters.ville}'`);
       }
       
       // Add date filter
@@ -710,16 +711,17 @@ export class BigQueryService {
         whereConditions.push(dateFilter);
       }
       
+      // sales_htv uses: brand (department equivalent)
       query = `
         SELECT 
           FORMAT_DATE('%Y-%m', close_date) as month,
-          department,
-          SUM(amount) as revenue,
+          brand as department,
+          SUM(total_price) as revenue,
           COUNT(*) as transactions,
           COUNT(DISTINCT account_name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
-        GROUP BY month, department
+        GROUP BY month, brand
         ORDER BY month ASC, revenue DESC
       `;
     } else {
@@ -791,15 +793,15 @@ export class BigQueryService {
     } else if (entity === 'retails') {
       let whereConditions = ["TRUE"];
       
-      // Add filter conditions
+      // Add filter conditions - using actual sales_htv schema columns
       if (filters.vendeur) {
-        whereConditions.push(`salesperson = '${filters.vendeur}'`);
+        whereConditions.push(`opportunity_owner = '${filters.vendeur}'`);
       }
       if (filters.departement) {
-        whereConditions.push(`department = '${filters.departement}'`);
+        whereConditions.push(`brand = '${filters.departement}'`);
       }
       if (filters.ville) {
-        whereConditions.push(`city = '${filters.ville}'`);
+        whereConditions.push(`pos = '${filters.ville}'`);
       }
       
       // Add date filter
@@ -808,18 +810,18 @@ export class BigQueryService {
         whereConditions.push(dateFilter);
       }
       
-      // First get city trends then we'll group them by region in the frontend
+      // sales_htv uses: pos (point of sale), brand (department equivalent)
       query = `
         SELECT 
           FORMAT_DATE('%Y-%m', close_date) as month,
-          city,
-          department,
-          SUM(amount) as revenue,
+          pos as city,
+          brand as department,
+          SUM(total_price) as revenue,
           COUNT(*) as transactions,
           COUNT(DISTINCT account_name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
-        GROUP BY month, city, department
+        GROUP BY month, pos, brand
         ORDER BY month ASC, revenue DESC
       `;
     } else {
