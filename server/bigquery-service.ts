@@ -979,6 +979,44 @@ export class BigQueryService {
   async getFilterOptions(entity: string) {
     this.initializeBigQuery();
     
+    if (entity === 'retails') {
+      try {
+        // Get filter options from sales_htv table for Retails
+        const query = `
+          SELECT DISTINCT 
+            pos,
+            brand,
+            product,
+            opportunity_owner
+          FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+          WHERE close_date IS NOT NULL
+          LIMIT 5000
+        `;
+        
+        const [rows] = await this.bigquery!.query({ query });
+        
+        const cities = Array.from(new Set(rows.map((row: any) => row.pos).filter((v: any) => v && v.trim()))).sort();
+        const departments = Array.from(new Set(rows.map((row: any) => row.brand).filter((v: any) => v && v.trim()))).sort();
+        const products = Array.from(new Set(rows.map((row: any) => row.product).filter((v: any) => v && v.trim()))).sort();
+        const salespeople = Array.from(new Set(rows.map((row: any) => row.opportunity_owner).filter((v: any) => v && v.trim()))).sort();
+        
+        return {
+          vendors: salespeople,
+          plans: products,
+          cities,
+          departments
+        };
+      } catch (error) {
+        console.error('BigQuery filter options query failed for retails:', error);
+        return {
+          vendors: [],
+          plans: [],
+          cities: [],
+          departments: []
+        };
+      }
+    }
+    
     if (entity !== 'alez') {
       return {
         vendors: [],
