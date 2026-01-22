@@ -3482,7 +3482,7 @@ export class BigQueryService {
                           'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
       const periodLabel = `${monthNames[currentMonth - 1]} ${currentYear}`;
 
-      // Fetch real data from sales_htv
+      // Fetch real data from sales_htv - MRC only (no OTC)
       const query = `
         SELECT 
           type,
@@ -3492,6 +3492,7 @@ export class BigQueryService {
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE EXTRACT(YEAR FROM close_date) = ${currentYear}
           AND EXTRACT(MONTH FROM close_date) = ${currentMonth}
+          AND product_category = 'MRC'
         GROUP BY type
         ORDER BY count DESC
       `;
@@ -3533,7 +3534,7 @@ export class BigQueryService {
       const objectifClients = 600;
       const ratioClientService = 2;
 
-      // Weekly progression query
+      // Weekly progression query - MRC only (no OTC)
       const weeklyQuery = `
         SELECT 
           EXTRACT(WEEK FROM close_date) as week_num,
@@ -3543,6 +3544,7 @@ export class BigQueryService {
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE EXTRACT(YEAR FROM close_date) = ${currentYear}
           AND EXTRACT(MONTH FROM close_date) = ${currentMonth}
+          AND product_category = 'MRC'
         GROUP BY week_num
         ORDER BY week_num
       `;
