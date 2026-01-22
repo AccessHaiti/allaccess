@@ -1417,24 +1417,19 @@ export class BigQueryService {
       const [dateRows] = await this.bigquery!.query({ query: dateRangeQuery });
       console.log('Recent months with data:', dateRows);
 
-      // For Sales Targets, we specifically want August 2025 data to match user's requirements
-      // TODO: Make this dynamic based on user selection or business logic
-      let targetYear = 2025;
-      let targetMonth = 8; // August 2025
+      // Use current month for Sales Targets
+      const now = new Date();
+      let targetYear = now.getFullYear();
+      let targetMonth = now.getMonth() + 1; // JavaScript months are 0-indexed
       
-      // Validate that August 2025 has data, otherwise use fallback logic
-      const augustData = dateRows.find(row => row.year === 2025 && row.month === 8);
-      if (!augustData || augustData.record_count < 100) {
-        // Fallback: use month with most data if August not available
+      // Verify current month has data, otherwise use most recent month with data
+      const currentMonthData = dateRows.find((row: any) => row.year === targetYear && row.month === targetMonth);
+      if (!currentMonthData || currentMonthData.record_count < 10) {
+        // Fallback: use most recent month with sufficient data
         if (dateRows.length > 0) {
-          const validMonths = dateRows.filter(row => row.record_count >= 100);
-          if (validMonths.length > 0) {
-            const monthWithMostData = validMonths.reduce((max, current) => 
-              current.record_count > max.record_count ? current : max
-            );
-            targetYear = monthWithMostData.year;
-            targetMonth = monthWithMostData.month;
-          }
+          const recentMonth = dateRows[0]; // Already sorted by year DESC, month DESC
+          targetYear = recentMonth.year;
+          targetMonth = recentMonth.month;
         }
       }
 
