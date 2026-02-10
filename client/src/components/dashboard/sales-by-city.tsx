@@ -18,8 +18,17 @@ interface CityData {
 }
 
 export function SalesByCity({ entity, filters }: SalesByCityProps) {
+  const queryParams = new URLSearchParams();
+  if (filters?.vendeur) queryParams.set('vendeur', filters.vendeur);
+  if (filters?.plan) queryParams.set('plan', filters.plan);
+  if (filters?.departement) queryParams.set('departement', filters.departement);
+  if (filters?.ville) queryParams.set('ville', filters.ville);
+  const queryString = queryParams.toString();
+  const apiUrl = `/api/analytics/${entity}/sales-by-city${queryString ? '?' + queryString : ''}`;
+
   const { data, isLoading, error } = useQuery<CityData[]>({
-    queryKey: [`/api/analytics/${entity}/sales-by-city`],
+    queryKey: [apiUrl, filters],
+    queryFn: () => fetch(apiUrl).then(res => res.json()),
     enabled: entity === 'retails',
   });
 

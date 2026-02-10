@@ -49,6 +49,10 @@ export default function Dashboard() {
   }, [location]);
   const [dateRange, setDateRange] = useState("Last 30 Days");
   const [filters, setFilters] = useState<Filters>({});
+
+  useEffect(() => {
+    setFilters({});
+  }, [selectedEntity]);
   
   const activeFiltersLabel = formatActiveFilters(filters);
 
@@ -135,7 +139,7 @@ export default function Dashboard() {
               <CurrentYearOverview entity={selectedEntity} />
             </div>
             <div className="mb-8">
-              <RetailsKPIDashboard entity={selectedEntity} />
+              <RetailsKPIDashboard entity={selectedEntity} filters={filters} />
             </div>
           </>
         ) : (

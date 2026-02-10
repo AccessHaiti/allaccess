@@ -97,9 +97,18 @@ function formatNumber(num: number): string {
   return new Intl.NumberFormat('en-US').format(num);
 }
 
-export function RetailsKPIDashboard({ entity }: { entity: string }) {
+export function RetailsKPIDashboard({ entity, filters }: { entity: string; filters?: any }) {
+  const queryParams = new URLSearchParams();
+  if (filters?.vendeur) queryParams.set('vendeur', filters.vendeur);
+  if (filters?.plan) queryParams.set('plan', filters.plan);
+  if (filters?.departement) queryParams.set('departement', filters.departement);
+  if (filters?.ville) queryParams.set('ville', filters.ville);
+  const queryString = queryParams.toString();
+  const apiUrl = `/api/analytics/retails/kpi-dashboard${queryString ? '?' + queryString : ''}`;
+
   const { data, isLoading, error } = useQuery<RetailsKPIData>({
-    queryKey: ['/api/analytics/retails/kpi-dashboard'],
+    queryKey: [apiUrl, filters],
+    queryFn: () => fetch(apiUrl).then(res => res.json()),
     enabled: entity === 'retails',
   });
 

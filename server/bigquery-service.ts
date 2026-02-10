@@ -3,6 +3,19 @@ import { BigQuery } from '@google-cloud/bigquery';
 export class BigQueryService {
   private bigquery: BigQuery | null = null;
   private projectId: string;
+
+  private sanitize(value: string): string {
+    return value.replace(/'/g, "\\'").replace(/;/g, '').replace(/--/g, '');
+  }
+
+  private buildRetailsFilterConditions(filters: any, baseConditions: string[] = ["TRUE"]): string[] {
+    const conditions = [...baseConditions];
+    if (filters.vendeur) conditions.push(`opportunity_owner = '${this.sanitize(filters.vendeur)}'`);
+    if (filters.plan) conditions.push(`product = '${this.sanitize(filters.plan)}'`);
+    if (filters.departement) conditions.push(`brand = '${this.sanitize(filters.departement)}'`);
+    if (filters.ville) conditions.push(`pos = '${this.sanitize(filters.ville)}'`);
+    return conditions;
+  }
   
   constructor() {
     // Use the project ID from the credentials JSON, fallback to env var
@@ -95,23 +108,8 @@ export class BigQueryService {
         WHERE ${whereConditions.join(' AND ')}
       `;
     } else if (entity === 'retails') {
-      let whereConditions = ["TRUE"];
+      let whereConditions = this.buildRetailsFilterConditions(filters);
       
-      // Add filter conditions - using actual sales_htv schema columns
-      if (filters.vendeur) {
-        whereConditions.push(`opportunity_owner = '${filters.vendeur}'`);
-      }
-      if (filters.plan) {
-        whereConditions.push(`product = '${filters.plan}'`);
-      }
-      if (filters.departement) {
-        whereConditions.push(`brand = '${filters.departement}'`);
-      }
-      if (filters.ville) {
-        whereConditions.push(`pos = '${filters.ville}'`);
-      }
-      
-      // Add date filter
       const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
@@ -242,23 +240,7 @@ export class BigQueryService {
         ORDER BY month ASC
       `;
     } else if (entity === 'retails') {
-      let whereConditions = ["TRUE"];
-      
-      // Add filter conditions - using actual sales_htv schema columns
-      if (filters.vendeur) {
-        whereConditions.push(`opportunity_owner = '${filters.vendeur}'`);
-      }
-      if (filters.plan) {
-        whereConditions.push(`product = '${filters.plan}'`);
-      }
-      if (filters.departement) {
-        whereConditions.push(`brand = '${filters.departement}'`);
-      }
-      if (filters.ville) {
-        whereConditions.push(`pos = '${filters.ville}'`);
-      }
-      
-      // Add date filter
+      let whereConditions = this.buildRetailsFilterConditions(filters);
       const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
@@ -345,23 +327,7 @@ export class BigQueryService {
         ORDER BY month ASC
       `;
     } else if (entity === 'retails') {
-      let whereConditions = ["TRUE"];
-      
-      // Add filter conditions - using actual sales_htv schema columns
-      if (filters.vendeur) {
-        whereConditions.push(`opportunity_owner = '${filters.vendeur}'`);
-      }
-      if (filters.plan) {
-        whereConditions.push(`product = '${filters.plan}'`);
-      }
-      if (filters.departement) {
-        whereConditions.push(`brand = '${filters.departement}'`);
-      }
-      if (filters.ville) {
-        whereConditions.push(`pos = '${filters.ville}'`);
-      }
-      
-      // Add date filter
+      let whereConditions = this.buildRetailsFilterConditions(filters);
       const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
@@ -446,26 +412,12 @@ export class BigQueryService {
         ORDER BY revenue DESC
       `;
     } else if (entity === 'retails') {
-      let whereConditions = ["TRUE"];
-      
-      // Add filter conditions - using actual sales_htv schema columns
-      if (filters.vendeur) {
-        whereConditions.push(`opportunity_owner = '${filters.vendeur}'`);
-      }
-      if (filters.departement) {
-        whereConditions.push(`brand = '${filters.departement}'`);
-      }
-      if (filters.ville) {
-        whereConditions.push(`pos = '${filters.ville}'`);
-      }
-      
-      // Add date filter
+      let whereConditions = this.buildRetailsFilterConditions(filters);
       const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
       
-      // sales_htv uses: pos (point of sale), brand (department equivalent)
       query = `
         SELECT 
           pos as city,
@@ -545,26 +497,10 @@ export class BigQueryService {
         ORDER BY revenue DESC
       `;
     } else if (entity === 'retails') {
-      let whereConditions = [
+      let whereConditions = this.buildRetailsFilterConditions(filters, [
         "product_category IS NOT NULL",
         "product_category != ''"
-      ];
-      
-      // Add filter conditions - using actual sales_htv schema columns
-      if (filters.vendeur) {
-        whereConditions.push(`opportunity_owner = '${filters.vendeur}'`);
-      }
-      if (filters.plan) {
-        whereConditions.push(`product = '${filters.plan}'`);
-      }
-      if (filters.departement) {
-        whereConditions.push(`brand = '${filters.departement}'`);
-      }
-      if (filters.ville) {
-        whereConditions.push(`pos = '${filters.ville}'`);
-      }
-      
-      // Add date filter
+      ]);
       const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
@@ -704,26 +640,12 @@ export class BigQueryService {
         ORDER BY month ASC, revenue DESC
       `;
     } else if (entity === 'retails') {
-      let whereConditions = ["TRUE"];
-      
-      // Add filter conditions - using actual sales_htv schema columns
-      if (filters.vendeur) {
-        whereConditions.push(`opportunity_owner = '${filters.vendeur}'`);
-      }
-      if (filters.departement) {
-        whereConditions.push(`brand = '${filters.departement}'`);
-      }
-      if (filters.ville) {
-        whereConditions.push(`pos = '${filters.ville}'`);
-      }
-      
-      // Add date filter
+      let whereConditions = this.buildRetailsFilterConditions(filters);
       const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
       
-      // sales_htv uses: brand (department equivalent)
       query = `
         SELECT 
           FORMAT_DATE('%Y-%m', close_date) as month,
@@ -803,26 +725,12 @@ export class BigQueryService {
         ORDER BY month ASC, revenue DESC
       `;
     } else if (entity === 'retails') {
-      let whereConditions = ["TRUE"];
-      
-      // Add filter conditions - using actual sales_htv schema columns
-      if (filters.vendeur) {
-        whereConditions.push(`opportunity_owner = '${filters.vendeur}'`);
-      }
-      if (filters.departement) {
-        whereConditions.push(`brand = '${filters.departement}'`);
-      }
-      if (filters.ville) {
-        whereConditions.push(`pos = '${filters.ville}'`);
-      }
-      
-      // Add date filter
+      let whereConditions = this.buildRetailsFilterConditions(filters);
       const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
       
-      // sales_htv uses: pos (point of sale), brand (department equivalent)
       query = `
         SELECT 
           FORMAT_DATE('%Y-%m', close_date) as month,
@@ -1618,7 +1526,12 @@ export class BigQueryService {
     }
 
     try {
-      // Query monthly breakdown of MRC/OTC services, revenue, and unique customers
+      let whereConditions = this.buildRetailsFilterConditions(filters, ["close_date IS NOT NULL"]);
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date', filters.startDate, filters.endDate);
+      if (dateFilter) {
+        whereConditions.push(dateFilter);
+      }
+
       const query = `
         SELECT 
           FORMAT_DATE('%Y-%m', close_date) as month,
@@ -1628,7 +1541,7 @@ export class BigQueryService {
           SUM(CASE WHEN product_category = 'OTC' THEN total_price ELSE 0 END) as otc_revenue,
           COUNT(DISTINCT account_name) as unique_customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-        WHERE close_date IS NOT NULL
+        WHERE ${whereConditions.join(' AND ')}
         GROUP BY month
         ORDER BY month ASC
       `;
@@ -1665,6 +1578,12 @@ export class BigQueryService {
       const currentYear = now.getFullYear();
       const currentMonth = now.getMonth() + 1;
       
+      let whereConditions = this.buildRetailsFilterConditions(filters, [
+        "pos IS NOT NULL AND pos != ''",
+        `EXTRACT(YEAR FROM close_date) = ${currentYear}`,
+        `EXTRACT(MONTH FROM close_date) = ${currentMonth}`
+      ]);
+
       const query = `
         SELECT 
           pos as city,
@@ -1674,9 +1593,7 @@ export class BigQueryService {
           SUM(CASE WHEN product_category = 'MRC' THEN total_price ELSE 0 END) as mrc_revenue,
           SUM(CASE WHEN product_category = 'OTC' THEN total_price ELSE 0 END) as otc_revenue
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-        WHERE pos IS NOT NULL AND pos != ''
-          AND EXTRACT(YEAR FROM close_date) = ${currentYear}
-          AND EXTRACT(MONTH FROM close_date) = ${currentMonth}
+        WHERE ${whereConditions.join(' AND ')}
         GROUP BY pos
         ORDER BY total_revenue DESC
         LIMIT 20
@@ -3607,7 +3524,7 @@ export class BigQueryService {
     }
   }
 
-  async getRetailsKPIDashboard() {
+  async getRetailsKPIDashboard(filters: any = {}) {
     this.initializeBigQuery();
 
     try {
@@ -3615,12 +3532,16 @@ export class BigQueryService {
       const currentYear = now.getFullYear();
       const currentMonth = now.getMonth() + 1;
       
-      // Get current month name in French
       const monthNames = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 
                           'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
       const periodLabel = `${monthNames[currentMonth - 1]} ${currentYear}`;
 
-      // Fetch real data from sales_htv - MRC only (no OTC)
+      let whereConditions = this.buildRetailsFilterConditions(filters, [
+        `EXTRACT(YEAR FROM close_date) = ${currentYear}`,
+        `EXTRACT(MONTH FROM close_date) = ${currentMonth}`,
+        "product_category = 'MRC'"
+      ]);
+
       const query = `
         SELECT 
           type,
@@ -3628,9 +3549,7 @@ export class BigQueryService {
           COUNT(DISTINCT account_name) as unique_clients,
           SUM(total_price) as revenue
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-        WHERE EXTRACT(YEAR FROM close_date) = ${currentYear}
-          AND EXTRACT(MONTH FROM close_date) = ${currentMonth}
-          AND product_category = 'MRC'
+        WHERE ${whereConditions.join(' AND ')}
         GROUP BY type
         ORDER BY count DESC
       `;
@@ -3672,7 +3591,6 @@ export class BigQueryService {
       const objectifClients = 600;
       const ratioClientService = 2;
 
-      // Weekly progression query - MRC only (no OTC)
       const weeklyQuery = `
         SELECT 
           EXTRACT(WEEK FROM close_date) as week_num,
@@ -3680,9 +3598,7 @@ export class BigQueryService {
           MAX(close_date) as week_end,
           COUNT(*) as count
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-        WHERE EXTRACT(YEAR FROM close_date) = ${currentYear}
-          AND EXTRACT(MONTH FROM close_date) = ${currentMonth}
-          AND product_category = 'MRC'
+        WHERE ${whereConditions.join(' AND ')}
         GROUP BY week_num
         ORDER BY week_num
       `;

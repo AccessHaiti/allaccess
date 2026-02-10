@@ -431,7 +431,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Retails KPI Dashboard
   app.get("/api/analytics/retails/kpi-dashboard", async (req, res) => {
     try {
-      const data = await bigQueryService.getRetailsKPIDashboard();
+      const filters = req.query;
+      const data = await bigQueryService.getRetailsKPIDashboard(filters);
       res.json(data);
     } catch (error) {
       console.error('Error fetching retails KPI dashboard:', error);
