@@ -5,10 +5,10 @@ export class BigQueryService {
   private projectId: string;
 
   private static readonly HAITI_DEPT_CITY_MAP: Record<string, string[]> = {
-    'Ouest': ['Carrefour', 'Champs-de-mars', 'Delmas 2000', 'Delmas 30', 'Fermathe 54', 'Lamentin 52 ( Carrefour )', 'Leogane', 'Petit-Goave', 'Route de Freres', 'Tabarre', 'Eagle Market', 'Krezi Cut', 'Mail and more', 'Mister Kleen', 'Obonprix83', 'Olympic Market', 'One Stop M arket', 'Panamericaine', 'Roi Des Rois Market\u00a0', 'Sky Super Market', 'Smart Tech Haiti', 'Star 2000', 'Stop N Go Market', 'HQ ( Base PV )', 'Bureau Central Hainet', 'Mobile Sales AH', 'Mobile Sales HN', 'Sales Events', 'PETACELL', 'TH PRICEBOOK USD', 'Télé Haiti HQ'],
+    'Ouest': ['Carrefour', 'Champs-de-mars', 'Delmas 2000', 'Delmas 30', 'Fermathe 54', 'Lamentin 52 ( Carrefour )', 'Leogane', 'Petit-Goave', 'Route de Freres', 'Tabarre', 'Eagle Market', 'Krezi Cut', 'Mail and more', 'Mister Kleen', 'Obonprix83', 'Olympic Market', 'One Stop M arket', 'Panamericaine', 'Roi Des Rois Market\u00a0', 'Sky Super Market', 'Smart Tech Haiti', 'Star 2000', 'Stop N Go Market', 'HQ ( Base PV )', 'Bureau Central Hainet', 'Mobile Sales AH', 'Mobile Sales HN', 'Sales Events', 'PETACELL', 'TH PRICEBOOK USD', 'Télé Haiti HQ', 'Bonjean Market (Delmas)', 'Bonjean Market (Tabarre)', 'Belmart', 'Big Star Market', 'BESTDEAL', 'AH PRICEBOOK'],
     'Nord': ['Cap-Haitien AH', 'Cap-Haitien HN'],
     'Sud': ['Cayes'],
-    'Artibonite': ['Gonaives', 'Saint-Marc'],
+    'Artibonite': ['Gonaives', 'Saint-Marc', 'Bonjean Market (Saint Marc )'],
     'Centre': ['Hinche', 'Mirebalais'],
     'Sud-Est': ['Jacmel', 'Star Plus Market (Jacmel)'],
     'Grand\'Anse': ['Jeremie'],
@@ -30,6 +30,8 @@ export class BigQueryService {
   private sanitize(value: string): string {
     return value.replace(/'/g, "\\'").replace(/;/g, '').replace(/--/g, '');
   }
+
+  private static readonly RETAILS_REVENUE_COL = 'COALESCE(NULLIF(total_price, 0), amount)';
 
   private buildRetailsFilterConditions(filters: any, baseConditions: string[] = ["TRUE"]): string[] {
     const conditions = [...baseConditions];
@@ -149,9 +151,9 @@ export class BigQueryService {
       query = `
         SELECT 
           COUNT(*) as totalTransactions,
-          SUM(amount) as totalRevenue,
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as totalRevenue,
           COUNT(DISTINCT account_name) as totalCustomers,
-          AVG(amount) as averageRevenuePerUser
+          AVG(${BigQueryService.RETAILS_REVENUE_COL}) as averageRevenuePerUser
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
       `;
@@ -280,7 +282,7 @@ export class BigQueryService {
       query = `
         SELECT 
           FORMAT_DATE('%Y-%m', close_date) as month,
-          SUM(amount) as revenue,
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as revenue,
           COUNT(*) as transactions,
           COUNT(DISTINCT account_name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
@@ -369,7 +371,7 @@ export class BigQueryService {
           FORMAT_DATE('%Y-%m', close_date) as month,
           COUNT(DISTINCT account_name) as newCustomers,
           COUNT(*) as newTransactions,
-          SUM(amount) as newCustomerRevenue,
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as newCustomerRevenue,
           ROUND(COUNT(DISTINCT account_name) * 100.0 / (
             SELECT COUNT(DISTINCT account_name) 
             FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
@@ -452,7 +454,7 @@ export class BigQueryService {
       query = `
         SELECT 
           pos as city,
-          SUM(total_price) as revenue,
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as revenue,
           COUNT(*) as transactions
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
@@ -539,10 +541,10 @@ export class BigQueryService {
       query = `
         SELECT 
           product_category as plan,
-          SUM(amount) as revenue,
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as revenue,
           COUNT(*) as transactions,
           COUNT(DISTINCT account_name) as customers,
-          AVG(amount) as arpu
+          AVG(${BigQueryService.RETAILS_REVENUE_COL}) as arpu
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
         GROUP BY product_category
@@ -596,7 +598,7 @@ export class BigQueryService {
         SELECT 
           FORMAT_DATE('%Y-%m', close_date) as month,
           pos as city,
-          SUM(total_price) as revenue,
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as revenue,
           COUNT(*) as transactions,
           COUNT(DISTINCT account_name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
@@ -679,7 +681,7 @@ export class BigQueryService {
         SELECT 
           FORMAT_DATE('%Y-%m', close_date) as month,
           pos as city,
-          SUM(total_price) as revenue,
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as revenue,
           COUNT(*) as transactions,
           COUNT(DISTINCT account_name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
@@ -764,7 +766,7 @@ export class BigQueryService {
         SELECT 
           FORMAT_DATE('%Y-%m', close_date) as month,
           pos as city,
-          SUM(total_price) as revenue,
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as revenue,
           COUNT(*) as transactions,
           COUNT(DISTINCT account_name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
@@ -1160,7 +1162,7 @@ export class BigQueryService {
       const currentMTDQuery = `
         SELECT 
           product,
-          SUM(total_price) as revenue,
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as revenue,
           COUNT(DISTINCT account_name) as account_count,
           COUNT(*) as total_transactions
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
@@ -1177,7 +1179,7 @@ export class BigQueryService {
       const previousMTDQuery = `
         SELECT 
           product,
-          SUM(total_price) as revenue,
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as revenue,
           COUNT(DISTINCT account_name) as account_count,
           COUNT(*) as total_transactions
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
@@ -1311,10 +1313,10 @@ export class BigQueryService {
       const query = `
         SELECT 
           COUNT(*) as total_services,
-          SUM(total_price) as total_sales,
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as total_sales,
           COUNT(DISTINCT account_name) as total_accounts,
-          SUM(CASE WHEN product_category = 'MRC' THEN total_price ELSE 0 END) as total_mrc_amount,
-          SUM(CASE WHEN product_category = 'OTC' THEN total_price ELSE 0 END) as total_otc_amount,
+          SUM(CASE WHEN product_category = 'MRC' THEN ${BigQueryService.RETAILS_REVENUE_COL} ELSE 0 END) as total_mrc_amount,
+          SUM(CASE WHEN product_category = 'OTC' THEN ${BigQueryService.RETAILS_REVENUE_COL} ELSE 0 END) as total_otc_amount,
           SUM(CASE WHEN product_category = 'MRC' THEN 1 ELSE 0 END) as mrc_services,
           SUM(CASE WHEN product_category = 'OTC' THEN 1 ELSE 0 END) as otc_services
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
@@ -1463,7 +1465,7 @@ export class BigQueryService {
       const query = `
         SELECT 
           product,
-          SUM(total_price) as revenue,
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as revenue,
           COUNT(DISTINCT account_name) as account_count,
           COUNT(*) as total_transactions
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
@@ -1565,8 +1567,8 @@ export class BigQueryService {
           FORMAT_DATE('%Y-%m', close_date) as month,
           SUM(CASE WHEN product_category = 'MRC' THEN 1 ELSE 0 END) as mrc_services,
           SUM(CASE WHEN product_category = 'OTC' THEN 1 ELSE 0 END) as otc_services,
-          SUM(CASE WHEN product_category = 'MRC' THEN total_price ELSE 0 END) as mrc_revenue,
-          SUM(CASE WHEN product_category = 'OTC' THEN total_price ELSE 0 END) as otc_revenue,
+          SUM(CASE WHEN product_category = 'MRC' THEN ${BigQueryService.RETAILS_REVENUE_COL} ELSE 0 END) as mrc_revenue,
+          SUM(CASE WHEN product_category = 'OTC' THEN ${BigQueryService.RETAILS_REVENUE_COL} ELSE 0 END) as otc_revenue,
           COUNT(DISTINCT account_name) as unique_customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
@@ -1617,9 +1619,9 @@ export class BigQueryService {
           pos as city,
           SUM(CASE WHEN product_category = 'MRC' THEN 1 ELSE 0 END) as mrc_count,
           SUM(CASE WHEN product_category = 'OTC' THEN 1 ELSE 0 END) as otc_count,
-          SUM(total_price) as total_revenue,
-          SUM(CASE WHEN product_category = 'MRC' THEN total_price ELSE 0 END) as mrc_revenue,
-          SUM(CASE WHEN product_category = 'OTC' THEN total_price ELSE 0 END) as otc_revenue
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as total_revenue,
+          SUM(CASE WHEN product_category = 'MRC' THEN ${BigQueryService.RETAILS_REVENUE_COL} ELSE 0 END) as mrc_revenue,
+          SUM(CASE WHEN product_category = 'OTC' THEN ${BigQueryService.RETAILS_REVENUE_COL} ELSE 0 END) as otc_revenue
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
         GROUP BY pos
@@ -3575,7 +3577,7 @@ export class BigQueryService {
           type,
           COUNT(*) as count,
           COUNT(DISTINCT account_name) as unique_clients,
-          SUM(total_price) as revenue
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as revenue
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
         GROUP BY type
