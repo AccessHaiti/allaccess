@@ -95,17 +95,20 @@ export class BigQueryService {
         WHERE ${whereConditions.join(' AND ')}
       `;
     } else if (entity === 'retails') {
-      let whereConditions = ["TRUE"]; // Base condition for retails
+      let whereConditions = ["TRUE"];
       
-      // Add filter conditions for retails
+      // Add filter conditions - using actual sales_htv schema columns
       if (filters.vendeur) {
-        whereConditions.push(`salesperson = '${filters.vendeur}'`);
+        whereConditions.push(`opportunity_owner = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`product = '${filters.plan}'`);
       }
       if (filters.departement) {
-        whereConditions.push(`department = '${filters.departement}'`);
+        whereConditions.push(`brand = '${filters.departement}'`);
       }
       if (filters.ville) {
-        whereConditions.push(`city = '${filters.ville}'`);
+        whereConditions.push(`pos = '${filters.ville}'`);
       }
       
       // Add date filter
@@ -241,15 +244,18 @@ export class BigQueryService {
     } else if (entity === 'retails') {
       let whereConditions = ["TRUE"];
       
-      // Add filter conditions for retails
+      // Add filter conditions - using actual sales_htv schema columns
       if (filters.vendeur) {
-        whereConditions.push(`salesperson = '${filters.vendeur}'`);
+        whereConditions.push(`opportunity_owner = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`product = '${filters.plan}'`);
       }
       if (filters.departement) {
-        whereConditions.push(`department = '${filters.departement}'`);
+        whereConditions.push(`brand = '${filters.departement}'`);
       }
       if (filters.ville) {
-        whereConditions.push(`city = '${filters.ville}'`);
+        whereConditions.push(`pos = '${filters.ville}'`);
       }
       
       // Add date filter
@@ -341,15 +347,18 @@ export class BigQueryService {
     } else if (entity === 'retails') {
       let whereConditions = ["TRUE"];
       
-      // Add filter conditions for retails
+      // Add filter conditions - using actual sales_htv schema columns
       if (filters.vendeur) {
-        whereConditions.push(`salesperson = '${filters.vendeur}'`);
+        whereConditions.push(`opportunity_owner = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`product = '${filters.plan}'`);
       }
       if (filters.departement) {
-        whereConditions.push(`department = '${filters.departement}'`);
+        whereConditions.push(`brand = '${filters.departement}'`);
       }
       if (filters.ville) {
-        whereConditions.push(`city = '${filters.ville}'`);
+        whereConditions.push(`pos = '${filters.ville}'`);
       }
       
       // Add date filter
@@ -541,15 +550,18 @@ export class BigQueryService {
         "product_category != ''"
       ];
       
-      // Add filter conditions
+      // Add filter conditions - using actual sales_htv schema columns
       if (filters.vendeur) {
-        whereConditions.push(`salesperson = '${filters.vendeur}'`);
+        whereConditions.push(`opportunity_owner = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`product = '${filters.plan}'`);
       }
       if (filters.departement) {
-        whereConditions.push(`department = '${filters.departement}'`);
+        whereConditions.push(`brand = '${filters.departement}'`);
       }
       if (filters.ville) {
-        whereConditions.push(`city = '${filters.ville}'`);
+        whereConditions.push(`pos = '${filters.ville}'`);
       }
       
       // Add date filter

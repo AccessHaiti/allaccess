@@ -42,14 +42,18 @@ export default function FiltersBar({ selectedEntity, onEntityChange, filters, on
     queryKey: ["/api/analytics", selectedEntity, "metrics"],
   });
 
-  // Extract unique departments and cities from geo data
-  const departments = geoData && Array.isArray(geoData) ? Array.from(new Set(geoData.map((item: any) => item.department))) : [];
-  const cities = geoData && Array.isArray(geoData) ? Array.from(new Set(geoData.map((item: any) => item.city))) : [];
-
   // Get filter options from BigQuery
   const { data: filterData, isLoading: filterLoading } = useQuery({
     queryKey: ["/api/analytics", selectedEntity, "filter-options"],
   });
+
+  // Extract unique departments and cities - prefer filter-options data for retails
+  const departments = (filterData as any)?.departments?.length > 0
+    ? (filterData as any).departments
+    : geoData && Array.isArray(geoData) ? Array.from(new Set(geoData.map((item: any) => item.department))) : [];
+  const cities = (filterData as any)?.cities?.length > 0
+    ? (filterData as any).cities
+    : geoData && Array.isArray(geoData) ? Array.from(new Set(geoData.map((item: any) => item.city))) : [];
   
   const isLoadingFilters = geoLoading || metricsLoading || filterLoading;
 
