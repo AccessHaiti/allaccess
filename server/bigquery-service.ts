@@ -4,6 +4,29 @@ export class BigQueryService {
   private bigquery: BigQuery | null = null;
   private projectId: string;
 
+  private static readonly HAITI_DEPT_CITY_MAP: Record<string, string[]> = {
+    'Ouest': ['Carrefour', 'Champs-de-mars', 'Delmas 2000', 'Delmas 30', 'Fermathe 54', 'Lamentin 52 ( Carrefour )', 'Leogane', 'Petit-Goave', 'Route de Freres', 'Tabarre', 'Eagle Market', 'Krezi Cut', 'Mail and more', 'Mister Kleen', 'Obonprix83', 'Olympic Market', 'One Stop M arket', 'Panamericaine', 'Roi Des Rois Market\u00a0', 'Sky Super Market', 'Smart Tech Haiti', 'Star 2000', 'Stop N Go Market', 'HQ ( Base PV )', 'Bureau Central Hainet', 'Mobile Sales AH', 'Mobile Sales HN', 'Sales Events', 'PETACELL', 'TH PRICEBOOK USD', 'Télé Haiti HQ'],
+    'Nord': ['Cap-Haitien AH', 'Cap-Haitien HN'],
+    'Sud': ['Cayes'],
+    'Artibonite': ['Gonaives', 'Saint-Marc'],
+    'Centre': ['Hinche', 'Mirebalais'],
+    'Sud-Est': ['Jacmel', 'Star Plus Market (Jacmel)'],
+    'Grand\'Anse': ['Jeremie'],
+    'Nippes': ['Miragoane'],
+    'Nord-Ouest': ['Port-de-Paix AH'],
+  };
+
+  private getCitiesForDepartment(department: string): string[] {
+    return BigQueryService.HAITI_DEPT_CITY_MAP[department] || [];
+  }
+
+  private getDepartmentForCity(city: string): string {
+    for (const [dept, cities] of Object.entries(BigQueryService.HAITI_DEPT_CITY_MAP)) {
+      if (cities.includes(city)) return dept;
+    }
+    return 'Autre';
+  }
+
   private sanitize(value: string): string {
     return value.replace(/'/g, "\\'").replace(/;/g, '').replace(/--/g, '');
   }
@@ -12,7 +35,15 @@ export class BigQueryService {
     const conditions = [...baseConditions];
     if (filters.vendeur) conditions.push(`opportunity_owner = '${this.sanitize(filters.vendeur)}'`);
     if (filters.plan) conditions.push(`product = '${this.sanitize(filters.plan)}'`);
-    if (filters.departement) conditions.push(`brand = '${this.sanitize(filters.departement)}'`);
+    if (filters.departement) {
+      const cities = this.getCitiesForDepartment(filters.departement);
+      if (cities.length > 0) {
+        const cityList = cities.map(c => `'${this.sanitize(c)}'`).join(', ');
+        conditions.push(`pos IN (${cityList})`);
+      } else {
+        conditions.push(`pos = '${this.sanitize(filters.departement)}'`);
+      }
+    }
     if (filters.ville) conditions.push(`pos = '${this.sanitize(filters.ville)}'`);
     return conditions;
   }
@@ -421,12 +452,11 @@ export class BigQueryService {
       query = `
         SELECT 
           pos as city,
-          brand as department,
           SUM(total_price) as revenue,
           COUNT(*) as transactions
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
-        GROUP BY pos, brand
+        GROUP BY pos
         ORDER BY revenue DESC
       `;
     } else {
@@ -442,7 +472,7 @@ export class BigQueryService {
       const [rows] = await this.bigquery!.query(options);
       return rows.map(row => ({
         city: row.city,
-        department: row.department,
+        department: this.getDepartmentForCity(row.city || ''),
         revenue: parseFloat(row.revenue),
         transactions: parseInt(row.transactions)
       }));
@@ -565,13 +595,12 @@ export class BigQueryService {
       query = `
         SELECT 
           FORMAT_DATE('%Y-%m', close_date) as month,
-          city,
-          department,
-          SUM(amount) as revenue,
+          pos as city,
+          SUM(total_price) as revenue,
           COUNT(*) as transactions,
           COUNT(DISTINCT account_name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
-        GROUP BY month, city, department
+        GROUP BY month, pos
         ORDER BY month ASC, revenue DESC
       `;
     } else {
@@ -588,7 +617,7 @@ export class BigQueryService {
       return rows.map(row => ({
         month: row.month,
         city: row.city,
-        department: row.department,
+        department: entity === 'retails' ? this.getDepartmentForCity(row.city || '') : row.department,
         revenue: parseFloat(row.revenue),
         transactions: parseInt(row.transactions),
         customers: parseInt(row.customers)
@@ -649,13 +678,13 @@ export class BigQueryService {
       query = `
         SELECT 
           FORMAT_DATE('%Y-%m', close_date) as month,
-          brand as department,
+          pos as city,
           SUM(total_price) as revenue,
           COUNT(*) as transactions,
           COUNT(DISTINCT account_name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
-        GROUP BY month, brand
+        GROUP BY month, pos
         ORDER BY month ASC, revenue DESC
       `;
     } else {
@@ -671,7 +700,7 @@ export class BigQueryService {
       const [rows] = await this.bigquery!.query(options);
       return rows.map(row => ({
         month: row.month,
-        department: row.department,
+        department: this.getDepartmentForCity(row.city || ''),
         revenue: parseFloat(row.revenue),
         transactions: parseInt(row.transactions),
         customers: parseInt(row.customers)
@@ -735,13 +764,12 @@ export class BigQueryService {
         SELECT 
           FORMAT_DATE('%Y-%m', close_date) as month,
           pos as city,
-          brand as department,
           SUM(total_price) as revenue,
           COUNT(*) as transactions,
           COUNT(DISTINCT account_name) as customers
         FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
-        GROUP BY month, pos, brand
+        GROUP BY month, pos
         ORDER BY month ASC, revenue DESC
       `;
     } else {
@@ -758,7 +786,7 @@ export class BigQueryService {
       return rows.map(row => ({
         month: row.month,
         city: row.city,
-        department: row.department,
+        department: this.getDepartmentForCity(row.city || ''),
         revenue: parseFloat(row.revenue),
         transactions: parseInt(row.transactions),
         customers: parseInt(row.customers)
@@ -916,7 +944,7 @@ export class BigQueryService {
         const [rows] = await this.bigquery!.query({ query });
         
         const cities = Array.from(new Set(rows.map((row: any) => row.pos).filter((v: any) => v && v.trim()))).sort();
-        const departments = Array.from(new Set(rows.map((row: any) => row.brand).filter((v: any) => v && v.trim()))).sort();
+        const departments = Object.keys(BigQueryService.HAITI_DEPT_CITY_MAP).sort();
         const products = Array.from(new Set(rows.map((row: any) => row.product).filter((v: any) => v && v.trim()))).sort();
         const salespeople = Array.from(new Set(rows.map((row: any) => row.opportunity_owner).filter((v: any) => v && v.trim()))).sort();
         
