@@ -62,7 +62,11 @@ export default function NetworkImpactPage() {
     queryKey: ['/api/analytics/network/churn-correlation'],
   });
 
-  const isLoading = loadingSummary || loadingMonthly || loadingDept || loadingTopSites || loadingCorrelation;
+  const { data: subRevenue, isLoading: loadingSubRevenue } = useQuery<any>({
+    queryKey: ['/api/analytics/network/subscriber-revenue'],
+  });
+
+  const isLoading = loadingSummary || loadingMonthly || loadingDept || loadingTopSites || loadingCorrelation || loadingSubRevenue;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -385,6 +389,125 @@ export default function NetworkImpactPage() {
                 </ResponsiveContainer>
                 <p className="text-xs text-gray-500 mt-2 italic">
                   Stacked revenue by entity alongside total downtime hours. High downtime months tend to coincide with or precede revenue declines.
+                </p>
+              </CardContent>
+            </Card>
+          </>
+        )}
+
+        {loadingSubRevenue ? <Skeleton className="h-96" /> : subRevenue && (
+          <>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <Card className="border-green-200 bg-green-50">
+                <CardContent className="pt-4 pb-3">
+                  <p className="text-xs text-green-600 font-medium">Active MRR</p>
+                  <p className="text-xl font-bold text-green-700">${formatNumber(Math.round(subRevenue.summary.totalMRR))}</p>
+                  <p className="text-xs text-green-500">{formatNumber(subRevenue.summary.activeAccounts)} active accounts</p>
+                </CardContent>
+              </Card>
+              <Card className="border-orange-200 bg-orange-50">
+                <CardContent className="pt-4 pb-3">
+                  <p className="text-xs text-orange-600 font-medium">Revenue At Risk (On-Hold)</p>
+                  <p className="text-xl font-bold text-orange-700">${formatNumber(Math.round(subRevenue.summary.atRiskMRR))}</p>
+                  <p className="text-xs text-orange-500">{formatNumber(subRevenue.summary.onHoldAccounts)} on-hold accounts</p>
+                </CardContent>
+              </Card>
+              <Card className="border-red-200 bg-red-50">
+                <CardContent className="pt-4 pb-3">
+                  <p className="text-xs text-red-600 font-medium">Cancelled Accounts</p>
+                  <p className="text-xl font-bold text-red-700">{formatNumber(subRevenue.summary.cancelledAccounts)}</p>
+                  <p className="text-xs text-red-500">of {formatNumber(subRevenue.summary.totalAccounts)} total</p>
+                </CardContent>
+              </Card>
+              <Card className="border-blue-200 bg-blue-50">
+                <CardContent className="pt-4 pb-3">
+                  <p className="text-xs text-blue-600 font-medium">Entity Breakdown</p>
+                  <div className="space-y-1 mt-1">
+                    {subRevenue.byEntity.map((e: any) => (
+                      <div key={e.entity} className="flex justify-between text-xs">
+                        <span className="text-blue-700">{e.entity}</span>
+                        <span className="font-medium">${formatNumber(Math.round(e.activeMRR))}</span>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card className="border-green-300">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                  <DollarSign className="w-4 h-4 text-green-600" />
+                  Revenue at Risk by Department (Subscriber Data - 129K accounts)
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={400}>
+                  <ComposedChart data={subRevenue.departmentCorrelation} layout="vertical">
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+                    <XAxis type="number" tick={{ fontSize: 10 }} tickFormatter={(v: number) => `$${(v / 1000).toFixed(0)}K`} />
+                    <YAxis type="category" dataKey="department" tick={{ fontSize: 11 }} width={90} />
+                    <Tooltip
+                      formatter={(val: any, name: string) => {
+                        if (typeof val !== 'number') return ['-', name];
+                        if (name.includes('$') || name.includes('MRR') || name.includes('Revenue')) return [`$${formatNumber(Math.round(val))}`, name];
+                        if (name.includes('%')) return [`${val.toFixed(1)}%`, name];
+                        return [formatNumber(val), name];
+                      }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Bar dataKey="activeMRR" name="Active MRR ($)" fill="#22c55e" opacity={0.8} stackId="rev" />
+                    <Bar dataKey="atRiskMRR" name="At-Risk MRR ($)" fill="#f97316" opacity={0.8} stackId="rev" />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+
+            <Card className="border-red-300">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-red-600" />
+                  Department Revenue Impact: Outages vs Revenue at Risk
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b text-left text-gray-500 text-xs">
+                        <th className="pb-2 pr-3">Department</th>
+                        <th className="pb-2 pr-3 text-right">Active MRR</th>
+                        <th className="pb-2 pr-3 text-right">At-Risk MRR</th>
+                        <th className="pb-2 pr-3 text-right">Active / Total</th>
+                        <th className="pb-2 pr-3 text-right">Lost %</th>
+                        <th className="pb-2 pr-3 text-right">Outage Incidents</th>
+                        <th className="pb-2 pr-3 text-right">Downtime (hrs)</th>
+                        <th className="pb-2 text-right">$/Incident</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {subRevenue.departmentCorrelation.map((row: any) => (
+                        <tr key={row.department} className="border-b border-gray-50 hover:bg-gray-50">
+                          <td className="py-2 pr-3 font-medium">{row.department}</td>
+                          <td className="py-2 pr-3 text-right text-green-600 font-medium">${formatNumber(Math.round(row.activeMRR))}</td>
+                          <td className="py-2 pr-3 text-right text-orange-600">${formatNumber(Math.round(row.atRiskMRR))}</td>
+                          <td className="py-2 pr-3 text-right">{formatNumber(row.activeAccounts)} / {formatNumber(row.totalAccounts)}</td>
+                          <td className="py-2 pr-3 text-right">
+                            <Badge variant={row.lostRevenuePct > 40 ? "destructive" : row.lostRevenuePct > 25 ? "default" : "secondary"} className="text-xs">
+                              {row.lostRevenuePct}%
+                            </Badge>
+                          </td>
+                          <td className="py-2 pr-3 text-right font-medium">{formatNumber(row.outageIncidents)}</td>
+                          <td className="py-2 pr-3 text-right text-orange-600">{formatNumber(row.outageHours)}</td>
+                          <td className="py-2 text-right text-red-600 font-medium">{row.revenuePerIncident > 0 ? `$${formatNumber(row.revenuePerIncident)}` : '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="text-xs text-gray-500 mt-3 italic">
+                  Based on 129,642 subscriber records. "At-Risk MRR" = revenue from On-Hold accounts. "Lost %" = (On-Hold + Cancelled) / Total accounts.
+                  "$/Incident" shows how much at-risk revenue corresponds to each outage incident in that department.
                 </p>
               </CardContent>
             </Card>

@@ -5,6 +5,7 @@ import { entitySchema, bigQueryAdminSchema, insertSavedQuerySchema } from "@shar
 import { bigQueryService } from "./bigquery-service";
 import { aiChatService } from "./ai-chat-service";
 import { OutageService } from "./outage-service";
+import { subscriberService } from "./subscriber-service";
 
 const outageService = new OutageService();
 import { db } from "./db";
@@ -940,6 +941,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error('Churn correlation error:', error);
       res.status(500).json({ error: "Failed to fetch churn correlation" });
+    }
+  });
+
+  app.get("/api/analytics/network/subscriber-revenue", async (_req, res) => {
+    try {
+      subscriberService.loadData();
+      outageService.loadData();
+
+      const summary = subscriberService.getSummary();
+      const byDepartment = subscriberService.getRevenueByDepartment();
+      const byEntity = subscriberService.getRevenueByEntity();
+      const deptOutages = outageService.getDepartmentOutageStats();
+
+      const departmentCorrelation = byDepartment.map(dept => {
+        const outage = deptOutages.find(o => o.department === dept.department);
+        const lostRevenuePct = dept.totalAccounts > 0
+          ? ((dept.onHoldAccounts + dept.cancelledAccounts) / dept.totalAccounts) * 100
+          : 0;
+        return {
+          ...dept,
+          outageIncidents: outage?.totalIncidents ?? 0,
+          outageHours: outage?.totalDowntimeHours ?? 0,
+          outageAvgDuration: outage?.avgDurationHours ?? 0,
+          outageSites: outage?.uniqueSites ?? 0,
+          lostRevenuePct: Math.round(lostRevenuePct * 10) / 10,
+          revenuePerIncident: outage && outage.totalIncidents > 0
+            ? Math.round(dept.atRiskMRR / outage.totalIncidents)
+            : 0,
+        };
+      });
+
+      res.json({ summary, byEntity, departmentCorrelation });
+    } catch (error: any) {
+      console.error('Subscriber revenue error:', error);
+      res.status(500).json({ error: "Failed to fetch subscriber revenue data" });
     }
   });
 
