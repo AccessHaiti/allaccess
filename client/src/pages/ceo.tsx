@@ -62,7 +62,7 @@ interface HistoricalData {
   peakSubscribers: { count: number; period: string };
   revenueTrends: Array<{ period: string; revenue: number }>;
   arpuTrends: Array<{ period: string; overall: number; internet: number; tv: number; voip: number }>;
-  churnTrends: Array<{ period: string; churnRate: number }>;
+  churnTrends: Array<{ period: string; churnRate: number; internet: number; tv: number; voip: number }>;
   annualRevenue: Array<{ year: number; revenue: number }>;
   annualSubsChange: Array<{ year: number; netChange: number }>;
   quarterlyHeatmap: Array<{ year: number; Q1: number; Q2: number; Q3: number; Q4: number }>;
@@ -681,19 +681,23 @@ export default function CEODashboard() {
             </Card>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-              <Card>
+              <Card className="lg:col-span-3">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-base">Monthly Churn Rate</CardTitle>
+                  <CardTitle className="text-base">Monthly Churn Rate by Service Type (2020-2026)</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="h-[280px]">
+                  <div className="h-[300px]">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={historical.churnTrends}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                        <XAxis dataKey="period" tick={{ fontSize: 9 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
-                        <YAxis tickFormatter={(v) => `${v}%`} tick={{ fontSize: 9 }} domain={[0, 'auto']} />
-                        <Tooltip formatter={(value: number) => [`${Number(value).toFixed(1)}%`, "Churn Rate"]} labelFormatter={(l) => `Period: ${l}`} />
-                        <Line type="monotone" dataKey="churnRate" stroke="#ef4444" strokeWidth={1.5} dot={false} name="Churn Rate (%)" />
+                        <XAxis dataKey="period" tick={{ fontSize: 10 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
+                        <YAxis tickFormatter={(v) => `${v}%`} tick={{ fontSize: 10 }} domain={[0, 'auto']} />
+                        <Tooltip formatter={(value: number) => [`${Number(value).toFixed(2)}%`, ""]} labelFormatter={(l) => `Period: ${l}`} />
+                        <Legend />
+                        <Line type="monotone" dataKey="churnRate" stroke="#3b82f6" strokeWidth={2} dot={false} name="Overall Churn" />
+                        <Line type="monotone" dataKey="internet" stroke="#8b5cf6" strokeWidth={2} dot={false} name="Internet Churn" />
+                        <Line type="monotone" dataKey="tv" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="TV Churn" />
+                        <Line type="monotone" dataKey="voip" stroke="#ef4444" strokeWidth={1.5} dot={false} name="VoIP Churn" />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>

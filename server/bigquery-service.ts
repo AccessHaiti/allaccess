@@ -2981,7 +2981,10 @@ export class BigQueryService {
         .filter((r: any) => r.htv_total_churn != null)
         .map((r: any) => ({
           period: r.period,
-          churnRate: Math.round((r.htv_total_churn || 0) * 10000) / 100
+          churnRate: Math.round((r.htv_total_churn || 0) * 10000) / 100,
+          internet: Math.round((r.internet_churn || 0) * 10000) / 100,
+          tv: Math.round((r.tv_churn || 0) * 10000) / 100,
+          voip: Math.round((r.voip_churn || 0) * 10000) / 100
         }));
 
       const yearlyData: Record<number, { months: Array<{period: string; subs: number; revenue: number}> }> = {};
