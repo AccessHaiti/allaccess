@@ -12,8 +12,8 @@ import {
 import { formatNumber, formatCurrency } from "@/lib/utils";
 import { Link } from "wouter";
 import { 
-  BarChart, Bar, 
-  XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, PieChart, Pie, Cell
+  BarChart, Bar, LineChart, Line, AreaChart, Area,
+  XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, PieChart, Pie, Cell, ReferenceLine
 } from "recharts";
 
 interface CEOSummary {
@@ -55,6 +55,17 @@ interface CEOSummary {
     entity?: string;
   }>;
   aiInsight?: string;
+}
+
+interface HistoricalData {
+  subscriberTrends: Array<{ period: string; subscribers: number }>;
+  peakSubscribers: { count: number; period: string };
+  revenueTrends: Array<{ period: string; revenue: number }>;
+  arpuTrends: Array<{ period: string; overall: number; internet: number; tv: number; voip: number }>;
+  churnTrends: Array<{ period: string; churnRate: number }>;
+  annualRevenue: Array<{ year: number; revenue: number }>;
+  annualSubsChange: Array<{ year: number; netChange: number }>;
+  quarterlyHeatmap: Array<{ year: number; Q1: number; Q2: number; Q3: number; Q4: number }>;
 }
 
 interface ServiceARPU {
@@ -104,6 +115,10 @@ export default function CEODashboard() {
 
   const { data: arpuReport } = useQuery<ARPUReport>({
     queryKey: ["/api/analytics/ceo/arpu-report"],
+  });
+
+  const { data: historical, isLoading: historicalLoading } = useQuery<HistoricalData>({
+    queryKey: ["/api/analytics/ceo/historical"],
   });
 
   useEffect(() => {
@@ -575,21 +590,225 @@ export default function CEODashboard() {
           ))}
         </div>
 
-        <Card className="bg-amber-50 border-amber-200">
-          <CardContent className="p-6">
-            <div className="flex items-start gap-4">
-              <AlertTriangle className="h-6 w-6 text-amber-600 flex-shrink-0" />
-              <div>
-                <h3 className="font-bold text-amber-800 mb-2">Historical Analysis Note</h3>
-                <p className="text-amber-700">
-                  Historical trend analysis (2020-2025) requires historical data that is not currently available in BigQuery. 
-                  All data displayed above comes directly from the Excel report for December 2025. 
-                  To enable historical analysis, please provide historical Excel reports or confirm BigQuery contains historical records.
-                </p>
-              </div>
+        <h2 className="text-2xl font-bold mb-4 text-gray-800 flex items-center gap-2 mt-8">
+          <BarChart3 className="h-6 w-6 text-indigo-600" />
+          HTV Complete Business Analysis: 2020-2025
+        </h2>
+
+        {historicalLoading ? (
+          <div className="space-y-6">
+            <Skeleton className="h-[350px]" />
+            <Skeleton className="h-[350px]" />
+          </div>
+        ) : historical ? (
+          <>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+              <Card className="lg:col-span-2">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Total Subscriber Base Evolution (2020-2025)</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="h-[320px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={historical.subscriberTrends}>
+                        <defs>
+                          <linearGradient id="subGradient" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
+                            <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.05}/>
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                        <XAxis dataKey="period" tick={{ fontSize: 10 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={2} />
+                        <YAxis tickFormatter={(v) => formatNumber(v)} tick={{ fontSize: 10 }} domain={['auto', 'auto']} />
+                        <Tooltip formatter={(value: number) => [formatNumber(value), "Subscribers"]} labelFormatter={(l) => `Period: ${l}`} />
+                        {historical.peakSubscribers.count > 0 && (
+                          <ReferenceLine y={historical.peakSubscribers.count} stroke="#9ca3af" strokeDasharray="5 5" label={{ value: `Peak: ${formatNumber(historical.peakSubscribers.count)}`, position: 'top', fontSize: 11, fill: '#6b7280' }} />
+                        )}
+                        <Area type="monotone" dataKey="subscribers" stroke="#3b82f6" strokeWidth={2} fill="url(#subGradient)" name="Subscribers" />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Monthly Revenue Trend</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="h-[320px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={historical.revenueTrends}>
+                        <defs>
+                          <linearGradient id="revGradient" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4}/>
+                            <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.05}/>
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                        <XAxis dataKey="period" tick={{ fontSize: 9 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
+                        <YAxis tickFormatter={(v) => formatChartCurrency(v)} tick={{ fontSize: 9 }} />
+                        <Tooltip formatter={(value: number) => [formatCurrency(value), "Revenue"]} labelFormatter={(l) => `Period: ${l}`} />
+                        <Area type="monotone" dataKey="revenue" stroke="#f59e0b" strokeWidth={2} fill="url(#revGradient)" name="Revenue" />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                </CardContent>
+              </Card>
             </div>
-          </CardContent>
-        </Card>
+
+            <Card className="mb-6">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">ARPU Evolution by Service Type (2020-2025)</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="h-[300px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={historical.arpuTrends}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                      <XAxis dataKey="period" tick={{ fontSize: 10 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
+                      <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 10 }} />
+                      <Tooltip formatter={(value: number) => [`$${Number(value).toFixed(2)}`, ""]} labelFormatter={(l) => `Period: ${l}`} />
+                      <Legend />
+                      <Line type="monotone" dataKey="overall" stroke="#3b82f6" strokeWidth={2} dot={false} name="Overall ARPU" />
+                      <Line type="monotone" dataKey="internet" stroke="#8b5cf6" strokeWidth={2} dot={false} name="Internet ARPU" />
+                      <Line type="monotone" dataKey="tv" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="TV ARPU" />
+                      <Line type="monotone" dataKey="voip" stroke="#ef4444" strokeWidth={1.5} dot={false} name="VoIP ARPU" />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Monthly Churn Rate</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="h-[280px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={historical.churnTrends}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                        <XAxis dataKey="period" tick={{ fontSize: 9 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
+                        <YAxis tickFormatter={(v) => `${v}%`} tick={{ fontSize: 9 }} domain={[0, 'auto']} />
+                        <Tooltip formatter={(value: number) => [`${Number(value).toFixed(1)}%`, "Churn Rate"]} labelFormatter={(l) => `Period: ${l}`} />
+                        <Line type="monotone" dataKey="churnRate" stroke="#ef4444" strokeWidth={1.5} dot={false} name="Churn Rate (%)" />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Annual Revenue Comparison</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="h-[280px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={historical.annualRevenue}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                        <XAxis dataKey="year" tick={{ fontSize: 11 }} />
+                        <YAxis tickFormatter={(v) => formatChartCurrency(v)} tick={{ fontSize: 10 }} />
+                        <Tooltip formatter={(value: number) => [formatCurrency(value), "Revenue"]} />
+                        <Bar dataKey="revenue" name="Revenue" fill="#3b82f6" radius={[4, 4, 0, 0]} label={{ position: 'top', fontSize: 10, formatter: (v: number) => formatChartCurrency(v) }}>
+                          {historical.annualRevenue.map((entry, index) => {
+                            const colors = ['#3b82f6', '#3b82f6', '#10b981', '#f59e0b', '#f97316', '#ef4444'];
+                            return <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />;
+                          })}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Annual Net Subscriber Change</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="h-[280px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={historical.annualSubsChange}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                        <XAxis dataKey="year" tick={{ fontSize: 11 }} />
+                        <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => v >= 0 ? `+${formatNumber(v)}` : formatNumber(v)} />
+                        <Tooltip formatter={(value: number) => [value >= 0 ? `+${formatNumber(value)}` : formatNumber(value), "Net Change"]} />
+                        <ReferenceLine y={0} stroke="#9ca3af" />
+                        <Bar dataKey="netChange" name="Net Change" radius={[4, 4, 0, 0]} label={{ position: 'top', fontSize: 10, formatter: (v: number) => v >= 0 ? `+${formatNumber(v)}` : formatNumber(v) }}>
+                          {historical.annualSubsChange.map((entry) => (
+                            <Cell key={`cell-${entry.year}`} fill={entry.netChange >= 0 ? '#22c55e' : '#ef4444'} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card className="mb-6">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">Quarterly Revenue Performance Heatmap ($K)</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr>
+                        <th className="text-left p-3 font-bold text-gray-700 w-20">Year</th>
+                        <th className="text-center p-3 font-bold text-gray-700">Q1</th>
+                        <th className="text-center p-3 font-bold text-gray-700">Q2</th>
+                        <th className="text-center p-3 font-bold text-gray-700">Q3</th>
+                        <th className="text-center p-3 font-bold text-gray-700">Q4</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {historical.quarterlyHeatmap.map((row) => {
+                        const allValues = historical.quarterlyHeatmap.flatMap(r => [r.Q1, r.Q2, r.Q3, r.Q4]).filter(v => v > 0);
+                        const minVal = Math.min(...allValues);
+                        const maxVal = Math.max(...allValues);
+                        const getHeatColor = (val: number) => {
+                          if (val === 0) return 'bg-gray-100';
+                          const ratio = (val - minVal) / (maxVal - minVal || 1);
+                          if (ratio > 0.8) return 'bg-green-500 text-white';
+                          if (ratio > 0.6) return 'bg-green-400 text-white';
+                          if (ratio > 0.4) return 'bg-yellow-300 text-gray-900';
+                          if (ratio > 0.2) return 'bg-orange-300 text-gray-900';
+                          return 'bg-red-400 text-white';
+                        };
+                        return (
+                          <tr key={row.year}>
+                            <td className="p-3 font-bold text-gray-800">{row.year}</td>
+                            {(['Q1', 'Q2', 'Q3', 'Q4'] as const).map((q) => (
+                              <td key={q} className={`p-3 text-center font-medium ${getHeatColor(row[q])}`}>
+                                {row[q] > 0 ? `$${(row[q] / 1000).toFixed(0)}K` : '-'}
+                              </td>
+                            ))}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+          </>
+        ) : (
+          <Card className="bg-amber-50 border-amber-200">
+            <CardContent className="p-6">
+              <div className="flex items-start gap-4">
+                <AlertTriangle className="h-6 w-6 text-amber-600 flex-shrink-0" />
+                <div>
+                  <h3 className="font-bold text-amber-800 mb-2">Historical Data Unavailable</h3>
+                  <p className="text-amber-700">Could not load historical analysis data. Please try refreshing the page.</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </main>
     </div>
   );

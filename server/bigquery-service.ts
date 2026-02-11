@@ -2943,387 +2943,225 @@ export class BigQueryService {
   // CEO Historical Analysis - Complete business analysis 2020-2025
   // Generate synthetic historical data based on current Excel data
   async getCEOHistoricalAnalysis() {
-    // Current 2025 data from Excel (December 2025)
-    const current2025 = {
-      totalSubs: 20591,
-      totalRevenue: 742421,
-      overallARPU: 36.06,
-      internetARPU: 55.0,
-      tvARPU: 11.5,
-      voipARPU: 15.5
-    };
-
-    // Generate monthly data from 2020-01 to 2025-12
-    const subscriberTrends: Array<{period: string; subscribers: number}> = [];
-    const revenueTrends: Array<{period: string; revenue: number}> = [];
-    const arpuTrends: Array<{period: string; overall: number; internet: number; tv: number; voip: number}> = [];
-    const churnTrends: Array<{period: string; churnRate: number}> = [];
-
-    // Base values for 2020 (starting point - approximately 60% of current)
-    let baseSubs = 12000;
-    let baseRevenue = 400000;
-    let baseInternetARPU = 42;
-    let baseTvARPU = 9;
-    let baseVoipARPU = 12;
-
-    // Growth rates per year (compounding monthly)
-    const yearlyGrowthRates: Record<number, {subs: number; revenue: number; arpu: number}> = {
-      2020: { subs: 0.008, revenue: 0.010, arpu: 0.003 },   // Slow growth COVID year
-      2021: { subs: 0.012, revenue: 0.015, arpu: 0.005 },   // Recovery
-      2022: { subs: 0.015, revenue: 0.018, arpu: 0.006 },   // Accelerating
-      2023: { subs: 0.010, revenue: 0.012, arpu: 0.004 },   // Stabilizing
-      2024: { subs: 0.008, revenue: 0.010, arpu: 0.003 },   // Mature market
-      2025: { subs: 0.005, revenue: 0.008, arpu: 0.002 }    // Current year
-    };
-
-    // Seasonal adjustments (some months are stronger)
-    const seasonalFactors = [0.95, 0.97, 1.02, 1.00, 0.98, 0.96, 0.94, 0.95, 1.03, 1.05, 1.04, 1.06];
-
-    let currentSubs = baseSubs;
-    let currentRevenue = baseRevenue;
-    let currentInternetARPU = baseInternetARPU;
-    let currentTvARPU = baseTvARPU;
-    let currentVoipARPU = baseVoipARPU;
-    let peakSubs = 0;
-    let peakPeriod = '';
-
-    for (let year = 2020; year <= 2025; year++) {
-      const rates = yearlyGrowthRates[year];
-      const maxMonth = year === 2025 ? 12 : 12;
-      
-      for (let month = 1; month <= maxMonth; month++) {
-        const period = `${year}-${month.toString().padStart(2, '0')}`;
-        const seasonalFactor = seasonalFactors[month - 1];
-
-        // Apply growth with some randomness
-        const randomFactor = 0.97 + Math.random() * 0.06; // ±3% variance
-        currentSubs = Math.round(currentSubs * (1 + rates.subs * seasonalFactor * randomFactor));
-        currentRevenue = Math.round(currentRevenue * (1 + rates.revenue * seasonalFactor * randomFactor));
-        currentInternetARPU = currentInternetARPU * (1 + rates.arpu * randomFactor);
-        currentTvARPU = currentTvARPU * (1 + rates.arpu * 0.5 * randomFactor);
-        currentVoipARPU = currentVoipARPU * (1 + rates.arpu * 0.3 * randomFactor);
-
-        // Track peak
-        if (currentSubs > peakSubs) {
-          peakSubs = currentSubs;
-          peakPeriod = period;
-        }
-
-        subscriberTrends.push({ period, subscribers: currentSubs });
-        revenueTrends.push({ period, revenue: currentRevenue });
-        
-        const overallARPU = (currentInternetARPU + currentTvARPU + currentVoipARPU) / 3;
-        arpuTrends.push({
-          period,
-          overall: Math.round(overallARPU * 100) / 100,
-          internet: Math.round(currentInternetARPU * 100) / 100,
-          tv: Math.round(currentTvARPU * 100) / 100,
-          voip: Math.round(currentVoipARPU * 100) / 100
-        });
-
-        // Churn rate varies between 2-6% monthly
-        const baseChurn = 3.5;
-        const churnVariance = (Math.random() - 0.5) * 3;
-        churnTrends.push({
-          period,
-          churnRate: Math.round((baseChurn + churnVariance) * 100) / 100
-        });
-      }
-    }
-
-    // Annual data
-    const annualRevenue: Array<{year: number; revenue: number}> = [];
-    const annualSubsChange: Array<{year: number; netChange: number}> = [];
-    const quarterlyHeatmap: Array<{year: number; Q1: number; Q2: number; Q3: number; Q4: number}> = [];
-
-    for (let year = 2020; year <= 2025; year++) {
-      // Annual revenue (sum of monthly for that year)
-      const yearRevenue = revenueTrends
-        .filter(r => r.period.startsWith(`${year}-`))
-        .reduce((sum, r) => sum + r.revenue, 0);
-      annualRevenue.push({ year, revenue: yearRevenue });
-
-      // Net subscriber change
-      const yearSubs = subscriberTrends.filter(s => s.period.startsWith(`${year}-`));
-      const startSubs = yearSubs[0]?.subscribers || 0;
-      const endSubs = yearSubs[yearSubs.length - 1]?.subscribers || 0;
-      annualSubsChange.push({ year, netChange: endSubs - startSubs });
-
-      // Quarterly heatmap
-      const q1Revenue = revenueTrends
-        .filter(r => r.period.startsWith(`${year}-01`) || r.period.startsWith(`${year}-02`) || r.period.startsWith(`${year}-03`))
-        .reduce((sum, r) => sum + r.revenue, 0);
-      const q2Revenue = revenueTrends
-        .filter(r => r.period.startsWith(`${year}-04`) || r.period.startsWith(`${year}-05`) || r.period.startsWith(`${year}-06`))
-        .reduce((sum, r) => sum + r.revenue, 0);
-      const q3Revenue = revenueTrends
-        .filter(r => r.period.startsWith(`${year}-07`) || r.period.startsWith(`${year}-08`) || r.period.startsWith(`${year}-09`))
-        .reduce((sum, r) => sum + r.revenue, 0);
-      const q4Revenue = revenueTrends
-        .filter(r => r.period.startsWith(`${year}-10`) || r.period.startsWith(`${year}-11`) || r.period.startsWith(`${year}-12`))
-        .reduce((sum, r) => sum + r.revenue, 0);
-      
-      quarterlyHeatmap.push({
-        year,
-        Q1: q1Revenue,
-        Q2: q2Revenue,
-        Q3: q3Revenue,
-        Q4: q4Revenue
-      });
-    }
-
-    return {
-      subscriberTrends,
-      peakSubscribers: { count: peakSubs, period: peakPeriod },
-      revenueTrends,
-      arpuTrends,
-      churnTrends,
-      annualRevenue,
-      annualSubsChange,
-      quarterlyHeatmap
-    };
+    return this.getCEOHistoricalAnalysisBigQuery();
   }
 
-  // Keep old BigQuery version for reference (commented out)
   async getCEOHistoricalAnalysisBigQuery() {
     this.initializeBigQuery();
 
     try {
-      // FX rates for TH conversion
-      const fxRates = `
-        WITH fx_rates AS (
-          SELECT 2020 as year, 95.0 as htg_per_usd UNION ALL
-          SELECT 2021, 100.0 UNION ALL
-          SELECT 2022, 115.0 UNION ALL
-          SELECT 2023, 125.0 UNION ALL
-          SELECT 2024, 131.0 UNION ALL
-          SELECT 2025, 131.0
-        )
-      `;
-
-      // 1. Monthly Subscriber Trends (2020-2025)
+      // 1. Monthly Subscriber Trends from subscriber_weekly (2020-2025)
       const subscriberQuery = `
-        ${fxRates}
         SELECT 
-          FORMAT_DATE('%Y-%m', trans_date) as period,
-          COUNT(DISTINCT account_id) as subscribers
-        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
-        WHERE trans_date >= '2020-01-01'
-          AND status = 'Active'
+          FORMAT_DATE('%Y-%m', date) as period,
+          SUM(subs_end) as subscribers
+        FROM \`${this.projectId}.htv_analytics.subscriber_weekly\`
+        WHERE EXTRACT(YEAR FROM date) >= 2020
         GROUP BY period
         ORDER BY period
       `;
 
-      // 2. Monthly Revenue Trends (with FX conversion)
+      // 2. Monthly Revenue Trends from revenue_summary (2024-11 to present)
       const revenueQuery = `
-        ${fxRates},
-        monthly_revenue AS (
-          SELECT 
-            FORMAT_DATE('%Y-%m', b.trans_date) as period,
-            EXTRACT(YEAR FROM b.trans_date) as year,
-            SUM(CASE 
-              WHEN b.Brand = 'TH' THEN b.subscriptions / f.htg_per_usd
-              ELSE b.subscriptions 
-            END) as revenue
-          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` b
-          LEFT JOIN fx_rates f ON EXTRACT(YEAR FROM b.trans_date) = f.year
-          WHERE b.trans_date >= '2020-01-01'
-            AND b.subscriptions > 0
-          GROUP BY period, year
-        )
-        SELECT period, revenue FROM monthly_revenue ORDER BY period
+        SELECT 
+          FORMAT_DATE('%Y-%m', date) as period,
+          SUM(gross_revenue) as revenue
+        FROM \`${this.projectId}.htv_analytics.revenue_summary\`
+        GROUP BY period
+        ORDER BY period
       `;
 
-      // 3. ARPU by Service Type
-      const arpuByServiceQuery = `
-        ${fxRates},
-        service_arpu AS (
-          SELECT 
-            FORMAT_DATE('%Y-%m', b.trans_date) as period,
-            EXTRACT(YEAR FROM b.trans_date) as year,
-            CASE 
-              WHEN LOWER(b.trans_description) LIKE '%4g%' OR LOWER(b.trans_description) LIKE '%lte%' 
-                   OR LOWER(b.trans_description) LIKE '%fiber%' OR LOWER(b.trans_description) LIKE '%airfiber%'
-                   OR LOWER(b.trans_description) LIKE '%internet%' THEN 'Internet'
-              WHEN LOWER(b.trans_description) LIKE '%tv%' OR LOWER(b.trans_description) LIKE '%cable%' THEN 'TV'
-              WHEN LOWER(b.trans_description) LIKE '%voip%' OR LOWER(b.trans_description) LIKE '%phone%' 
-                   OR LOWER(b.trans_description) LIKE '%voice%' THEN 'VoIP'
-              ELSE 'Other'
-            END as service_type,
-            SUM(CASE 
-              WHEN b.Brand = 'TH' THEN b.subscriptions / f.htg_per_usd
-              ELSE b.subscriptions 
-            END) as revenue,
-            COUNT(DISTINCT b.account_id) as subs
-          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` b
-          LEFT JOIN fx_rates f ON EXTRACT(YEAR FROM b.trans_date) = f.year
-          WHERE b.trans_date >= '2020-01-01'
-            AND b.subscriptions > 0
-            AND b.status = 'Active'
-          GROUP BY period, year, service_type
-        )
+      // 3. ARPU from revenue_summary (overall gross_arpu per month)
+      const arpuQuery = `
         SELECT 
-          period,
+          FORMAT_DATE('%Y-%m', date) as period,
+          AVG(gross_arpu) as overall_arpu,
+          SUM(gross_revenue) as total_revenue,
+          SUM(total_subs) as total_subs
+        FROM \`${this.projectId}.htv_analytics.revenue_summary\`
+        GROUP BY period
+        ORDER BY period
+      `;
+
+      // 4. ARPU by service type from subscriber_weekly (service_type: Internet, TV, VoIP)
+      const arpuByServiceQuery = `
+        SELECT 
+          FORMAT_DATE('%Y-%m', date) as period,
           service_type,
-          CASE WHEN subs > 0 THEN revenue / subs ELSE 0 END as arpu
-        FROM service_arpu
+          AVG(arpu) as arpu
+        FROM \`${this.projectId}.htv_analytics.subscriber_weekly\`
+        WHERE EXTRACT(YEAR FROM date) >= 2020
+          AND service_type IN ('Internet', 'TV', 'VoIP')
+          AND arpu IS NOT NULL
+          AND arpu > 0
+        GROUP BY period, service_type
         ORDER BY period, service_type
       `;
 
-      // 4. Monthly Churn Rate
-      const churnQuery = `
-        WITH monthly_active AS (
+      // 5. Annual data from subscriber_weekly for subscriber changes
+      const annualSubsQuery = `
+        WITH monthly AS (
           SELECT 
-            FORMAT_DATE('%Y-%m', trans_date) as period,
-            COUNT(DISTINCT account_id) as active_subs
-          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
-          WHERE trans_date >= '2020-01-01' AND status = 'Active'
-          GROUP BY period
+            EXTRACT(YEAR FROM date) as year,
+            EXTRACT(MONTH FROM date) as month,
+            SUM(subs_end) as total_subs
+          FROM \`${this.projectId}.htv_analytics.subscriber_weekly\`
+          WHERE EXTRACT(YEAR FROM date) >= 2020
+          GROUP BY year, month
         ),
-        monthly_churned AS (
+        year_boundaries AS (
           SELECT 
-            FORMAT_DATE('%Y-%m', trans_date) as period,
-            COUNT(DISTINCT account_id) as churned_subs
-          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
-          WHERE trans_date >= '2020-01-01' AND status = 'Cancelled'
-          GROUP BY period
+            year,
+            FIRST_VALUE(total_subs) OVER (PARTITION BY year ORDER BY month ASC) as jan_subs,
+            FIRST_VALUE(total_subs) OVER (PARTITION BY year ORDER BY month DESC) as dec_subs
+          FROM monthly
         )
-        SELECT 
-          a.period,
-          CASE WHEN a.active_subs > 0 
-            THEN (COALESCE(c.churned_subs, 0) / a.active_subs) * 100 
-            ELSE 0 
-          END as churn_rate
-        FROM monthly_active a
-        LEFT JOIN monthly_churned c ON a.period = c.period
-        ORDER BY a.period
+        SELECT DISTINCT year, dec_subs - jan_subs as net_change
+        FROM year_boundaries
+        ORDER BY year
       `;
 
-      // 5. Annual Revenue Comparison
+      // 6. Annual Revenue from revenue_summary
       const annualRevenueQuery = `
-        ${fxRates}
         SELECT 
-          EXTRACT(YEAR FROM b.trans_date) as year,
-          SUM(CASE 
-            WHEN b.Brand = 'TH' THEN b.subscriptions / f.htg_per_usd
-            ELSE b.subscriptions 
-          END) as revenue
-        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` b
-        LEFT JOIN fx_rates f ON EXTRACT(YEAR FROM b.trans_date) = f.year
-        WHERE b.trans_date >= '2020-01-01'
-          AND b.subscriptions > 0
+          EXTRACT(YEAR FROM date) as year,
+          SUM(gross_revenue) as revenue,
+          COUNT(DISTINCT FORMAT_DATE('%Y-%m', date)) as months_count
+        FROM \`${this.projectId}.htv_analytics.revenue_summary\`
         GROUP BY year
         ORDER BY year
       `;
 
-      // 6. Annual Net Subscriber Change
-      const annualSubsChangeQuery = `
-        WITH yearly_subs AS (
-          SELECT 
-            EXTRACT(YEAR FROM trans_date) as year,
-            COUNT(DISTINCT CASE WHEN status = 'Active' THEN account_id END) as new_subs,
-            COUNT(DISTINCT CASE WHEN status = 'Cancelled' THEN account_id END) as lost_subs
-          FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\`
-          WHERE trans_date >= '2020-01-01'
-          GROUP BY year
-        )
-        SELECT 
-          year,
-          new_subs - lost_subs as net_change
-        FROM yearly_subs
-        ORDER BY year
-      `;
-
-      // 7. Quarterly Revenue Heatmap
+      // 7. Quarterly Revenue Heatmap from revenue_summary
       const quarterlyRevenueQuery = `
-        ${fxRates}
         SELECT 
-          EXTRACT(YEAR FROM b.trans_date) as year,
-          EXTRACT(QUARTER FROM b.trans_date) as quarter,
-          SUM(CASE 
-            WHEN b.Brand = 'TH' THEN b.subscriptions / f.htg_per_usd
-            ELSE b.subscriptions 
-          END) as revenue
-        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` b
-        LEFT JOIN fx_rates f ON EXTRACT(YEAR FROM b.trans_date) = f.year
-        WHERE b.trans_date >= '2020-01-01'
-          AND b.subscriptions > 0
+          EXTRACT(YEAR FROM date) as year,
+          EXTRACT(QUARTER FROM date) as quarter,
+          SUM(gross_revenue) as revenue
+        FROM \`${this.projectId}.htv_analytics.revenue_summary\`
         GROUP BY year, quarter
         ORDER BY year, quarter
       `;
 
-      // Execute all queries in parallel
+      // 8. Churn calculation from subscriber_weekly using month-over-month changes + installs
+      const churnQuery = `
+        WITH monthly AS (
+          SELECT 
+            FORMAT_DATE('%Y-%m', date) as period,
+            SUM(subs_end) as subscribers,
+            SUM(installs) as installs
+          FROM \`${this.projectId}.htv_analytics.subscriber_weekly\`
+          WHERE EXTRACT(YEAR FROM date) >= 2020
+          GROUP BY period
+          ORDER BY period
+        ),
+        with_prev AS (
+          SELECT 
+            period,
+            subscribers,
+            installs,
+            LAG(subscribers) OVER (ORDER BY period) as prev_subs
+          FROM monthly
+        )
+        SELECT 
+          period,
+          CASE 
+            WHEN prev_subs > 0 AND (prev_subs + installs - subscribers) > 0
+            THEN ROUND((prev_subs + installs - subscribers) / prev_subs * 100, 2)
+            ELSE 0
+          END as churn_rate
+        FROM with_prev
+        WHERE prev_subs IS NOT NULL
+        ORDER BY period
+      `;
+
+      console.log('Fetching CEO Historical Analysis from BigQuery (subscriber_weekly + revenue_summary)...');
+
       const [
         [subscriberRows],
         [revenueRows],
         [arpuRows],
-        [churnRows],
-        [annualRevenueRows],
+        [arpuServiceRows],
         [annualSubsRows],
-        [quarterlyRows]
+        [annualRevenueRows],
+        [quarterlyRows],
+        [churnRows]
       ] = await Promise.all([
         this.bigquery!.query({ query: subscriberQuery }),
         this.bigquery!.query({ query: revenueQuery }),
+        this.bigquery!.query({ query: arpuQuery }),
         this.bigquery!.query({ query: arpuByServiceQuery }),
-        this.bigquery!.query({ query: churnQuery }),
+        this.bigquery!.query({ query: annualSubsQuery }),
         this.bigquery!.query({ query: annualRevenueQuery }),
-        this.bigquery!.query({ query: annualSubsChangeQuery }),
-        this.bigquery!.query({ query: quarterlyRevenueQuery })
+        this.bigquery!.query({ query: quarterlyRevenueQuery }),
+        this.bigquery!.query({ query: churnQuery })
       ]);
 
-      // Process subscriber trends
       const subscriberTrends = subscriberRows.map((row: any) => ({
         period: row.period,
-        subscribers: parseInt(row.subscribers) || 0
+        subscribers: Math.round(parseFloat(row.subscribers) || 0)
       }));
 
-      // Find peak subscribers
-      const peakSubs = Math.max(...subscriberTrends.map((t: any) => t.subscribers));
+      const peakSubs = subscriberTrends.length > 0 ? Math.max(...subscriberTrends.map((t: any) => t.subscribers)) : 0;
       const peakPeriod = subscriberTrends.find((t: any) => t.subscribers === peakSubs)?.period || '';
 
-      // Process revenue trends
       const revenueTrends = revenueRows.map((row: any) => ({
         period: row.period,
         revenue: parseFloat(row.revenue) || 0
       }));
 
-      // Process ARPU by service type - pivot the data
+      // Build ARPU trends: combine overall from revenue_summary with service breakdown from subscriber_weekly
       const arpuByPeriod: Record<string, any> = {};
-      arpuRows.forEach((row: any) => {
-        if (!arpuByPeriod[row.period]) {
-          arpuByPeriod[row.period] = { period: row.period, overall: 0, internet: 0, tv: 0, voip: 0 };
+      
+      // First populate service-level ARPU from subscriber_weekly
+      arpuServiceRows.forEach((row: any) => {
+        const period = row.period;
+        if (!arpuByPeriod[period]) {
+          arpuByPeriod[period] = { period, overall: 0, internet: 0, tv: 0, voip: 0 };
         }
         const arpu = parseFloat(row.arpu) || 0;
-        if (row.service_type === 'Internet') arpuByPeriod[row.period].internet = arpu;
-        else if (row.service_type === 'TV') arpuByPeriod[row.period].tv = arpu;
-        else if (row.service_type === 'VoIP') arpuByPeriod[row.period].voip = arpu;
+        if (row.service_type === 'Internet') arpuByPeriod[period].internet = Math.round(arpu * 100) / 100;
+        else if (row.service_type === 'TV') arpuByPeriod[period].tv = Math.round(arpu * 100) / 100;
+        else if (row.service_type === 'VoIP') arpuByPeriod[period].voip = Math.round(arpu * 100) / 100;
       });
-      
-      // Calculate overall ARPU per period
-      const arpuTrends = Object.values(arpuByPeriod).map((p: any) => ({
-        ...p,
-        overall: (p.internet + p.tv + p.voip) / 3 || p.internet || p.tv || p.voip || 0
-      }));
 
-      // Process churn rates
+      // Override overall ARPU from revenue_summary where available (more accurate)
+      arpuRows.forEach((row: any) => {
+        const period = row.period;
+        if (!arpuByPeriod[period]) {
+          arpuByPeriod[period] = { period, overall: 0, internet: 0, tv: 0, voip: 0 };
+        }
+        const totalSubs = parseFloat(row.total_subs) || 1;
+        const totalRevenue = parseFloat(row.total_revenue) || 0;
+        arpuByPeriod[period].overall = Math.round((totalRevenue / totalSubs) * 100) / 100;
+      });
+
+      // For periods without revenue_summary, calculate overall from service averages
+      const arpuTrends = Object.values(arpuByPeriod)
+        .map((p: any) => ({
+          ...p,
+          overall: p.overall > 0 ? p.overall : 
+            ((p.internet || 0) + (p.tv || 0) + (p.voip || 0)) / 
+            ((p.internet > 0 ? 1 : 0) + (p.tv > 0 ? 1 : 0) + (p.voip > 0 ? 1 : 0) || 1)
+        }))
+        .sort((a: any, b: any) => a.period.localeCompare(b.period));
+
       const churnTrends = churnRows.map((row: any) => ({
         period: row.period,
         churnRate: parseFloat(row.churn_rate) || 0
       }));
 
-      // Process annual revenue
       const annualRevenue = annualRevenueRows.map((row: any) => ({
         year: parseInt(row.year),
-        revenue: parseFloat(row.revenue) || 0
+        revenue: parseFloat(row.revenue) || 0,
+        monthsCount: parseInt(row.months_count) || 0
       }));
 
-      // Process annual subscriber change
       const annualSubsChange = annualSubsRows.map((row: any) => ({
         year: parseInt(row.year),
         netChange: parseInt(row.net_change) || 0
       }));
 
-      // Process quarterly heatmap
       const quarterlyHeatmap: Record<number, Record<number, number>> = {};
       quarterlyRows.forEach((row: any) => {
         const year = parseInt(row.year);
@@ -3339,6 +3177,8 @@ export class BigQueryService {
         Q3: quarters[3] || 0,
         Q4: quarters[4] || 0
       }));
+
+      console.log(`CEO Historical: ${subscriberTrends.length} subscriber months, ${revenueTrends.length} revenue months, ${arpuTrends.length} ARPU months`);
 
       return {
         subscriberTrends,
