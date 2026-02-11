@@ -1083,9 +1083,9 @@ function Header({ onEntityChange, onRefresh }: { onEntityChange: (entity: string
             </Link>
 
             <Link href="/network-impact">
-              <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white">
-                <WifiOff className="w-4 h-4 mr-2" />
-                <span className="hidden sm:inline">Network</span>
+              <Button variant="ghost" size="sm" className="bg-orange-500/80 hover:bg-orange-500 text-white">
+                <WifiOff className="w-4 h-4 mr-1" />
+                Network
               </Button>
             </Link>
 
