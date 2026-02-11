@@ -19,6 +19,7 @@ import {
 } from "recharts";
 
 interface KPITrackerData {
+  periodLabel: string;
   summary: {
     objectifTotal: number;
     realiseTotal: number;
@@ -28,11 +29,14 @@ interface KPITrackerData {
     realiseClients: number;
     ratioServicesClient: number;
     ratioTarget: number;
+    daysElapsed: number;
+    daysInMonth: number;
   };
   mix: {
     newSales: { objectif: number; realise: number; pct: number };
     upgradeUpsale: { objectif: number; realise: number; pct: number };
     winback: { objectif: number; realise: number; pct: number };
+    migration: { objectif: number; realise: number; pct: number };
   };
   dailyTrend: Array<{
     date: string;
@@ -41,6 +45,8 @@ interface KPITrackerData {
     upgrade: number;
     upsale: number;
     winback: number;
+    migration: number;
+    reconexion: number;
     totalJour: number;
     cumul: number;
     objCumul: number;
@@ -49,9 +55,13 @@ interface KPITrackerData {
   }>;
   weeklyProgress: Array<{
     weekLabel: string;
+    dates: string;
     objectif: number;
     realise: number;
     pctAtteinte: number;
+    cumulObj: number;
+    cumulReal: number;
+    pctCumul: number;
   }>;
   posPerformance: Array<{
     pos: string;
@@ -60,6 +70,7 @@ interface KPITrackerData {
     pctAtteinte: number;
     ecart: number;
     statut: string;
+    contribution: number;
   }>;
   zonePerformance: Array<{
     zone: string;
@@ -72,6 +83,8 @@ interface KPITrackerData {
     category: string;
     objectif: number;
     realise: number;
+    salesCount: number;
+    totalPrice: number;
     pctAtteinte: number;
     contribution: number;
   }>;
@@ -80,6 +93,7 @@ interface KPITrackerData {
     category: string;
     objectif: number;
     realise: number;
+    totalPrice: number;
     pctAtteinte: number;
   }>;
 }
@@ -89,11 +103,19 @@ const COLORS = {
   upgrade: "#10b981",
   upsale: "#f59e0b",
   winback: "#8b5cf6",
+  migration: "#ec4899",
+  reconexion: "#06b6d4",
   total: "#1f2937",
   target: "#dc2626"
 };
 
-const PIE_COLORS = ["#3b82f6", "#10b981", "#8b5cf6"];
+const PIE_COLORS = ["#3b82f6", "#10b981", "#8b5cf6", "#ec4899"];
+
+const formatCurrency = (value: number) => {
+  if (value >= 1000000) return `$${(value / 1000000).toFixed(1)}M`;
+  if (value >= 1000) return `$${(value / 1000).toFixed(1)}K`;
+  return `$${value.toFixed(2)}`;
+};
 
 export default function KPITrackerDashboard() {
   const [, setLocation] = useLocation();
@@ -163,8 +185,12 @@ export default function KPITrackerDashboard() {
   const mixChartData = [
     { name: "New Sales", value: mix.newSales.realise, target: mix.newSales.objectif },
     { name: "Upgrade/Upsale", value: mix.upgradeUpsale.realise, target: mix.upgradeUpsale.objectif },
-    { name: "Winback", value: mix.winback.realise, target: mix.winback.objectif }
+    { name: "Winback", value: mix.winback.realise, target: mix.winback.objectif },
+    { name: "Migration", value: mix.migration.realise, target: mix.migration.objectif }
   ];
+
+  const totalSales = categoryPerformance.reduce((s, c) => s + c.totalPrice, 0);
+  const totalTransactions = categoryPerformance.reduce((s, c) => s + c.salesCount, 0);
 
   return (
     <div className="min-h-screen bg-background">
@@ -173,7 +199,7 @@ export default function KPITrackerDashboard() {
       <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-foreground">KPI Tracker - Décembre 2025</h1>
+            <h1 className="text-3xl font-bold text-foreground">KPI Tracker - {data.periodLabel || 'Mois en cours'}</h1>
             <p className="text-muted-foreground mt-1">Suivi des activations et performance commerciale</p>
           </div>
           <div className="flex items-center gap-2 mt-4 md:mt-0">
@@ -181,160 +207,184 @@ export default function KPITrackerDashboard() {
           </div>
         </div>
 
-        {/* KPI Summary Cards - Row 1 */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-          <Card className="border-l-4 border-l-blue-600">
-            <CardContent className="p-6">
-              <div className="flex items-center gap-2 text-blue-600 mb-2">
-                <Target className="h-5 w-5" />
-                <span className="text-sm font-medium">Total Activations</span>
+        {/* Indicateurs Clés - Mois en Cours */}
+        <Card className="mb-6">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2">
+              <BarChart3 className="h-5 w-5 text-blue-600" />
+              Indicateurs Clés - Mois en Cours
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+              {[
+                { label: "Total Activations", target: summary.objectifTotal, realise: summary.realiseTotal },
+                { label: "New Sales", target: mix.newSales.objectif, realise: mix.newSales.realise },
+                { label: "Upgrade/Upsale", target: mix.upgradeUpsale.objectif, realise: mix.upgradeUpsale.realise },
+                { label: "Winback", target: mix.winback.objectif, realise: mix.winback.realise },
+                { label: "Migration", target: mix.migration.objectif, realise: mix.migration.realise },
+                { label: "Clients Acquis", target: summary.objectifClients, realise: summary.realiseClients }
+              ].map((item) => {
+                const pct = item.target > 0 ? item.realise / item.target : 0;
+                const pctDisplay = Math.round(pct * 100);
+                const color = pct >= 0.9 ? "#10b981" : pct >= 0.5 ? "#f59e0b" : "#ef4444";
+                return (
+                  <div key={item.label} className="border rounded-lg p-4 text-center">
+                    <p className="text-xs text-muted-foreground mb-1">{item.label}</p>
+                    <p className="text-xs text-muted-foreground">Target: {formatNumber(item.target)}</p>
+                    <div className="relative w-20 h-20 mx-auto my-3">
+                      <svg viewBox="0 0 36 36" className="w-20 h-20 transform -rotate-90">
+                        <path
+                          d="M18 2.0845a 15.9155 15.9155 0 0 1 0 31.831a 15.9155 15.9155 0 0 1 0 -31.831"
+                          fill="none" stroke="#e5e7eb" strokeWidth="3"
+                        />
+                        <path
+                          d="M18 2.0845a 15.9155 15.9155 0 0 1 0 31.831a 15.9155 15.9155 0 0 1 0 -31.831"
+                          fill="none" stroke={color} strokeWidth="3"
+                          strokeDasharray={`${Math.min(pctDisplay, 100)}, 100`}
+                        />
+                      </svg>
+                      <span className="absolute inset-0 flex items-center justify-center text-sm font-bold" style={{ color }}>
+                        {pctDisplay}%
+                      </span>
+                    </div>
+                    <p className="text-2xl font-bold">{formatNumber(item.realise)}</p>
+                    <p className="text-xs text-muted-foreground">Réalisé</p>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="bg-blue-50 dark:bg-blue-950/30 rounded-lg p-4 text-center">
+                <p className="text-3xl font-bold text-blue-700 dark:text-blue-400">{formatNumber(summary.realiseTotal)}</p>
+                <p className="text-sm text-muted-foreground">Total Activations</p>
               </div>
-              <p className="text-3xl font-bold text-foreground">
-                {formatNumber(summary.realiseTotal)}
-                <span className="text-lg text-muted-foreground ml-2">/ {formatNumber(summary.objectifTotal)}</span>
-              </p>
-              <div className="mt-3">
-                <Progress value={summary.pctAtteinte * 100} className="h-2" />
-                <p className={`text-sm mt-1 ${summary.pctAtteinte >= 0.9 ? "text-green-600" : summary.pctAtteinte >= 0.7 ? "text-yellow-600" : "text-red-600"}`}>
-                  {(summary.pctAtteinte * 100).toFixed(1)}% atteint ({summary.ecart >= 0 ? "+" : ""}{formatNumber(summary.ecart)})
+              <div className="bg-green-50 dark:bg-green-950/30 rounded-lg p-4 text-center">
+                <p className="text-3xl font-bold text-green-700 dark:text-green-400">{formatNumber(summary.realiseClients)}</p>
+                <p className="text-sm text-muted-foreground">Total Clients</p>
+              </div>
+              <div className="bg-purple-50 dark:bg-purple-950/30 rounded-lg p-4 text-center">
+                <p className="text-3xl font-bold text-purple-700 dark:text-purple-400">{summary.ratioServicesClient.toFixed(2)}</p>
+                <p className="text-sm text-muted-foreground">Ratio Client/Service</p>
+              </div>
+              <div className={`rounded-lg p-4 text-center ${summary.pctAtteinte >= 0.5 ? 'bg-green-50 dark:bg-green-950/30' : 'bg-red-50 dark:bg-red-950/30'}`}>
+                <p className={`text-3xl font-bold ${summary.pctAtteinte >= 0.5 ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>
+                  {(summary.pctAtteinte * 100).toFixed(0)}%
                 </p>
+                <p className="text-sm text-muted-foreground">Overall Progress</p>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </CardContent>
+        </Card>
 
-          <Card className="border-l-4 border-l-green-600">
-            <CardContent className="p-6">
-              <div className="flex items-center gap-2 text-green-600 mb-2">
-                <Users className="h-5 w-5" />
-                <span className="text-sm font-medium">Clients Acquis</span>
+        {/* Sales Targets - Current Month (by product category) */}
+        <Card className="mb-6">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2">
+              <Target className="h-5 w-5 text-green-600" />
+              Sales Targets - Current Month
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+              {categoryPerformance.map((cat) => {
+                const pct = cat.objectif > 0 ? cat.totalPrice / cat.objectif : 0;
+                const pctDisplay = Math.round(pct * 100);
+                const color = pct >= 0.9 ? "#10b981" : pct >= 0.5 ? "#f59e0b" : "#ef4444";
+                return (
+                  <div key={cat.category} className="border rounded-lg p-4 text-center">
+                    <p className="text-sm font-semibold mb-1">{cat.category}</p>
+                    <p className="text-xs text-muted-foreground">Total Price</p>
+                    <p className="text-lg font-bold text-blue-600">{formatCurrency(cat.totalPrice)}</p>
+                    <p className="text-xs text-muted-foreground">Target: {formatCurrency(cat.objectif)}</p>
+                    <div className="relative w-16 h-16 mx-auto my-2">
+                      <svg viewBox="0 0 36 36" className="w-16 h-16 transform -rotate-90">
+                        <path d="M18 2.0845a 15.9155 15.9155 0 0 1 0 31.831a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="#e5e7eb" strokeWidth="3" />
+                        <path d="M18 2.0845a 15.9155 15.9155 0 0 1 0 31.831a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke={color} strokeWidth="3" strokeDasharray={`${Math.min(pctDisplay, 100)}, 100`} />
+                      </svg>
+                      <span className="absolute inset-0 flex items-center justify-center text-xs font-bold" style={{ color }}>{pctDisplay}%</span>
+                    </div>
+                    <p className="text-xl font-bold">{formatNumber(cat.salesCount)}</p>
+                    <p className="text-xs text-muted-foreground">Sales</p>
+                    <div className="mt-2">
+                      <Progress value={Math.min((cat.salesCount / (cat.objectif > 0 ? cat.objectif / 50 : 1)) * 100, 100)} className="h-1.5" />
+                      <div className="flex justify-between text-xs text-muted-foreground mt-1">
+                        <span>0</span>
+                        <span>{formatNumber(Math.round(cat.objectif / 50))}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="bg-slate-50 dark:bg-slate-950/30 rounded-lg p-3 text-center">
+                <p className="text-2xl font-bold">{formatCurrency(totalSales)}</p>
+                <p className="text-sm text-muted-foreground">Total Sales</p>
               </div>
-              <p className="text-3xl font-bold text-foreground">
-                {formatNumber(summary.realiseClients)}
-                <span className="text-lg text-muted-foreground ml-2">/ {formatNumber(summary.objectifClients)}</span>
-              </p>
-              <div className="mt-3">
-                <Progress value={(summary.realiseClients / summary.objectifClients) * 100} className="h-2" />
-                <p className="text-sm mt-1 text-muted-foreground">
-                  {((summary.realiseClients / summary.objectifClients) * 100).toFixed(1)}% de l'objectif
+              <div className="bg-slate-50 dark:bg-slate-950/30 rounded-lg p-3 text-center">
+                <p className="text-2xl font-bold">{formatCurrency(categoryPerformance.reduce((s, c) => s + c.objectif, 0))}</p>
+                <p className="text-sm text-muted-foreground">Total Targets</p>
+              </div>
+              <div className="bg-slate-50 dark:bg-slate-950/30 rounded-lg p-3 text-center">
+                <p className="text-2xl font-bold">{formatNumber(totalTransactions)}</p>
+                <p className="text-sm text-muted-foreground">Total Transactions</p>
+              </div>
+              <div className={`rounded-lg p-3 text-center ${totalSales / categoryPerformance.reduce((s, c) => s + c.objectif, 1) >= 0.5 ? 'bg-green-50 dark:bg-green-950/30' : 'bg-red-50 dark:bg-red-950/30'}`}>
+                <p className={`text-2xl font-bold ${totalSales / categoryPerformance.reduce((s, c) => s + c.objectif, 1) >= 0.5 ? 'text-green-600' : 'text-red-600'}`}>
+                  {(totalSales / categoryPerformance.reduce((s, c) => s + c.objectif, 1) * 100).toFixed(0)}%
                 </p>
+                <p className="text-sm text-muted-foreground">Overall Progress</p>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </CardContent>
+        </Card>
 
-          <Card className="border-l-4 border-l-purple-600">
-            <CardContent className="p-6">
-              <div className="flex items-center gap-2 text-purple-600 mb-2">
-                <Activity className="h-5 w-5" />
-                <span className="text-sm font-medium">Ratio Services/Client</span>
-              </div>
-              <p className="text-3xl font-bold text-foreground">
-                {summary.ratioServicesClient.toFixed(2)}
-                <span className="text-lg text-muted-foreground ml-2">/ {summary.ratioTarget.toFixed(1)}</span>
-              </p>
-              <p className={`text-sm mt-3 ${summary.ratioServicesClient >= summary.ratioTarget ? "text-green-600" : "text-yellow-600"}`}>
-                {summary.ratioServicesClient >= summary.ratioTarget ? "Objectif atteint" : "En dessous de la cible"}
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-l-4 border-l-cyan-600">
-            <CardContent className="p-6">
-              <div className="flex items-center gap-2 text-cyan-600 mb-2">
-                <TrendingUp className="h-5 w-5" />
-                <span className="text-sm font-medium">Moyenne/Jour</span>
-              </div>
-              <p className="text-3xl font-bold text-foreground">
-                {dailyTrend.length > 0 ? (summary.realiseTotal / dailyTrend.length).toFixed(1) : "0"}
-              </p>
-              <p className="text-sm mt-3 text-muted-foreground">
-                Cible: {(summary.objectifTotal / 31).toFixed(1)}/jour
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* KPI Summary Cards - Row 2 (Mix Breakdown) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <Card className="border-l-4 border-l-orange-600">
-            <CardContent className="p-6">
-              <div className="flex items-center gap-2 text-orange-600 mb-2">
-                <BarChart3 className="h-5 w-5" />
-                <span className="text-sm font-medium">New Sales</span>
-              </div>
-              <p className="text-3xl font-bold text-foreground">
-                {formatNumber(mix.newSales.realise)}
-                <span className="text-lg text-muted-foreground ml-2">/ {formatNumber(mix.newSales.objectif)}</span>
-              </p>
-              <div className="mt-3">
-                <Progress value={mix.newSales.pct * 100} className="h-2" />
-                <p className={`text-sm mt-1 ${mix.newSales.pct >= 0.5 ? "text-green-600" : "text-yellow-600"}`}>
-                  {(mix.newSales.pct * 100).toFixed(1)}% (cible 80%)
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-l-4 border-l-emerald-600">
-            <CardContent className="p-6">
-              <div className="flex items-center gap-2 text-emerald-600 mb-2">
-                <TrendingUp className="h-5 w-5" />
-                <span className="text-sm font-medium">Upgrade/Upsale</span>
-              </div>
-              <p className="text-3xl font-bold text-foreground">
-                {formatNumber(mix.upgradeUpsale.realise)}
-                <span className="text-lg text-muted-foreground ml-2">/ {formatNumber(mix.upgradeUpsale.objectif)}</span>
-              </p>
-              <div className="mt-3">
-                <Progress value={mix.upgradeUpsale.pct * 100} className="h-2" />
-                <p className={`text-sm mt-1 ${mix.upgradeUpsale.pct >= 0.5 ? "text-green-600" : "text-yellow-600"}`}>
-                  {(mix.upgradeUpsale.pct * 100).toFixed(1)}% (cible 15%)
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-l-4 border-l-violet-600">
-            <CardContent className="p-6">
-              <div className="flex items-center gap-2 text-violet-600 mb-2">
-                <Activity className="h-5 w-5" />
-                <span className="text-sm font-medium">Winback</span>
-              </div>
-              <p className="text-3xl font-bold text-foreground">
-                {formatNumber(mix.winback.realise)}
-                <span className="text-lg text-muted-foreground ml-2">/ {formatNumber(mix.winback.objectif)}</span>
-              </p>
-              <div className="mt-3">
-                <Progress value={Math.min(mix.winback.pct * 100, 100)} className="h-2" />
-                <p className={`text-sm mt-1 ${mix.winback.pct >= 1 ? "text-green-600" : "text-yellow-600"}`}>
-                  {(mix.winback.pct * 100).toFixed(1)}% (cible 5%)
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-l-4 border-l-rose-600">
-            <CardContent className="p-6">
-              <div className="flex items-center gap-2 text-rose-600 mb-2">
-                <Target className="h-5 w-5" />
-                <span className="text-sm font-medium">Projection Fin Mois</span>
-              </div>
-              <p className="text-3xl font-bold text-foreground">
-                {dailyTrend.length > 0 ? formatNumber(Math.round((summary.realiseTotal / dailyTrend.length) * 31)) : "0"}
-              </p>
-              <p className={`text-sm mt-3 ${(summary.realiseTotal / dailyTrend.length) * 31 >= summary.objectifTotal ? "text-green-600" : "text-red-600"}`}>
-                {dailyTrend.length > 0 ? (
-                  (summary.realiseTotal / dailyTrend.length) * 31 >= summary.objectifTotal 
-                    ? `+${formatNumber(Math.round((summary.realiseTotal / dailyTrend.length) * 31 - summary.objectifTotal))} vs objectif`
-                    : `${formatNumber(Math.round((summary.realiseTotal / dailyTrend.length) * 31 - summary.objectifTotal))} vs objectif`
-                ) : "N/A"}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
+        {/* Progression Hebdomadaire */}
+        <Card className="mb-6">
+          <CardHeader className="pb-2">
+            <CardTitle>Progression Hebdomadaire</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-slate-800 text-white">
+                    <th className="text-left p-3 font-medium">Semaine</th>
+                    <th className="text-left p-3 font-medium">Dates</th>
+                    <th className="text-right p-3 font-medium">Objectif</th>
+                    <th className="text-right p-3 font-medium">Réalisé</th>
+                    <th className="text-right p-3 font-medium">% Atteinte</th>
+                    <th className="text-right p-3 font-medium">Cumul Obj</th>
+                    <th className="text-right p-3 font-medium">Cumul Réel</th>
+                    <th className="text-right p-3 font-medium">% Cumul</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {weeklyProgress.map((week, index) => (
+                    <tr key={week.weekLabel} className={index % 2 === 0 ? "bg-background" : "bg-muted/30"}>
+                      <td className="p-3 font-medium">{week.weekLabel}</td>
+                      <td className="p-3 text-muted-foreground">{week.dates}</td>
+                      <td className="p-3 text-right">{formatNumber(week.objectif)}</td>
+                      <td className="p-3 text-right font-bold">{formatNumber(week.realise)}</td>
+                      <td className={`p-3 text-right ${week.pctAtteinte >= 0.9 ? 'text-green-600' : week.pctAtteinte >= 0.5 ? 'text-yellow-600' : 'text-red-600'}`}>
+                        {(week.pctAtteinte * 100).toFixed(1)}%
+                      </td>
+                      <td className="p-3 text-right">{formatNumber(week.cumulObj)}</td>
+                      <td className="p-3 text-right font-bold">{formatNumber(week.cumulReal)}</td>
+                      <td className={`p-3 text-right ${week.pctCumul >= 0.9 ? 'text-green-600' : week.pctCumul >= 0.5 ? 'text-yellow-600' : 'text-red-600'}`}>
+                        {(week.pctCumul * 100).toFixed(1)}%
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Charts Row 1 */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-          {/* Cumulative Progress */}
           <Card>
             <CardHeader>
               <CardTitle>Progression Cumulative vs Objectif</CardTitle>
@@ -350,30 +400,14 @@ export default function KPITrackerDashboard() {
                       formatter={(value: number, name: string) => [formatNumber(value), name === "cumul" ? "Réalisé" : "Objectif"]}
                     />
                     <Legend />
-                    <Area 
-                      type="monotone" 
-                      dataKey="objCumul" 
-                      name="Objectif Cumul" 
-                      stroke={COLORS.target} 
-                      fill={COLORS.target}
-                      fillOpacity={0.1}
-                      strokeDasharray="5 5"
-                    />
-                    <Area 
-                      type="monotone" 
-                      dataKey="cumul" 
-                      name="Cumul Réalisé" 
-                      stroke={COLORS.newSales} 
-                      fill={COLORS.newSales}
-                      fillOpacity={0.3}
-                    />
+                    <Area type="monotone" dataKey="objCumul" name="Objectif Cumul" stroke={COLORS.target} fill={COLORS.target} fillOpacity={0.1} strokeDasharray="5 5" />
+                    <Area type="monotone" dataKey="cumul" name="Cumul Réalisé" stroke={COLORS.newSales} fill={COLORS.newSales} fillOpacity={0.3} />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
             </CardContent>
           </Card>
 
-          {/* Daily Activations vs Target */}
           <Card>
             <CardHeader>
               <CardTitle>Activations Quotidiennes vs Cible</CardTitle>
@@ -381,7 +415,7 @@ export default function KPITrackerDashboard() {
             <CardContent>
               <div className="h-[350px]">
                 <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={dailyTrend.map(d => ({ ...d, cibleJour: Math.round(summary.objectifTotal / 31) }))}>
+                  <ComposedChart data={dailyTrend.map(d => ({ ...d, cibleJour: Math.round(summary.objectifTotal / summary.daysInMonth) }))}>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                     <XAxis dataKey="date" tick={{ fontSize: 10 }} interval={2} />
                     <YAxis tick={{ fontSize: 11 }} />
@@ -392,7 +426,6 @@ export default function KPITrackerDashboard() {
                     <Legend />
                     <Bar dataKey="totalJour" name="Activations" fill={COLORS.newSales} />
                     <Line type="monotone" dataKey="cibleJour" name="Cible Jour" stroke={COLORS.target} strokeWidth={2} dot={false} />
-                    <ReferenceLine y={Math.round(summary.objectifTotal / 31)} stroke={COLORS.target} strokeDasharray="5 5" label={{ value: "Cible", position: "right", fontSize: 10, fill: COLORS.target }} />
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>
@@ -400,36 +433,34 @@ export default function KPITrackerDashboard() {
           </Card>
         </div>
 
-        {/* Charts Row 1b - Detailed breakdown */}
-        <div className="grid grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
-          {/* Daily Activations by Type */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Détail Activations par Type</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-[300px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={dailyTrend}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis dataKey="date" tick={{ fontSize: 10 }} interval={1} />
-                    <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    <Legend />
-                    <Bar dataKey="newSales" name="New Sales" stackId="a" fill={COLORS.newSales} />
-                    <Bar dataKey="upgrade" name="Upgrade" stackId="a" fill={COLORS.upgrade} />
-                    <Bar dataKey="upsale" name="Upsale" stackId="a" fill={COLORS.upsale} />
-                    <Bar dataKey="winback" name="Winback" stackId="a" fill={COLORS.winback} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        {/* Daily Activations by Type */}
+        <Card className="mb-8">
+          <CardHeader>
+            <CardTitle>Détail Activations par Type</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[300px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={dailyTrend}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="date" tick={{ fontSize: 10 }} interval={1} />
+                  <YAxis tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="newSales" name="New Sales" stackId="a" fill={COLORS.newSales} />
+                  <Bar dataKey="upgrade" name="Upgrade" stackId="a" fill={COLORS.upgrade} />
+                  <Bar dataKey="upsale" name="Upsale" stackId="a" fill={COLORS.upsale} />
+                  <Bar dataKey="winback" name="Winback" stackId="a" fill={COLORS.winback} />
+                  <Bar dataKey="migration" name="Migration" stackId="a" fill={COLORS.migration} />
+                  <Bar dataKey="reconexion" name="Reconexion" stackId="a" fill={COLORS.reconexion} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Charts Row 2 */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-          {/* Mix Chart */}
           <Card>
             <CardHeader>
               <CardTitle>Mix des Ventes</CardTitle>
@@ -456,32 +487,24 @@ export default function KPITrackerDashboard() {
                 </ResponsiveContainer>
               </div>
               <div className="mt-4 space-y-2">
-                <div className="flex justify-between text-sm">
-                  <span className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-full bg-blue-500"></div>
-                    New Sales (cible 80%)
-                  </span>
-                  <span className="font-medium">{(mix.newSales.pct * 100).toFixed(1)}%</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-full bg-green-500"></div>
-                    Upgrade/Upsale (cible 15%)
-                  </span>
-                  <span className="font-medium">{(mix.upgradeUpsale.pct * 100).toFixed(1)}%</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-full bg-purple-500"></div>
-                    Winback (cible 5%)
-                  </span>
-                  <span className="font-medium">{(mix.winback.pct * 100).toFixed(1)}%</span>
-                </div>
+                {[
+                  { label: "New Sales (cible 77.5%)", color: "bg-blue-500", pct: mix.newSales.pct },
+                  { label: "Upgrade/Upsale (cible 15%)", color: "bg-green-500", pct: mix.upgradeUpsale.pct },
+                  { label: "Winback (cible 5%)", color: "bg-purple-500", pct: mix.winback.pct },
+                  { label: "Migration (cible 2.5%)", color: "bg-pink-500", pct: mix.migration.pct },
+                ].map((item) => (
+                  <div key={item.label} className="flex justify-between text-sm">
+                    <span className="flex items-center gap-2">
+                      <div className={`w-3 h-3 rounded-full ${item.color}`}></div>
+                      {item.label}
+                    </span>
+                    <span className="font-medium">{(item.pct * 100).toFixed(1)}%</span>
+                  </div>
+                ))}
               </div>
             </CardContent>
           </Card>
 
-          {/* Weekly Progress */}
           <Card>
             <CardHeader>
               <CardTitle>Progression Hebdomadaire</CardTitle>
@@ -503,7 +526,6 @@ export default function KPITrackerDashboard() {
             </CardContent>
           </Card>
 
-          {/* Zone Performance */}
           <Card>
             <CardHeader>
               <CardTitle>Performance par Zone</CardTitle>
@@ -516,11 +538,11 @@ export default function KPITrackerDashboard() {
                     <XAxis type="number" tickFormatter={(v) => `${(v * 100).toFixed(0)}%`} tick={{ fontSize: 11 }} />
                     <YAxis type="category" dataKey="zone" tick={{ fontSize: 10 }} width={80} />
                     <Tooltip formatter={(value: number) => `${(value * 100).toFixed(1)}%`} />
-                    <Bar dataKey="pctAtteinte" name="% Atteinte" fill={COLORS.newSales}>
+                    <Bar dataKey="contribution" name="Contribution" fill={COLORS.newSales}>
                       {zonePerformance.map((entry, index) => (
                         <Cell 
                           key={`cell-${index}`} 
-                          fill={entry.pctAtteinte >= 0.9 ? "#10b981" : entry.pctAtteinte >= 0.7 ? "#f59e0b" : "#ef4444"} 
+                          fill={entry.contribution >= 0.3 ? "#10b981" : entry.contribution >= 0.1 ? "#f59e0b" : "#ef4444"} 
                         />
                       ))}
                     </Bar>
@@ -533,7 +555,6 @@ export default function KPITrackerDashboard() {
 
         {/* Category and Plan Performance */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-          {/* Category Performance (AirFiber, Fiber, LTE, TV) */}
           <Card>
             <CardHeader>
               <CardTitle>Activations par Catégorie</CardTitle>
@@ -545,21 +566,18 @@ export default function KPITrackerDashboard() {
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                     <XAxis dataKey="category" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip formatter={(value: number, name: string) => [formatNumber(value), name === "realise" ? "Réalisé" : "Objectif"]} />
+                    <Tooltip formatter={(value: number, name: string) => [formatNumber(value), name === "salesCount" ? "Réalisé" : name === "totalPrice" ? "Revenue" : name]} />
                     <Legend />
-                    <Bar dataKey="objectif" name="Objectif" fill="#e5e7eb" />
-                    <Bar dataKey="realise" name="Réalisé" fill="#8b5cf6" />
+                    <Bar dataKey="salesCount" name="Activations" fill="#8b5cf6" />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-3">
-                {categoryPerformance?.map((c) => (
+                {categoryPerformance.map((c) => (
                   <div key={c.category} className="flex justify-between items-center text-sm p-2 bg-muted/30 rounded">
                     <span className="font-medium">{c.category}</span>
                     <div className="text-right">
-                      <span className={c.pctAtteinte >= 0.5 ? "text-green-600" : "text-yellow-600"}>
-                        {(c.pctAtteinte * 100).toFixed(1)}%
-                      </span>
+                      <span className="text-blue-600 font-medium">{formatNumber(c.salesCount)}</span>
                       <span className="text-muted-foreground ml-1 text-xs">({(c.contribution * 100).toFixed(0)}%)</span>
                     </div>
                   </div>
@@ -568,10 +586,9 @@ export default function KPITrackerDashboard() {
             </CardContent>
           </Card>
 
-          {/* Plan Performance (individual plans) */}
           <Card>
             <CardHeader>
-              <CardTitle>Activations par Plan</CardTitle>
+              <CardTitle>Top Plans (par nombre de ventes)</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="h-[280px] overflow-y-auto">
@@ -580,21 +597,17 @@ export default function KPITrackerDashboard() {
                     <tr className="border-b">
                       <th className="text-left p-2 font-medium">Plan</th>
                       <th className="text-left p-2 font-medium">Cat.</th>
-                      <th className="text-right p-2 font-medium">Obj.</th>
-                      <th className="text-right p-2 font-medium">Réal.</th>
-                      <th className="text-right p-2 font-medium">%</th>
+                      <th className="text-right p-2 font-medium">Ventes</th>
+                      <th className="text-right p-2 font-medium">Revenue</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {planPerformance?.map((p, idx) => (
-                      <tr key={p.plan} className={idx % 2 === 0 ? "" : "bg-muted/30"}>
+                    {planPerformance.map((p, idx) => (
+                      <tr key={`${p.plan}-${idx}`} className={idx % 2 === 0 ? "" : "bg-muted/30"}>
                         <td className="p-2 font-medium text-xs">{p.plan}</td>
                         <td className="p-2 text-xs text-muted-foreground">{p.category}</td>
-                        <td className="p-2 text-right">{p.objectif}</td>
-                        <td className="p-2 text-right">{p.realise}</td>
-                        <td className={`p-2 text-right ${p.pctAtteinte >= 0.5 ? "text-green-600" : "text-yellow-600"}`}>
-                          {(p.pctAtteinte * 100).toFixed(1)}%
-                        </td>
+                        <td className="p-2 text-right font-medium">{formatNumber(p.realise)}</td>
+                        <td className="p-2 text-right text-blue-600">{formatCurrency(p.totalPrice)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -615,25 +628,22 @@ export default function KPITrackerDashboard() {
                 <thead>
                   <tr className="bg-muted">
                     <th className="text-left p-3 font-medium">POS</th>
-                    <th className="text-right p-3 font-medium">Objectif</th>
-                    <th className="text-right p-3 font-medium">Réalisé</th>
-                    <th className="text-right p-3 font-medium">% Atteinte</th>
-                    <th className="text-right p-3 font-medium">Écart</th>
-                    <th className="text-center p-3 font-medium">Statut</th>
+                    <th className="text-right p-3 font-medium">Activations</th>
+                    <th className="text-right p-3 font-medium">Contribution</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {posPerformance.map((pos, index) => (
+                  {posPerformance.slice(0, 20).map((pos, index) => (
                     <tr key={pos.pos} className={index % 2 === 0 ? "bg-background" : "bg-muted/50"}>
                       <td className="p-3 font-medium">{pos.pos}</td>
-                      <td className="p-3 text-right">{formatNumber(pos.objectif)}</td>
-                      <td className="p-3 text-right">{formatNumber(pos.total)}</td>
-                      <td className="p-3 text-right">{(pos.pctAtteinte * 100).toFixed(1)}%</td>
-                      <td className={`p-3 text-right ${pos.ecart >= 0 ? "text-green-600" : "text-red-600"}`}>
-                        {pos.ecart >= 0 ? "+" : ""}{formatNumber(pos.ecart)}
-                      </td>
-                      <td className="p-3 text-center">
-                        {getStatusIcon(pos.pctAtteinte)}
+                      <td className="p-3 text-right font-bold">{formatNumber(pos.total)}</td>
+                      <td className="p-3 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <div className="w-20">
+                            <Progress value={pos.contribution * 100} className="h-2" />
+                          </div>
+                          <span className="text-muted-foreground w-12 text-right">{(pos.contribution * 100).toFixed(1)}%</span>
+                        </div>
                       </td>
                     </tr>
                   ))}

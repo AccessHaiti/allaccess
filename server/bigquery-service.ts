@@ -3158,160 +3158,323 @@ export class BigQueryService {
     }
   }
 
-  // KPI Tracker Dashboard - Sales activations tracking based on KPI_Tracker_HTV_Dec2025 spec
   async getKPITrackerData() {
     this.initializeBigQuery();
 
     try {
-      // For now, return sample data matching the KPI Tracker spec
-      // This will be replaced with actual BigQuery queries when kpi_* tables are created
-      
-      // Campaign targets from Paramètres
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      const currentMonth = now.getMonth() + 1;
+      const daysInMonth = new Date(currentYear, currentMonth, 0).getDate();
+      const monthStart = `${currentYear}-${String(currentMonth).padStart(2, '0')}-01`;
+      const monthEnd = `${currentYear}-${String(currentMonth).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
+      const monthNames = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
+                          'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+      const periodLabel = `${monthNames[currentMonth - 1]} ${currentYear}`;
+      const dayNames = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+
+      const salesTable = `\`${this.projectId}.billing_data_dataset.sales_htv\``;
+
       const objectifTotal = 1200;
       const objectifClients = 600;
       const ratioTarget = 2.0;
-      const mixNewSalesTarget = 0.80;
-      const mixUpgradeUpsaleTarget = 0.15;
-      const mixWinbackTarget = 0.05;
-      
-      // Weekly targets (S1-S4)
-      const weeklyTargets = [
-        { weekLabel: "S1", objectif: 240 },
-        { weekLabel: "S2", objectif: 300 },
-        { weekLabel: "S3", objectif: 360 },
-        { weekLabel: "S4", objectif: 300 }
-      ];
+      const mixTargets = { newSales: 0.775, upgradeUpsale: 0.15, winback: 0.05, migration: 0.025 };
+      const weeklyObjectif = 240;
+      const categoryTargets: Record<string, number> = {
+        'TV': 9000, 'LTE': 15000, 'Fiber': 10000, 'Air Fiber': 15000, 'Voiceline': 2000, 'IP Fixe': 1000
+      };
 
-      // Sample daily data (from Suivi_Quotidien)
-      const dailyData = [
-        { date: "01/12", jour: "Lun", newSales: 12, upgrade: 1, upsale: 2, winback: 4, clients: 10 },
-        { date: "02/12", jour: "Mar", newSales: 15, upgrade: 0, upsale: 3, winback: 5, clients: 12 },
-        { date: "03/12", jour: "Mer", newSales: 10, upgrade: 2, upsale: 1, winback: 3, clients: 9 },
-        { date: "04/12", jour: "Jeu", newSales: 18, upgrade: 1, upsale: 4, winback: 6, clients: 15 },
-        { date: "05/12", jour: "Ven", newSales: 20, upgrade: 0, upsale: 2, winback: 5, clients: 14 },
-        { date: "06/12", jour: "Sam", newSales: 8, upgrade: 1, upsale: 1, winback: 2, clients: 7 },
-        { date: "07/12", jour: "Dim", newSales: 5, upgrade: 0, upsale: 0, winback: 1, clients: 4 },
-        { date: "08/12", jour: "Lun", newSales: 14, upgrade: 1, upsale: 3, winback: 5, clients: 12 },
-        { date: "09/12", jour: "Mar", newSales: 16, upgrade: 2, upsale: 4, winback: 6, clients: 14 },
-        { date: "10/12", jour: "Mer", newSales: 13, upgrade: 0, upsale: 2, winback: 4, clients: 10 },
-        { date: "11/12", jour: "Jeu", newSales: 19, upgrade: 1, upsale: 5, winback: 7, clients: 16 },
-        { date: "12/12", jour: "Ven", newSales: 17, upgrade: 2, upsale: 3, winback: 8, clients: 15 },
-        { date: "13/12", jour: "Sam", newSales: 9, upgrade: 0, upsale: 2, winback: 3, clients: 8 },
-        { date: "14/12", jour: "Dim", newSales: 6, upgrade: 1, upsale: 1, winback: 2, clients: 5 },
-        { date: "15/12", jour: "Lun", newSales: 11, upgrade: 0, upsale: 4, winback: 6, clients: 11 },
-        { date: "16/12", jour: "Mar", newSales: 12, upgrade: 0, upsale: 4, winback: 4, clients: 12 }
-      ];
+      const [dailyRows] = await this.bigquery!.query({
+        query: `
+          SELECT
+            close_date,
+            COUNTIF(type = 'New Sales') as newSales,
+            COUNTIF(type = 'Upgrade') as upgrade,
+            COUNTIF(type = 'Upsale') as upsale,
+            COUNTIF(type = 'Winback') as winback,
+            COUNTIF(type = 'Migration') as migration,
+            COUNTIF(type = 'Reconexion') as reconexion,
+            COUNT(*) as total,
+            COUNT(DISTINCT account_name) as clients
+          FROM ${salesTable}
+          WHERE close_date >= '${monthStart}' AND close_date <= '${monthEnd}'
+          GROUP BY close_date
+          ORDER BY close_date
+        `
+      });
 
-      // Calculate cumulative and objective values
-      const dailyTargetRate = objectifTotal / 31; // Daily target
+      const dailyTargetRate = objectifTotal / daysInMonth;
       let cumul = 0;
-      const dailyTrend = dailyData.map((day, index) => {
-        const totalJour = day.newSales + day.upgrade + day.upsale + day.winback;
+      const dailyTrend = dailyRows.map((row: any, index: number) => {
+        const dateVal = row.close_date?.value || row.close_date;
+        const d = new Date(dateVal + 'T00:00:00');
+        const dayNum = d.getDate();
+        const monthNum = d.getMonth() + 1;
+        const totalJour = Number(row.newSales) + Number(row.upgrade) + Number(row.upsale) + Number(row.winback) + Number(row.migration) + Number(row.reconexion);
         cumul += totalJour;
         const objCumul = Math.round((index + 1) * dailyTargetRate);
         return {
-          ...day,
+          date: `${String(dayNum).padStart(2, '0')}/${String(monthNum).padStart(2, '0')}`,
+          jour: dayNames[d.getDay()],
+          newSales: Number(row.newSales),
+          upgrade: Number(row.upgrade),
+          upsale: Number(row.upsale),
+          winback: Number(row.winback),
+          migration: Number(row.migration),
+          reconexion: Number(row.reconexion),
           totalJour,
           cumul,
           objCumul,
-          pctAtteinte: cumul / objCumul
+          pctAtteinte: objCumul > 0 ? cumul / objCumul : 0,
+          clients: Number(row.clients)
         };
       });
 
-      // Calculate totals
-      const totals = dailyData.reduce((acc, day) => ({
-        newSales: acc.newSales + day.newSales,
-        upgrade: acc.upgrade + day.upgrade,
-        upsale: acc.upsale + day.upsale,
-        winback: acc.winback + day.winback,
-        clients: acc.clients + day.clients
-      }), { newSales: 0, upgrade: 0, upsale: 0, winback: 0, clients: 0 });
+      const [mixRows] = await this.bigquery!.query({
+        query: `
+          SELECT
+            CASE
+              WHEN type IN ('Upgrade', 'Upsale') THEN 'upgradeUpsale'
+              WHEN type = 'New Sales' THEN 'newSales'
+              WHEN type = 'Winback' THEN 'winback'
+              WHEN type = 'Migration' THEN 'migration'
+              ELSE 'other'
+            END as mix_type,
+            COUNT(*) as cnt,
+            COUNT(DISTINCT account_name) as clients
+          FROM ${salesTable}
+          WHERE close_date >= '${monthStart}' AND close_date <= '${monthEnd}'
+          GROUP BY mix_type
+        `
+      });
 
-      const realiseTotal = totals.newSales + totals.upgrade + totals.upsale + totals.winback;
-      const pctAtteinte = realiseTotal / objectifTotal;
+      const mixMap: Record<string, { cnt: number; clients: number }> = {};
+      let totalActivations = 0;
+      let totalClients = 0;
+      for (const row of mixRows) {
+        mixMap[row.mix_type] = { cnt: Number(row.cnt), clients: Number(row.clients) };
+        totalActivations += Number(row.cnt);
+        totalClients += Number(row.clients);
+      }
 
-      // Weekly progress calculation
-      const weeklyProgress = [
-        { weekLabel: "S1", objectif: 240, realise: 102, pctAtteinte: 0.425 },
-        { weekLabel: "S2", objectif: 300, realise: 132, pctAtteinte: 0.44 },
-        { weekLabel: "S3", objectif: 360, realise: 72, pctAtteinte: 0.20 },
-        { weekLabel: "S4", objectif: 300, realise: 0, pctAtteinte: 0 }
-      ];
+      const [uniqueClients] = await this.bigquery!.query({
+        query: `SELECT COUNT(DISTINCT account_name) as clients FROM ${salesTable} WHERE close_date >= '${monthStart}' AND close_date <= '${monthEnd}'`
+      });
+      const realiseClients = Number(uniqueClients[0]?.clients || 0);
 
-      // POS Performance (from Suivi_POS)
-      const posPerformance = [
-        { pos: "Access HQ", objectif: 200, total: 95, pctAtteinte: 0.475, ecart: -105, statut: "En retard" },
-        { pos: "Pétion-Ville", objectif: 120, total: 68, pctAtteinte: 0.567, ecart: -52, statut: "En retard" },
-        { pos: "Delmas", objectif: 100, total: 52, pctAtteinte: 0.52, ecart: -48, statut: "En retard" },
-        { pos: "Carrefour", objectif: 80, total: 35, pctAtteinte: 0.438, ecart: -45, statut: "En retard" },
-        { pos: "Cap-Haïtien", objectif: 60, total: 28, pctAtteinte: 0.467, ecart: -32, statut: "En retard" },
-        { pos: "Les Cayes", objectif: 28, total: 15, pctAtteinte: 0.536, ecart: -13, statut: "Attention" },
-        { pos: "Gonaïves", objectif: 20, total: 13, pctAtteinte: 0.65, ecart: -7, statut: "Attention" }
-      ];
+      const realiseTotal = totalActivations;
+      const pctAtteinte = objectifTotal > 0 ? realiseTotal / objectifTotal : 0;
 
-      // Zone Performance (from Suivi_Zones)
-      const zonePerformance = [
-        { zone: "Ouest", objectif: 500, realise: 250, pctAtteinte: 0.50, contribution: 0.82 },
-        { zone: "Nord", objectif: 250, realise: 28, pctAtteinte: 0.112, contribution: 0.09 },
-        { zone: "Sud", objectif: 200, realise: 15, pctAtteinte: 0.075, contribution: 0.05 },
-        { zone: "Artibonite", objectif: 150, realise: 8, pctAtteinte: 0.053, contribution: 0.03 },
-        { zone: "Centre", objectif: 100, realise: 5, pctAtteinte: 0.05, contribution: 0.02 }
-      ];
+      const [weeklyRows] = await this.bigquery!.query({
+        query: `
+          SELECT
+            EXTRACT(WEEK FROM close_date) - EXTRACT(WEEK FROM DATE '${monthStart}') + 1 as week_num,
+            MIN(close_date) as week_start,
+            MAX(close_date) as week_end,
+            COUNT(*) as realise
+          FROM ${salesTable}
+          WHERE close_date >= '${monthStart}' AND close_date <= '${monthEnd}'
+          GROUP BY week_num
+          ORDER BY week_num
+        `
+      });
 
-      // Category Performance (AirFiber, Fiber, LTE, TV)
-      const categoryPerformance = [
-        { category: "AirFiber", objectif: 400, realise: 112, pctAtteinte: 0.28, contribution: 0.34 },
-        { category: "Fiber", objectif: 350, realise: 95, pctAtteinte: 0.271, contribution: 0.29 },
-        { category: "LTE", objectif: 300, realise: 78, pctAtteinte: 0.26, contribution: 0.24 },
-        { category: "TV", objectif: 150, realise: 44, pctAtteinte: 0.293, contribution: 0.13 }
-      ];
+      const maxWeeks = Math.ceil(daysInMonth / 7);
+      const weeklyProgress = [];
+      let cumulObj = 0;
+      let cumulReal = 0;
+      for (let w = 1; w <= maxWeeks; w++) {
+        const weekData = weeklyRows.find((r: any) => Number(r.week_num) === w);
+        const realise = weekData ? Number(weekData.realise) : 0;
+        const weekStart = weekData?.week_start?.value || weekData?.week_start;
+        const weekEnd = weekData?.week_end?.value || weekData?.week_end;
+        cumulObj += weeklyObjectif;
+        cumulReal += realise;
+        const startDay = weekStart ? new Date(weekStart + 'T00:00:00').getDate() : ((w - 1) * 7 + 1);
+        const endDay = weekEnd ? new Date(weekEnd + 'T00:00:00').getDate() : Math.min(w * 7, daysInMonth);
+        weeklyProgress.push({
+          weekLabel: `S${w}`,
+          dates: weekStart && weekEnd
+            ? `${String(new Date(weekStart + 'T00:00:00').getMonth() + 1).padStart(2, '0')}-${String(startDay).padStart(2, '0')} - ${String(new Date(weekEnd + 'T00:00:00').getMonth() + 1).padStart(2, '0')}-${String(endDay).padStart(2, '0')}`
+            : `Semaine ${w}`,
+          objectif: weeklyObjectif,
+          realise,
+          pctAtteinte: weeklyObjectif > 0 ? realise / weeklyObjectif : 0,
+          cumulObj: cumulObj,
+          cumulReal: cumulReal,
+          pctCumul: cumulObj > 0 ? cumulReal / cumulObj : 0
+        });
+      }
 
-      // Plan Performance (individual plans)
-      const planPerformance = [
-        { plan: "AirFiber Basic", category: "AirFiber", objectif: 80, realise: 28, pctAtteinte: 0.35 },
-        { plan: "AirFiber Plus", category: "AirFiber", objectif: 70, realise: 22, pctAtteinte: 0.314 },
-        { plan: "AirFiber 1", category: "AirFiber", objectif: 60, realise: 18, pctAtteinte: 0.30 },
-        { plan: "AirFiberMax Basic", category: "AirFiber", objectif: 50, realise: 15, pctAtteinte: 0.30 },
-        { plan: "Fiber Home", category: "Fiber", objectif: 90, realise: 32, pctAtteinte: 0.356 },
-        { plan: "Fiber Home Pro", category: "Fiber", objectif: 70, realise: 22, pctAtteinte: 0.314 },
-        { plan: "Fiber Biz", category: "Fiber", objectif: 50, realise: 14, pctAtteinte: 0.28 },
-        { plan: "Fiber Light", category: "Fiber", objectif: 40, realise: 10, pctAtteinte: 0.25 },
-        { plan: "LTE Basic Plus 15 Mbps", category: "LTE", objectif: 80, realise: 25, pctAtteinte: 0.313 },
-        { plan: "LTE Regular Plus 20 Mbps", category: "LTE", objectif: 60, realise: 18, pctAtteinte: 0.30 },
-        { plan: "LTE-Standard", category: "LTE", objectif: 50, realise: 14, pctAtteinte: 0.28 },
-        { plan: "LTE-Premium", category: "LTE", objectif: 40, realise: 10, pctAtteinte: 0.25 },
-        { plan: "GO", category: "TV", objectif: 40, realise: 15, pctAtteinte: 0.375 },
-        { plan: "Premier", category: "TV", objectif: 35, realise: 12, pctAtteinte: 0.343 },
-        { plan: "TV-SUPER", category: "TV", objectif: 30, realise: 9, pctAtteinte: 0.30 },
-        { plan: "TV-FULL", category: "TV", objectif: 25, realise: 5, pctAtteinte: 0.20 }
-      ];
+      const [posRows] = await this.bigquery!.query({
+        query: `
+          SELECT
+            pos,
+            COUNT(*) as total
+          FROM ${salesTable}
+          WHERE close_date >= '${monthStart}' AND close_date <= '${monthEnd}'
+            AND pos IS NOT NULL
+          GROUP BY pos
+          ORDER BY total DESC
+        `
+      });
+
+      const totalPosActivations = posRows.reduce((s: number, r: any) => s + Number(r.total), 0);
+      const posPerformance = posRows.map((row: any) => {
+        const total = Number(row.total);
+        const contribution = totalPosActivations > 0 ? total / totalPosActivations : 0;
+        return {
+          pos: row.pos,
+          objectif: 0,
+          total,
+          pctAtteinte: 0,
+          ecart: 0,
+          statut: '-',
+          contribution
+        };
+      });
+
+      const POS_TO_ZONE: Record<string, string> = {
+        'HQ ( Base PV )': 'Ouest', 'Tabarre': 'Ouest', 'Route de Freres': 'Ouest',
+        'Delmas 2000': 'Ouest', 'Panamericaine': 'Ouest', 'Eagle Market': 'Ouest',
+        'Champs-de-mars': 'Ouest', 'Lamentin 52 ( Carrefour )': 'Ouest', 'Carrefour': 'Ouest',
+        'Bonjean Market (Delmas)': 'Ouest', 'Fermathe 54': 'Ouest', 'Big Star Market': 'Ouest',
+        'Belmart': 'Ouest', 'Bonjean Market (Tabarre)': 'Ouest', 'Olympic Market': 'Ouest',
+        'One Stop M arket': 'Ouest', 'Roi Des Rois Market ': 'Ouest',
+        'Mail and more': 'Ouest', 'Star 2000': 'Ouest',
+        'Obonprix83': 'Ouest', 'Sky Super Market': 'Ouest', 'Krezi Cut': 'Ouest',
+        'BESTDEAL': 'Ouest', 'PETACELL': 'Ouest', 'Smart Tech Haiti': 'Ouest',
+        'Mister Kleen': 'Ouest', 'Delmas 30': 'Ouest', 'Stop N Go Market': 'Ouest',
+        'Bureau Central Hainet': 'Ouest',
+        'Cap-Haitien AH': 'Nord', 'Cap-Haitien HN': 'Nord', 'Port-de-Paix AH': 'Nord',
+        'Cayes': 'Sud', 'Leogane': 'Sud', 'Miragoane': 'Sud', 'Petit-Goave': 'Sud', 'Jeremie': 'Sud',
+        'Gonaives': 'Artibonite', 'Saint-Marc': 'Artibonite',
+        'Bonjean Market (Saint Marc )': 'Artibonite', 'Star Plus Market (Jacmel)': 'Sud-Est',
+        'Jacmel': 'Sud-Est', 'Hinche': 'Centre', 'Mirebalais': 'Centre',
+        'Télé Haiti HQ': 'Ouest', 'Sales Events': 'Ouest',
+        'Mobile Sales AH': 'Ouest', 'Mobile Sales HN': 'Ouest'
+      };
+
+      const zoneMap: Record<string, number> = {};
+      for (const row of posRows) {
+        const zone = POS_TO_ZONE[row.pos] || 'Autre';
+        zoneMap[zone] = (zoneMap[zone] || 0) + Number(row.total);
+      }
+      const totalZoneActivations = Object.values(zoneMap).reduce((a, b) => a + b, 0);
+      const zonePerformance = Object.entries(zoneMap)
+        .sort((a, b) => b[1] - a[1])
+        .map(([zone, realise]) => ({
+          zone,
+          objectif: 0,
+          realise,
+          pctAtteinte: 0,
+          contribution: totalZoneActivations > 0 ? realise / totalZoneActivations : 0
+        }));
+
+      const [catRows] = await this.bigquery!.query({
+        query: `
+          SELECT
+            COALESCE(product, 'Autre') as category,
+            COUNT(*) as cnt,
+            SUM(total_price) as totalPrice,
+            SUM(amount) as totalAmount
+          FROM ${salesTable}
+          WHERE close_date >= '${monthStart}' AND close_date <= '${monthEnd}'
+            AND product IS NOT NULL
+          GROUP BY category
+          ORDER BY cnt DESC
+        `
+      });
+
+      const totalCatActivations = catRows.reduce((s: number, r: any) => s + Number(r.cnt), 0);
+      const categoryPerformance = catRows.map((row: any) => {
+        const cnt = Number(row.cnt);
+        const target = categoryTargets[row.category] || 0;
+        const totalPrice = Number(row.totalPrice || 0);
+        const totalAmount = Number(row.totalAmount || 0);
+        const revenue = totalPrice > 0 ? totalPrice : totalAmount;
+        return {
+          category: row.category,
+          objectif: target,
+          realise: cnt,
+          salesCount: cnt,
+          totalPrice: revenue,
+          pctAtteinte: target > 0 ? revenue / target : 0,
+          contribution: totalCatActivations > 0 ? cnt / totalCatActivations : 0
+        };
+      });
+
+      const [planRows] = await this.bigquery!.query({
+        query: `
+          SELECT
+            product_name as plan,
+            COALESCE(product, 'Autre') as category,
+            COUNT(*) as realise,
+            SUM(total_price) as totalPrice,
+            SUM(amount) as totalAmount
+          FROM ${salesTable}
+          WHERE close_date >= '${monthStart}' AND close_date <= '${monthEnd}'
+            AND product IS NOT NULL
+            AND product_name IS NOT NULL
+          GROUP BY plan, category
+          ORDER BY realise DESC
+          LIMIT 30
+        `
+      });
+
+      const planPerformance = planRows.map((row: any) => ({
+        plan: row.plan,
+        category: row.category,
+        objectif: 0,
+        realise: Number(row.realise),
+        totalPrice: Number(row.totalPrice || 0) > 0 ? Number(row.totalPrice) : Number(row.totalAmount || 0),
+        pctAtteinte: 0
+      }));
+
+      const newSalesObj = Math.round(objectifTotal * mixTargets.newSales);
+      const upgradeUpsaleObj = Math.round(objectifTotal * mixTargets.upgradeUpsale);
+      const winbackObj = Math.round(objectifTotal * mixTargets.winback);
+      const migrationObj = Math.round(objectifTotal * mixTargets.migration);
+
+      const newSalesReal = mixMap['newSales']?.cnt || 0;
+      const upgradeUpsaleReal = (mixMap['upgradeUpsale']?.cnt || 0);
+      const winbackReal = mixMap['winback']?.cnt || 0;
+      const migrationReal = mixMap['migration']?.cnt || 0;
 
       return {
+        periodLabel,
         summary: {
           objectifTotal,
           realiseTotal,
           pctAtteinte,
           ecart: realiseTotal - objectifTotal,
           objectifClients,
-          realiseClients: totals.clients,
-          ratioServicesClient: realiseTotal / totals.clients,
-          ratioTarget
+          realiseClients,
+          ratioServicesClient: realiseClients > 0 ? realiseTotal / realiseClients : 0,
+          ratioTarget,
+          daysElapsed: dailyTrend.length,
+          daysInMonth
         },
         mix: {
           newSales: {
-            objectif: Math.round(objectifTotal * mixNewSalesTarget),
-            realise: totals.newSales,
-            pct: totals.newSales / (objectifTotal * mixNewSalesTarget)
+            objectif: newSalesObj,
+            realise: newSalesReal,
+            pct: newSalesObj > 0 ? newSalesReal / newSalesObj : 0
           },
           upgradeUpsale: {
-            objectif: Math.round(objectifTotal * mixUpgradeUpsaleTarget),
-            realise: totals.upgrade + totals.upsale,
-            pct: (totals.upgrade + totals.upsale) / (objectifTotal * mixUpgradeUpsaleTarget)
+            objectif: upgradeUpsaleObj,
+            realise: upgradeUpsaleReal,
+            pct: upgradeUpsaleObj > 0 ? upgradeUpsaleReal / upgradeUpsaleObj : 0
           },
           winback: {
-            objectif: Math.round(objectifTotal * mixWinbackTarget),
-            realise: totals.winback,
-            pct: totals.winback / (objectifTotal * mixWinbackTarget)
+            objectif: winbackObj,
+            realise: winbackReal,
+            pct: winbackObj > 0 ? winbackReal / winbackObj : 0
+          },
+          migration: {
+            objectif: migrationObj,
+            realise: migrationReal,
+            pct: migrationObj > 0 ? migrationReal / migrationObj : 0
           }
         },
         dailyTrend,
@@ -3324,25 +3487,24 @@ export class BigQueryService {
     } catch (error) {
       console.error('KPI Tracker data error:', error);
       return {
+        periodLabel: '',
         summary: {
-          objectifTotal: 0,
-          realiseTotal: 0,
-          pctAtteinte: 0,
-          ecart: 0,
-          objectifClients: 0,
-          realiseClients: 0,
-          ratioServicesClient: 0,
-          ratioTarget: 2.0
+          objectifTotal: 0, realiseTotal: 0, pctAtteinte: 0, ecart: 0,
+          objectifClients: 0, realiseClients: 0, ratioServicesClient: 0, ratioTarget: 2.0,
+          daysElapsed: 0, daysInMonth: 0
         },
         mix: {
           newSales: { objectif: 0, realise: 0, pct: 0 },
           upgradeUpsale: { objectif: 0, realise: 0, pct: 0 },
-          winback: { objectif: 0, realise: 0, pct: 0 }
+          winback: { objectif: 0, realise: 0, pct: 0 },
+          migration: { objectif: 0, realise: 0, pct: 0 }
         },
         dailyTrend: [],
         weeklyProgress: [],
         posPerformance: [],
-        zonePerformance: []
+        zonePerformance: [],
+        categoryPerformance: [],
+        planPerformance: []
       };
     }
   }
