@@ -875,7 +875,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       outageService.loadData();
       const monthlyOutages = outageService.getMonthlyOutageStats();
 
-      const prepaidChurn = await bigQueryService.getPrepaidChurn({});
+      const [prepaidChurn, monthlyRevenue] = await Promise.all([
+        bigQueryService.getPrepaidChurn({}),
+        bigQueryService.getMonthlyRevenueForCorrelation(),
+      ]);
       const monthlyChurnTrend = prepaidChurn.monthlyTrend || [];
       const churnByDept = prepaidChurn.churnByDepartment || [];
 
@@ -884,10 +887,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         churnMap.set(c.month, { churnRate: c.churnRate, churned: c.churned, activeBase: c.activeBase });
       }
 
+      const revenueMap = new Map<string, { totalMRR: number; subscribers: number; ah: number; hn: number; th: number }>();
+      for (const r of monthlyRevenue) {
+        revenueMap.set(r.month, { totalMRR: r.totalMRR, subscribers: r.subscribers, ah: r.ah, hn: r.hn, th: r.th });
+      }
+
       const correlation = monthlyOutages.map(o => {
         const churn = churnMap.get(o.month);
         const churnLag1 = churnMap.get(getNextMonth(o.month));
-        const churnLag2 = churnMap.get(getNextMonth(getNextMonth(o.month)));
+        const rev = revenueMap.get(o.month);
+        const revLag1 = revenueMap.get(getNextMonth(o.month));
         return {
           month: o.month,
           incidents: o.totalIncidents,
@@ -897,7 +906,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           lostCustomers: churn?.churned ?? null,
           activeBase: churn?.activeBase ?? null,
           churnRateLag1: churnLag1?.churnRate ?? null,
-          churnRateLag2: churnLag2?.churnRate ?? null,
+          totalMRR: rev?.totalMRR ?? null,
+          mrrLag1: revLag1?.totalMRR ?? null,
+          subscribers: rev?.subscribers ?? null,
+          revenueAH: rev?.ah ?? null,
+          revenueHN: rev?.hn ?? null,
+          revenueTH: rev?.th ?? null,
         };
       });
 
@@ -918,6 +932,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({
         monthlyCorrelation: correlation,
+        monthlyRevenue,
         departmentCorrelation,
         departmentOutages: deptOutages,
         churnTrend: monthlyChurnTrend,

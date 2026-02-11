@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import {
   Wifi, WifiOff, AlertTriangle, TrendingUp, TrendingDown,
-  Activity, MapPin, Clock, Zap, BarChart3, Target
+  Activity, MapPin, Clock, Zap, BarChart3, Target, DollarSign
 } from "lucide-react";
 import { formatNumber } from "@/lib/utils";
 import {
@@ -27,6 +27,10 @@ const COLORS = {
   lte: '#ef4444',
   other: '#6b7280',
   sites: '#8b5cf6',
+  revenue: '#22c55e',
+  revenueAH: '#3b82f6',
+  revenueHN: '#f97316',
+  revenueTH: '#8b5cf6',
 };
 
 const DEPT_COLORS = ['#3b82f6', '#ef4444', '#10b981', '#f97316', '#8b5cf6', '#eab308', '#06b6d4', '#ec4899', '#6b7280'];
@@ -301,6 +305,87 @@ export default function NetworkImpactPage() {
                     <Line yAxisId="right" type="monotone" dataKey="lostCustomers" name="Lost Customers" stroke={COLORS.churn} strokeWidth={2} dot={{ r: 4 }} connectNulls />
                   </ComposedChart>
                 </ResponsiveContainer>
+              </CardContent>
+            </Card>
+
+            <Card className="border-green-200">
+              <CardHeader className="pb-2">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                    <DollarSign className="w-4 h-4 text-green-500" />
+                    Outage Incidents vs Monthly Revenue (MRR)
+                  </CardTitle>
+                  <div className="flex gap-2">
+                    <Badge variant="outline" className="text-xs bg-red-50 text-red-700">Incidents</Badge>
+                    <Badge variant="outline" className="text-xs bg-green-50 text-green-700">Revenue</Badge>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={350}>
+                  <ComposedChart data={correlation.monthlyCorrelation.filter((d: any) => d.totalMRR !== null)}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+                    <XAxis dataKey="month" tickFormatter={formatMonth} tick={{ fontSize: 10 }} angle={-45} textAnchor="end" height={50} />
+                    <YAxis yAxisId="left" tick={{ fontSize: 10 }} label={{ value: 'Incidents', angle: -90, position: 'insideLeft', style: { fontSize: 10 } }} />
+                    <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10 }} tickFormatter={(v: number) => `$${(v / 1000000).toFixed(1)}M`} label={{ value: 'MRR (USD)', angle: 90, position: 'insideRight', style: { fontSize: 10 } }} />
+                    <Tooltip
+                      formatter={(val: any, name: string) => {
+                        if (typeof val !== 'number' || val === null) return ['-', name];
+                        if (name.includes('Revenue') || name.includes('MRR')) return [`$${formatNumber(Math.round(val))}`, name];
+                        return [formatNumber(val), name];
+                      }}
+                      labelFormatter={formatMonth}
+                    />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Bar yAxisId="left" dataKey="incidents" name="Outage Incidents" fill={COLORS.incidents} opacity={0.5} />
+                    <Line yAxisId="right" type="monotone" dataKey="totalMRR" name="Total MRR (USD)" stroke={COLORS.revenue} strokeWidth={3} dot={{ r: 4 }} connectNulls />
+                  </ComposedChart>
+                </ResponsiveContainer>
+                <p className="text-xs text-gray-500 mt-2 italic">
+                  Shows relationship between network outage frequency and monthly recurring revenue. Revenue drops may follow high-outage months as customers churn.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-blue-200">
+              <CardHeader className="pb-2">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                    <DollarSign className="w-4 h-4 text-blue-500" />
+                    Revenue by Entity vs Downtime Hours
+                  </CardTitle>
+                  <div className="flex gap-2">
+                    <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700">Access Haiti</Badge>
+                    <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700">Hainet</Badge>
+                    <Badge variant="outline" className="text-xs bg-purple-50 text-purple-700">Tele Haiti</Badge>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={350}>
+                  <ComposedChart data={correlation.monthlyCorrelation.filter((d: any) => d.revenueAH !== null)}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+                    <XAxis dataKey="month" tickFormatter={formatMonth} tick={{ fontSize: 10 }} angle={-45} textAnchor="end" height={50} />
+                    <YAxis yAxisId="left" tick={{ fontSize: 10 }} tickFormatter={(v: number) => `$${(v / 1000000).toFixed(1)}M`} label={{ value: 'Revenue (USD)', angle: -90, position: 'insideLeft', style: { fontSize: 10 } }} />
+                    <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10 }} label={{ value: 'Downtime (hrs)', angle: 90, position: 'insideRight', style: { fontSize: 10 } }} />
+                    <Tooltip
+                      formatter={(val: any, name: string) => {
+                        if (typeof val !== 'number' || val === null) return ['-', name];
+                        if (name.includes('Downtime')) return [`${formatNumber(Math.round(val))} hrs`, name];
+                        return [`$${formatNumber(Math.round(val))}`, name];
+                      }}
+                      labelFormatter={formatMonth}
+                    />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Bar yAxisId="left" dataKey="revenueAH" name="Access Haiti" fill={COLORS.revenueAH} stackId="rev" opacity={0.8} />
+                    <Bar yAxisId="left" dataKey="revenueHN" name="Hainet" fill={COLORS.revenueHN} stackId="rev" opacity={0.8} />
+                    <Bar yAxisId="left" dataKey="revenueTH" name="Tele Haiti" fill={COLORS.revenueTH} stackId="rev" opacity={0.8} />
+                    <Line yAxisId="right" type="monotone" dataKey="downtimeHours" name="Downtime Hours" stroke={COLORS.downtime} strokeWidth={2} strokeDasharray="5 5" dot={{ r: 3 }} connectNulls />
+                  </ComposedChart>
+                </ResponsiveContainer>
+                <p className="text-xs text-gray-500 mt-2 italic">
+                  Stacked revenue by entity alongside total downtime hours. High downtime months tend to coincide with or precede revenue declines.
+                </p>
               </CardContent>
             </Card>
           </>

@@ -3727,6 +3727,54 @@ export class BigQueryService {
       throw error;
     }
   }
+  async getMonthlyRevenueForCorrelation(): Promise<Array<{ month: string; totalMRR: number; subscribers: number; ah: number; hn: number; th: number }>> {
+    this.initializeBigQuery();
+    try {
+      const query = `
+        WITH fx_rates AS (
+          SELECT 2020 as year, 95.0 as htg_per_usd UNION ALL
+          SELECT 2021, 100.0 UNION ALL
+          SELECT 2022, 115.0 UNION ALL
+          SELECT 2023, 125.0 UNION ALL
+          SELECT 2024, 131.0 UNION ALL
+          SELECT 2025, 131.0 UNION ALL
+          SELECT 2026, 131.0
+        )
+        SELECT 
+          FORMAT_DATE('%Y-%m', b.trans_date) as month,
+          SUM(CASE 
+            WHEN b.Brand = 'TH' THEN b.subscriptions / COALESCE(fx.htg_per_usd, 131.0)
+            ELSE b.subscriptions
+          END) as total_mrr,
+          COUNT(DISTINCT b.account_id) as subscribers,
+          SUM(CASE WHEN b.Brand = 'AH' THEN b.subscriptions ELSE 0 END) as ah_mrr,
+          SUM(CASE WHEN b.Brand = 'HN' THEN b.subscriptions ELSE 0 END) as hn_mrr,
+          SUM(CASE 
+            WHEN b.Brand = 'TH' THEN b.subscriptions / COALESCE(fx.htg_per_usd, 131.0)
+            ELSE 0
+          END) as th_mrr
+        FROM \`${this.projectId}.billing_data_dataset.billing_consolidated\` b
+        LEFT JOIN fx_rates fx ON EXTRACT(YEAR FROM b.trans_date) = fx.year
+        WHERE b.trans_date >= '2024-06-01'
+          AND b.status = 'Active'
+        GROUP BY month
+        ORDER BY month ASC
+      `;
+      console.log('Fetching monthly revenue for outage correlation...');
+      const [rows] = await this.bigquery!.query({ query });
+      return rows.map((r: any) => ({
+        month: r.month,
+        totalMRR: parseFloat(r.total_mrr) || 0,
+        subscribers: parseInt(r.subscribers) || 0,
+        ah: parseFloat(r.ah_mrr) || 0,
+        hn: parseFloat(r.hn_mrr) || 0,
+        th: parseFloat(r.th_mrr) || 0,
+      }));
+    } catch (error) {
+      console.error('Monthly revenue for correlation failed:', error);
+      return [];
+    }
+  }
 }
 
 export const bigQueryService = new BigQueryService();
