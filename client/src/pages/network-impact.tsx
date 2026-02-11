@@ -1,12 +1,14 @@
+import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Wifi, WifiOff, AlertTriangle, TrendingUp, TrendingDown,
-  Activity, MapPin, Clock, Zap, BarChart3, Target, DollarSign
+  Activity, MapPin, Clock, Zap, BarChart3, Target, DollarSign, Filter, X, Calendar
 } from "lucide-react";
 import { formatNumber } from "@/lib/utils";
 import {
@@ -42,28 +44,78 @@ function formatMonth(m: string) {
 }
 
 export default function NetworkImpactPage() {
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [department, setDepartment] = useState('');
+  const [city, setCity] = useState('');
+  const [site, setSite] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const { data: filterOptions } = useQuery<any>({
+    queryKey: ['/api/analytics/network/outage-filter-options'],
+  });
+
+  const filterParams = useMemo(() => {
+    const params = new URLSearchParams();
+    if (dateFrom) params.set('dateFrom', dateFrom);
+    if (dateTo) params.set('dateTo', dateTo);
+    if (department) params.set('department', department);
+    if (city) params.set('city', city);
+    if (site) params.set('site', site);
+    const qs = params.toString();
+    return qs ? `?${qs}` : '';
+  }, [dateFrom, dateTo, department, city, site]);
+
+  const hasActiveFilters = dateFrom || dateTo || department || city || site;
+  const activeFilterCount = [dateFrom, dateTo, department, city, site].filter(Boolean).length;
+
+  const filteredCities = useMemo(() => {
+    if (!filterOptions?.cities) return [];
+    return filterOptions.cities;
+  }, [filterOptions]);
+
+  const clearFilters = () => {
+    setDateFrom('');
+    setDateTo('');
+    setDepartment('');
+    setCity('');
+    setSite('');
+  };
+
+  const fetchWithFilters = async (url: string) => {
+    const res = await fetch(`${url}${filterParams}`);
+    if (!res.ok) throw new Error(`Failed to fetch ${url}`);
+    return res.json();
+  };
+
   const { data: summary, isLoading: loadingSummary } = useQuery<any>({
-    queryKey: ['/api/analytics/network/outage-summary'],
+    queryKey: ['/api/analytics/network/outage-summary', filterParams],
+    queryFn: () => fetchWithFilters('/api/analytics/network/outage-summary'),
   });
 
   const { data: monthlyOutages, isLoading: loadingMonthly } = useQuery<any[]>({
-    queryKey: ['/api/analytics/network/monthly-outages'],
+    queryKey: ['/api/analytics/network/monthly-outages', filterParams],
+    queryFn: () => fetchWithFilters('/api/analytics/network/monthly-outages'),
   });
 
   const { data: deptOutages, isLoading: loadingDept } = useQuery<any[]>({
-    queryKey: ['/api/analytics/network/department-outages'],
+    queryKey: ['/api/analytics/network/department-outages', filterParams],
+    queryFn: () => fetchWithFilters('/api/analytics/network/department-outages'),
   });
 
   const { data: topSites, isLoading: loadingTopSites } = useQuery<any[]>({
-    queryKey: ['/api/analytics/network/top-sites'],
+    queryKey: ['/api/analytics/network/top-sites', filterParams],
+    queryFn: () => fetchWithFilters('/api/analytics/network/top-sites'),
   });
 
   const { data: correlation, isLoading: loadingCorrelation } = useQuery<any>({
-    queryKey: ['/api/analytics/network/churn-correlation'],
+    queryKey: ['/api/analytics/network/churn-correlation', filterParams],
+    queryFn: () => fetchWithFilters('/api/analytics/network/churn-correlation'),
   });
 
   const { data: subRevenue, isLoading: loadingSubRevenue } = useQuery<any>({
-    queryKey: ['/api/analytics/network/subscriber-revenue'],
+    queryKey: ['/api/analytics/network/subscriber-revenue', filterParams],
+    queryFn: () => fetchWithFilters('/api/analytics/network/subscriber-revenue'),
   });
 
   const isLoading = loadingSummary || loadingMonthly || loadingDept || loadingTopSites || loadingCorrelation || loadingSubRevenue;
@@ -99,6 +151,133 @@ export default function NetworkImpactPage() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <Card className="border-gray-200">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between mb-3">
+              <button
+                onClick={() => setFiltersOpen(!filtersOpen)}
+                className="flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-gray-900"
+              >
+                <Filter className="w-4 h-4" />
+                Filters
+                {activeFilterCount > 0 && (
+                  <Badge variant="default" className="ml-1 text-[10px] px-1.5 py-0 h-5 bg-red-500">{activeFilterCount}</Badge>
+                )}
+              </button>
+              {hasActiveFilters && (
+                <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs text-gray-500 hover:text-red-600 h-7">
+                  <X className="w-3 h-3 mr-1" />
+                  Clear all
+                </Button>
+              )}
+            </div>
+
+            {filtersOpen && (
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                <div>
+                  <label className="text-[11px] font-medium text-gray-500 mb-1 block">Date From</label>
+                  <input
+                    type="date"
+                    value={dateFrom}
+                    onChange={e => setDateFrom(e.target.value)}
+                    min={filterOptions?.dateRange?.min}
+                    max={filterOptions?.dateRange?.max}
+                    className="w-full h-9 px-2 text-sm border border-gray-200 rounded-md focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-medium text-gray-500 mb-1 block">Date To</label>
+                  <input
+                    type="date"
+                    value={dateTo}
+                    onChange={e => setDateTo(e.target.value)}
+                    min={filterOptions?.dateRange?.min}
+                    max={filterOptions?.dateRange?.max}
+                    className="w-full h-9 px-2 text-sm border border-gray-200 rounded-md focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-medium text-gray-500 mb-1 block">Department</label>
+                  <Select value={department} onValueChange={v => { setDepartment(v === '__all__' ? '' : v); setCity(''); setSite(''); }}>
+                    <SelectTrigger className="h-9 text-sm">
+                      <SelectValue placeholder="All departments" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__all__">All departments</SelectItem>
+                      {filterOptions?.departments?.map((d: string) => (
+                        <SelectItem key={d} value={d}>{d}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-[11px] font-medium text-gray-500 mb-1 block">City</label>
+                  <Select value={city} onValueChange={v => { setCity(v === '__all__' ? '' : v); setSite(''); }}>
+                    <SelectTrigger className="h-9 text-sm">
+                      <SelectValue placeholder="All cities" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__all__">All cities</SelectItem>
+                      {filteredCities?.map((c: string) => (
+                        <SelectItem key={c} value={c}>{c}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-[11px] font-medium text-gray-500 mb-1 block">Site</label>
+                  <Select value={site} onValueChange={v => setSite(v === '__all__' ? '' : v)}>
+                    <SelectTrigger className="h-9 text-sm">
+                      <SelectValue placeholder="All sites" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__all__">All sites</SelectItem>
+                      {filterOptions?.sites?.map((s: string) => (
+                        <SelectItem key={s} value={s}>{s.replace(/_/g, ' ')}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
+
+            {hasActiveFilters && !filtersOpen && (
+              <div className="flex flex-wrap gap-2">
+                {dateFrom && (
+                  <Badge variant="outline" className="text-xs gap-1">
+                    <Calendar className="w-3 h-3" /> From: {dateFrom}
+                    <X className="w-3 h-3 cursor-pointer hover:text-red-500" onClick={() => setDateFrom('')} />
+                  </Badge>
+                )}
+                {dateTo && (
+                  <Badge variant="outline" className="text-xs gap-1">
+                    <Calendar className="w-3 h-3" /> To: {dateTo}
+                    <X className="w-3 h-3 cursor-pointer hover:text-red-500" onClick={() => setDateTo('')} />
+                  </Badge>
+                )}
+                {department && (
+                  <Badge variant="outline" className="text-xs gap-1">
+                    <MapPin className="w-3 h-3" /> {department}
+                    <X className="w-3 h-3 cursor-pointer hover:text-red-500" onClick={() => { setDepartment(''); setCity(''); setSite(''); }} />
+                  </Badge>
+                )}
+                {city && (
+                  <Badge variant="outline" className="text-xs gap-1">
+                    <MapPin className="w-3 h-3" /> {city}
+                    <X className="w-3 h-3 cursor-pointer hover:text-red-500" onClick={() => { setCity(''); setSite(''); }} />
+                  </Badge>
+                )}
+                {site && (
+                  <Badge variant="outline" className="text-xs gap-1">
+                    <Wifi className="w-3 h-3" /> {site.replace(/_/g, ' ')}
+                    <X className="w-3 h-3 cursor-pointer hover:text-red-500" onClick={() => setSite('')} />
+                  </Badge>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         {loadingSummary ? (
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
             {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-28" />)}

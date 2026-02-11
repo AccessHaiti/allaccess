@@ -25,6 +25,14 @@ interface OutageEvent {
   ville: string;
 }
 
+export interface OutageFilters {
+  dateFrom?: string;
+  dateTo?: string;
+  department?: string;
+  city?: string;
+  site?: string;
+}
+
 interface MonthlyOutageStats {
   month: string;
   totalIncidents: number;
@@ -133,6 +141,53 @@ export class OutageService {
     return map[dept] || dept;
   }
 
+  private applyFilters(outages: OutageEvent[], filters: OutageFilters): OutageEvent[] {
+    let result = outages;
+    if (filters.dateFrom) {
+      const from = new Date(filters.dateFrom);
+      result = result.filter(o => o.eventDate >= from);
+    }
+    if (filters.dateTo) {
+      const to = new Date(filters.dateTo);
+      to.setHours(23, 59, 59, 999);
+      result = result.filter(o => o.eventDate <= to);
+    }
+    if (filters.department) {
+      result = result.filter(o => o.department === filters.department);
+    }
+    if (filters.city) {
+      result = result.filter(o => o.ville === filters.city);
+    }
+    if (filters.site) {
+      result = result.filter(o => o.equipment === filters.site);
+    }
+    return result;
+  }
+
+  getFilterOptions() {
+    this.loadData();
+    const departments = new Set<string>();
+    const cities = new Set<string>();
+    const siteNames = new Set<string>();
+
+    for (const o of this.outages) {
+      if (o.department && o.department !== 'Inconnu') departments.add(o.department);
+      if (o.ville) cities.add(o.ville);
+      if (o.equipment) siteNames.add(o.equipment);
+    }
+
+    const dates = this.outages.map(o => o.eventDate).sort((a, b) => a.getTime() - b.getTime());
+    return {
+      departments: Array.from(departments).sort(),
+      cities: Array.from(cities).sort(),
+      sites: Array.from(siteNames).sort(),
+      dateRange: {
+        min: dates.length > 0 ? dates[0].toISOString().split('T')[0] : '',
+        max: dates.length > 0 ? dates[dates.length - 1].toISOString().split('T')[0] : '',
+      },
+    };
+  }
+
   loadData() {
     if (this.loaded) return;
     try {
@@ -224,11 +279,12 @@ export class OutageService {
     return result;
   }
 
-  getMonthlyOutageStats(): MonthlyOutageStats[] {
+  getMonthlyOutageStats(filters: OutageFilters = {}): MonthlyOutageStats[] {
     this.loadData();
+    const filtered = this.applyFilters(this.outages, filters);
     const monthly = new Map<string, { incidents: Set<string>; hours: number; sites: Set<string>; byType: Record<string, number> }>();
 
-    for (const o of this.outages) {
+    for (const o of filtered) {
       const month = `${o.eventDate.getFullYear()}-${String(o.eventDate.getMonth() + 1).padStart(2, '0')}`;
       if (!monthly.has(month)) {
         monthly.set(month, { incidents: new Set(), hours: 0, sites: new Set(), byType: {} });
@@ -252,8 +308,9 @@ export class OutageService {
       }));
   }
 
-  getDepartmentOutageStats(): DepartmentOutageStats[] {
+  getDepartmentOutageStats(filters: OutageFilters = {}): DepartmentOutageStats[] {
     this.loadData();
+    const filtered = this.applyFilters(this.outages, filters);
     const deptStats = new Map<string, { incidents: number; hours: number; sites: Set<string> }>();
     const deptSiteCounts = new Map<string, number>();
 
@@ -262,7 +319,7 @@ export class OutageService {
       deptSiteCounts.set(dept, (deptSiteCounts.get(dept) || 0) + 1);
     }
 
-    for (const o of this.outages) {
+    for (const o of filtered) {
       if (o.department === 'Inconnu') continue;
       if (!deptStats.has(o.department)) {
         deptStats.set(o.department, { incidents: 0, hours: 0, sites: new Set() });
@@ -285,11 +342,12 @@ export class OutageService {
       }));
   }
 
-  getMonthlyOutageByDepartment(): Array<{ month: string; department: string; incidents: number; downtimeHours: number }> {
+  getMonthlyOutageByDepartment(filters: OutageFilters = {}): Array<{ month: string; department: string; incidents: number; downtimeHours: number }> {
     this.loadData();
+    const filtered = this.applyFilters(this.outages, filters);
     const data = new Map<string, { incidents: Set<string>; hours: number }>();
 
-    for (const o of this.outages) {
+    for (const o of filtered) {
       if (o.department === 'Inconnu') continue;
       const month = `${o.eventDate.getFullYear()}-${String(o.eventDate.getMonth() + 1).padStart(2, '0')}`;
       const key = `${month}|${o.department}`;
@@ -314,19 +372,20 @@ export class OutageService {
       .sort((a, b) => a.month.localeCompare(b.month) || a.department.localeCompare(b.department));
   }
 
-  getOutageSummary() {
+  getOutageSummary(filters: OutageFilters = {}) {
     this.loadData();
-    const totalEvents = this.outages.length;
-    const totalHours = this.outages.reduce((sum, o) => sum + o.outageHours, 0);
-    const uniqueSites = new Set(this.outages.map(o => o.equipment)).size;
+    const filtered = this.applyFilters(this.outages, filters);
+    const totalEvents = filtered.length;
+    const totalHours = filtered.reduce((sum, o) => sum + o.outageHours, 0);
+    const uniqueSites = new Set(filtered.map(o => o.equipment)).size;
     const problemTypes = new Map<string, number>();
-    for (const o of this.outages) {
+    for (const o of filtered) {
       const pt = o.problemType || 'N/A';
       problemTypes.set(pt, (problemTypes.get(pt) || 0) + 1);
     }
     const dateRange = {
-      from: this.outages.length > 0 ? this.outages.reduce((min, o) => o.eventDate < min ? o.eventDate : min, this.outages[0].eventDate) : null,
-      to: this.outages.length > 0 ? this.outages.reduce((max, o) => o.eventDate > max ? o.eventDate : max, this.outages[0].eventDate) : null,
+      from: filtered.length > 0 ? filtered.reduce((min, o) => o.eventDate < min ? o.eventDate : min, filtered[0].eventDate) : null,
+      to: filtered.length > 0 ? filtered.reduce((max, o) => o.eventDate > max ? o.eventDate : max, filtered[0].eventDate) : null,
     };
 
     return {
@@ -345,11 +404,12 @@ export class OutageService {
     };
   }
 
-  getTopOutageSites(limit = 15): Array<{ site: string; department: string; ville: string; incidents: number; totalHours: number; avgHours: number }> {
+  getTopOutageSites(limit = 15, filters: OutageFilters = {}): Array<{ site: string; department: string; ville: string; incidents: number; totalHours: number; avgHours: number }> {
     this.loadData();
+    const filtered = this.applyFilters(this.outages, filters);
     const siteStats = new Map<string, { dept: string; ville: string; incidents: number; hours: number }>();
 
-    for (const o of this.outages) {
+    for (const o of filtered) {
       if (!siteStats.has(o.equipment)) {
         siteStats.set(o.equipment, { dept: o.department, ville: o.ville, incidents: 0, hours: 0 });
       }

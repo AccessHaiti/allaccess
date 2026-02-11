@@ -4,7 +4,7 @@ import { storage, switchToBigQuery } from "./storage";
 import { entitySchema, bigQueryAdminSchema, insertSavedQuerySchema } from "@shared/schema";
 import { bigQueryService } from "./bigquery-service";
 import { aiChatService } from "./ai-chat-service";
-import { OutageService } from "./outage-service";
+import { OutageService, OutageFilters } from "./outage-service";
 import { subscriberService } from "./subscriber-service";
 
 const outageService = new OutageService();
@@ -969,60 +969,86 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Network Outage & Churn Correlation APIs
   // ==========================================
 
-  app.get("/api/analytics/network/outage-summary", async (_req, res) => {
+  function extractOutageFilters(query: any): OutageFilters {
+    const filters: OutageFilters = {};
+    if (query.dateFrom) filters.dateFrom = String(query.dateFrom);
+    if (query.dateTo) filters.dateTo = String(query.dateTo);
+    if (query.department) filters.department = String(query.department);
+    if (query.city) filters.city = String(query.city);
+    if (query.site) filters.site = String(query.site);
+    return filters;
+  }
+
+  app.get("/api/analytics/network/outage-filter-options", async (_req, res) => {
     try {
       outageService.loadData();
-      res.json(outageService.getOutageSummary());
+      res.json(outageService.getFilterOptions());
+    } catch (error: any) {
+      console.error('Filter options error:', error);
+      res.status(500).json({ error: "Failed to fetch filter options" });
+    }
+  });
+
+  app.get("/api/analytics/network/outage-summary", async (req, res) => {
+    try {
+      outageService.loadData();
+      const filters = extractOutageFilters(req.query);
+      res.json(outageService.getOutageSummary(filters));
     } catch (error: any) {
       console.error('Outage summary error:', error);
       res.status(500).json({ error: "Failed to fetch outage summary" });
     }
   });
 
-  app.get("/api/analytics/network/monthly-outages", async (_req, res) => {
+  app.get("/api/analytics/network/monthly-outages", async (req, res) => {
     try {
       outageService.loadData();
-      res.json(outageService.getMonthlyOutageStats());
+      const filters = extractOutageFilters(req.query);
+      res.json(outageService.getMonthlyOutageStats(filters));
     } catch (error: any) {
       console.error('Monthly outages error:', error);
       res.status(500).json({ error: "Failed to fetch monthly outages" });
     }
   });
 
-  app.get("/api/analytics/network/department-outages", async (_req, res) => {
+  app.get("/api/analytics/network/department-outages", async (req, res) => {
     try {
       outageService.loadData();
-      res.json(outageService.getDepartmentOutageStats());
+      const filters = extractOutageFilters(req.query);
+      res.json(outageService.getDepartmentOutageStats(filters));
     } catch (error: any) {
       console.error('Department outages error:', error);
       res.status(500).json({ error: "Failed to fetch department outages" });
     }
   });
 
-  app.get("/api/analytics/network/top-sites", async (_req, res) => {
+  app.get("/api/analytics/network/top-sites", async (req, res) => {
     try {
       outageService.loadData();
-      res.json(outageService.getTopOutageSites(20));
+      const filters = extractOutageFilters(req.query);
+      res.json(outageService.getTopOutageSites(20, filters));
     } catch (error: any) {
       console.error('Top outage sites error:', error);
       res.status(500).json({ error: "Failed to fetch top outage sites" });
     }
   });
 
-  app.get("/api/analytics/network/outage-by-department", async (_req, res) => {
+  app.get("/api/analytics/network/outage-by-department", async (req, res) => {
     try {
       outageService.loadData();
-      res.json(outageService.getMonthlyOutageByDepartment());
+      const filters = extractOutageFilters(req.query);
+      res.json(outageService.getMonthlyOutageByDepartment(filters));
     } catch (error: any) {
       console.error('Outage by department error:', error);
       res.status(500).json({ error: "Failed to fetch outage by department" });
     }
   });
 
-  app.get("/api/analytics/network/churn-correlation", async (_req, res) => {
+  app.get("/api/analytics/network/churn-correlation", async (req, res) => {
     try {
       outageService.loadData();
-      const monthlyOutages = outageService.getMonthlyOutageStats();
+      const filters = extractOutageFilters(req.query);
+      const monthlyOutages = outageService.getMonthlyOutageStats(filters);
 
       const [prepaidChurn, monthlyRevenue] = await Promise.all([
         bigQueryService.getPrepaidChurn({}),
@@ -1064,7 +1090,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         };
       });
 
-      const deptOutages = outageService.getDepartmentOutageStats();
+      const deptOutages = outageService.getDepartmentOutageStats(filters);
 
       const departmentCorrelation = churnByDept.map((c: any) => {
         const deptOutage = deptOutages.find(d => d.department === c.department);
@@ -1092,15 +1118,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/network/subscriber-revenue", async (_req, res) => {
+  app.get("/api/analytics/network/subscriber-revenue", async (req, res) => {
     try {
       subscriberService.loadData();
       outageService.loadData();
+      const filters = extractOutageFilters(req.query);
 
       const summary = subscriberService.getSummary();
       const byDepartment = subscriberService.getRevenueByDepartment();
       const byEntity = subscriberService.getRevenueByEntity();
-      const deptOutages = outageService.getDepartmentOutageStats();
+      const deptOutages = outageService.getDepartmentOutageStats(filters);
 
       const departmentCorrelation = byDepartment.map(dept => {
         const outage = deptOutages.find(o => o.department === dept.department);
