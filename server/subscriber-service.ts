@@ -68,6 +68,8 @@ const COMPANY_MAP: Record<string, string> = {
   'TH': 'Tele Haiti',
 };
 
+const TH_HTG_TO_USD_RATE = 131;
+
 class SubscriberService {
   private records: SubscriberRecord[] = [];
   private loaded = false;
@@ -91,15 +93,20 @@ class SubscriberService {
     for (const row of rows) {
       const dept = (row['sub_state'] || '').trim();
       const normalizedDept = DEPT_NORMALIZE[dept] || DEPT_NORMALIZE[dept.toLowerCase()] || dept;
+      const company = row['COMPANY'] || '';
+      let planValue = parseFloat(row['plan_value'] || '0') || 0;
+      if (company === 'TH') {
+        planValue = planValue / TH_HTG_TO_USD_RATE;
+      }
 
       this.records.push({
         accountId: row['bs_account_id'] || '',
         city: row['sub_city'] || '',
         department: normalizedDept,
         serviceStatus: row['service_status'] || '',
-        planValue: parseFloat(row['plan_value'] || '0') || 0,
+        planValue,
         paymentType: row['payment_type'] || '',
-        company: row['COMPANY'] || '',
+        company,
         servicePlan: row['service_plan'] || '',
       });
     }
