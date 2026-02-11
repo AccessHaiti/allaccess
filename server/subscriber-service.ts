@@ -94,7 +94,7 @@ class SubscriberService {
       const dept = (row['sub_state'] || '').trim();
       const normalizedDept = DEPT_NORMALIZE[dept] || DEPT_NORMALIZE[dept.toLowerCase()] || dept;
       const company = row['COMPANY'] || '';
-      let planValue = parseFloat(row['plan_value'] || '0') || 0;
+      let planValue = parseFloat(row['sale_amount'] || '0') || 0;
       if (company === 'TH') {
         planValue = planValue / TH_HTG_TO_USD_RATE;
       }
