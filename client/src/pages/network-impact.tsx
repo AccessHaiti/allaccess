@@ -70,9 +70,34 @@ export default function NetworkImpactPage() {
   const activeFilterCount = [dateFrom, dateTo, department, city, site].filter(Boolean).length;
 
   const filteredCities = useMemo(() => {
-    if (!filterOptions?.cities) return [];
-    return filterOptions.cities;
-  }, [filterOptions]);
+    if (!filterOptions) return [];
+    if (department && filterOptions.citiesByDept?.[department]) {
+      return filterOptions.citiesByDept[department];
+    }
+    return filterOptions.cities || [];
+  }, [filterOptions, department]);
+
+  const filteredSites = useMemo(() => {
+    if (!filterOptions) return [];
+    if (city && filterOptions.sitesByCity?.[city]) {
+      return filterOptions.sitesByCity[city];
+    }
+    if (department && filterOptions.sitesByDept?.[department]) {
+      return filterOptions.sitesByDept[department];
+    }
+    return filterOptions.sites || [];
+  }, [filterOptions, department, city]);
+
+  const handleDepartmentChange = (val: string) => {
+    setDepartment(val);
+    setCity('');
+    setSite('');
+  };
+
+  const handleCityChange = (val: string) => {
+    setCity(val);
+    setSite('');
+  };
 
   const clearFilters = () => {
     setDateFrom('');
@@ -198,7 +223,7 @@ export default function NetworkImpactPage() {
                 </div>
                 <div>
                   <label className="text-[11px] font-medium text-gray-500 mb-1 block">Department</label>
-                  <Select value={department} onValueChange={v => { setDepartment(v === '__all__' ? '' : v); setCity(''); setSite(''); }}>
+                  <Select value={department} onValueChange={v => handleDepartmentChange(v === '__all__' ? '' : v)}>
                     <SelectTrigger className="h-9 text-sm">
                       <SelectValue placeholder="All departments" />
                     </SelectTrigger>
@@ -212,7 +237,7 @@ export default function NetworkImpactPage() {
                 </div>
                 <div>
                   <label className="text-[11px] font-medium text-gray-500 mb-1 block">City</label>
-                  <Select value={city} onValueChange={v => { setCity(v === '__all__' ? '' : v); setSite(''); }}>
+                  <Select value={city} onValueChange={v => handleCityChange(v === '__all__' ? '' : v)}>
                     <SelectTrigger className="h-9 text-sm">
                       <SelectValue placeholder="All cities" />
                     </SelectTrigger>
@@ -232,7 +257,7 @@ export default function NetworkImpactPage() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__all__">All sites</SelectItem>
-                      {filterOptions?.sites?.map((s: string) => (
+                      {filteredSites?.map((s: string) => (
                         <SelectItem key={s} value={s}>{s.replace(/_/g, ' ')}</SelectItem>
                       ))}
                     </SelectContent>

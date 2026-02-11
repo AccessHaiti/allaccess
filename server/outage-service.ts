@@ -167,20 +167,59 @@ export class OutageService {
   getFilterOptions() {
     this.loadData();
     const departments = new Set<string>();
-    const cities = new Set<string>();
-    const siteNames = new Set<string>();
+    const citiesByDept: Record<string, Set<string>> = {};
+    const sitesByDept: Record<string, Set<string>> = {};
+    const sitesByCity: Record<string, Set<string>> = {};
+
+    for (const s of this.sites) {
+      const dept = this.normalizeDepartment(s.department);
+      if (dept && dept !== 'Inconnu') {
+        departments.add(dept);
+        if (!citiesByDept[dept]) citiesByDept[dept] = new Set();
+        if (s.ville) citiesByDept[dept].add(s.ville);
+        if (!sitesByDept[dept]) sitesByDept[dept] = new Set();
+        if (s.site) sitesByDept[dept].add(s.site);
+        if (s.ville) {
+          if (!sitesByCity[s.ville]) sitesByCity[s.ville] = new Set();
+          if (s.site) sitesByCity[s.ville].add(s.site);
+        }
+      }
+    }
 
     for (const o of this.outages) {
       if (o.department && o.department !== 'Inconnu') departments.add(o.department);
-      if (o.ville) cities.add(o.ville);
-      if (o.equipment) siteNames.add(o.equipment);
+    }
+
+    const allCities = new Set<string>();
+    const allSites = new Set<string>();
+    for (const o of this.outages) {
+      if (o.ville) allCities.add(o.ville);
+      if (o.equipment) allSites.add(o.equipment);
+    }
+
+    const citiesByDeptResult: Record<string, string[]> = {};
+    for (const [dept, cities] of Object.entries(citiesByDept)) {
+      citiesByDeptResult[dept] = Array.from(cities).sort();
+    }
+
+    const sitesByDeptResult: Record<string, string[]> = {};
+    for (const [dept, sites] of Object.entries(sitesByDept)) {
+      sitesByDeptResult[dept] = Array.from(sites).sort();
+    }
+
+    const sitesByCityResult: Record<string, string[]> = {};
+    for (const [city, sites] of Object.entries(sitesByCity)) {
+      sitesByCityResult[city] = Array.from(sites).sort();
     }
 
     const dates = this.outages.map(o => o.eventDate).sort((a, b) => a.getTime() - b.getTime());
     return {
       departments: Array.from(departments).sort(),
-      cities: Array.from(cities).sort(),
-      sites: Array.from(siteNames).sort(),
+      cities: Array.from(allCities).sort(),
+      sites: Array.from(allSites).sort(),
+      citiesByDept: citiesByDeptResult,
+      sitesByDept: sitesByDeptResult,
+      sitesByCity: sitesByCityResult,
       dateRange: {
         min: dates.length > 0 ? dates[0].toISOString().split('T')[0] : '',
         max: dates.length > 0 ? dates[dates.length - 1].toISOString().split('T')[0] : '',
