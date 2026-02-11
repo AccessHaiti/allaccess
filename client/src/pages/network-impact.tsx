@@ -599,6 +599,7 @@ export default function NetworkImpactPage() {
                 <MapPin className="w-4 h-4 text-green-500" />
                 Department Correlation: Outages vs Churn Rate
               </CardTitle>
+              <p className="text-xs text-gray-500">Churn: last 6 months (90-day inactivity) | Outages: Aug 2024 – Feb 2026</p>
             </CardHeader>
             <CardContent>
               <div className="overflow-x-auto">
