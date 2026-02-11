@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   DollarSign, Users, Activity, AlertTriangle, TrendingUp, TrendingDown, 
-  BarChart3, Building, RefreshCw, MessageSquare, Target, FileSpreadsheet
+  BarChart3, Building, RefreshCw, MessageSquare, Target, FileSpreadsheet, WifiOff
 } from "lucide-react";
 import { formatNumber, formatCurrency } from "@/lib/utils";
 import { Link } from "wouter";
@@ -1079,6 +1079,13 @@ function Header({ onEntityChange, onRefresh }: { onEntityChange: (entity: string
               <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white" data-testid="button-kpi-tracker-ceo">
                 <Target className="w-4 h-4 mr-2" />
                 <span className="hidden sm:inline">KPI Tracker</span>
+              </Button>
+            </Link>
+
+            <Link href="/network-impact">
+              <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white">
+                <WifiOff className="w-4 h-4 mr-2" />
+                <span className="hidden sm:inline">Network</span>
               </Button>
             </Link>
 

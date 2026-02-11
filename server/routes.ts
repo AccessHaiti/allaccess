@@ -4,6 +4,9 @@ import { storage, switchToBigQuery } from "./storage";
 import { entitySchema, bigQueryAdminSchema, insertSavedQuerySchema } from "@shared/schema";
 import { bigQueryService } from "./bigquery-service";
 import { aiChatService } from "./ai-chat-service";
+import { OutageService } from "./outage-service";
+
+const outageService = new OutageService();
 import { db } from "./db";
 import { savedQueries } from "@shared/schema";
 import { eq } from "drizzle-orm";
@@ -813,6 +816,124 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ==========================================
+  // Network Outage & Churn Correlation APIs
+  // ==========================================
+
+  app.get("/api/analytics/network/outage-summary", async (_req, res) => {
+    try {
+      outageService.loadData();
+      res.json(outageService.getOutageSummary());
+    } catch (error: any) {
+      console.error('Outage summary error:', error);
+      res.status(500).json({ error: "Failed to fetch outage summary" });
+    }
+  });
+
+  app.get("/api/analytics/network/monthly-outages", async (_req, res) => {
+    try {
+      outageService.loadData();
+      res.json(outageService.getMonthlyOutageStats());
+    } catch (error: any) {
+      console.error('Monthly outages error:', error);
+      res.status(500).json({ error: "Failed to fetch monthly outages" });
+    }
+  });
+
+  app.get("/api/analytics/network/department-outages", async (_req, res) => {
+    try {
+      outageService.loadData();
+      res.json(outageService.getDepartmentOutageStats());
+    } catch (error: any) {
+      console.error('Department outages error:', error);
+      res.status(500).json({ error: "Failed to fetch department outages" });
+    }
+  });
+
+  app.get("/api/analytics/network/top-sites", async (_req, res) => {
+    try {
+      outageService.loadData();
+      res.json(outageService.getTopOutageSites(20));
+    } catch (error: any) {
+      console.error('Top outage sites error:', error);
+      res.status(500).json({ error: "Failed to fetch top outage sites" });
+    }
+  });
+
+  app.get("/api/analytics/network/outage-by-department", async (_req, res) => {
+    try {
+      outageService.loadData();
+      res.json(outageService.getMonthlyOutageByDepartment());
+    } catch (error: any) {
+      console.error('Outage by department error:', error);
+      res.status(500).json({ error: "Failed to fetch outage by department" });
+    }
+  });
+
+  app.get("/api/analytics/network/churn-correlation", async (_req, res) => {
+    try {
+      outageService.loadData();
+      const monthlyOutages = outageService.getMonthlyOutageStats();
+
+      const prepaidChurn = await bigQueryService.getPrepaidChurn({});
+      const monthlyChurnTrend = prepaidChurn.monthlyTrend || [];
+      const churnByDept = prepaidChurn.churnByDepartment || [];
+
+      const churnMap = new Map<string, { churnRate: number; churned: number; activeBase: number }>();
+      for (const c of monthlyChurnTrend) {
+        churnMap.set(c.month, { churnRate: c.churnRate, churned: c.churned, activeBase: c.activeBase });
+      }
+
+      const correlation = monthlyOutages.map(o => {
+        const churn = churnMap.get(o.month);
+        const churnLag1 = churnMap.get(getNextMonth(o.month));
+        const churnLag2 = churnMap.get(getNextMonth(getNextMonth(o.month)));
+        return {
+          month: o.month,
+          incidents: o.totalIncidents,
+          downtimeHours: o.totalDowntimeHours,
+          sitesAffected: o.uniqueSitesAffected,
+          churnRate: churn?.churnRate ?? null,
+          lostCustomers: churn?.churned ?? null,
+          activeBase: churn?.activeBase ?? null,
+          churnRateLag1: churnLag1?.churnRate ?? null,
+          churnRateLag2: churnLag2?.churnRate ?? null,
+        };
+      });
+
+      const deptOutages = outageService.getDepartmentOutageStats();
+
+      const departmentCorrelation = churnByDept.map((c: any) => {
+        const deptOutage = deptOutages.find(d => d.department === c.department);
+        return {
+          department: c.department,
+          churnRate: c.churnRate,
+          totalCustomers: c.totalCustomers,
+          churnedCustomers: c.churnedCustomers,
+          outageIncidents: deptOutage?.totalIncidents ?? 0,
+          outageHours: deptOutage?.totalDowntimeHours ?? 0,
+          outageAvgHours: deptOutage?.avgDurationHours ?? 0,
+        };
+      });
+
+      res.json({
+        monthlyCorrelation: correlation,
+        departmentCorrelation,
+        departmentOutages: deptOutages,
+        churnTrend: monthlyChurnTrend,
+      });
+    } catch (error: any) {
+      console.error('Churn correlation error:', error);
+      res.status(500).json({ error: "Failed to fetch churn correlation" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
+}
+
+function getNextMonth(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(y, m, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
