@@ -327,64 +327,122 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // CEO Dashboard Summary - uses Excel data as primary source of truth
+  // CEO Dashboard Summary - merges full subscriber database (revenue/subscribers) with Excel ARPU/churn data
   app.get("/api/analytics/ceo/summary", async (req, res) => {
     try {
-      // Use Excel data as the primary source of truth for CEO summary
+      const subSummary = subscriberService.getSummary();
+      const byEntity = subscriberService.getRevenueByEntity();
+      const byDepartment = subscriberService.getRevenueByDepartment();
+
+      let excelData: any = null;
       const arpuDataPath = './server/arpu-report-data.json';
-      if (!fs.existsSync(arpuDataPath)) {
-        return res.status(404).json({ error: "ARPU report data not found" });
+      if (fs.existsSync(arpuDataPath)) {
+        excelData = JSON.parse(fs.readFileSync(arpuDataPath, 'utf-8'));
       }
-      
-      const arpuData = JSON.parse(fs.readFileSync(arpuDataPath, 'utf-8'));
-      
-      // Build summary from Excel data
-      const accessHaiti = arpuData.entities.accessHaiti;
-      const hainet = arpuData.entities.hainet;
-      const teleHaiti = arpuData.entities.teleHaiti;
-      const htvTotal = arpuData.htvTotal;
-      
-      // Calculate average churn from entities
-      const avgChurn = (accessHaiti.churnRate + hainet.churnRate + teleHaiti.churnRate) / 3;
-      
+
+      const entityMap: Record<string, any> = {};
+      for (const e of byEntity) {
+        entityMap[e.entity] = e;
+      }
+      const ah = entityMap['Access Haiti'] || { activeAccounts: 0, totalAccounts: 0, activeMRR: 0, onHoldMRR: 0, churnedAccounts: 0 };
+      const hn = entityMap['Hainet'] || { activeAccounts: 0, totalAccounts: 0, activeMRR: 0, onHoldMRR: 0, churnedAccounts: 0 };
+      const th = entityMap['Tele Haiti'] || { activeAccounts: 0, totalAccounts: 0, activeMRR: 0, onHoldMRR: 0, churnedAccounts: 0 };
+
+      const excelChurn = {
+        ah: excelData?.entities?.accessHaiti?.churnRate ?? 0,
+        hn: excelData?.entities?.hainet?.churnRate ?? 0,
+        th: excelData?.entities?.teleHaiti?.churnRate ?? 0,
+      };
+      const avgChurn = (excelChurn.ah + excelChurn.hn + excelChurn.th) / 3;
+
+      const totalActive = subSummary.activeAccounts;
+      const totalMRR = subSummary.totalMRR;
+      const overallARPU = totalActive > 0 ? totalMRR / totalActive : 0;
+
+      const topRegions = byDepartment
+        .filter(d => d.department !== 'Diaspora/Other')
+        .slice(0, 10)
+        .map(d => ({
+          department: d.department,
+          mrr: d.activeMRR,
+          customers: d.activeAccounts,
+          atRiskMRR: d.atRiskMRR,
+        }));
+
+      const alerts: Array<{ severity: 'critical' | 'warning' | 'info'; message: string; entity?: string }> = [];
+      if (subSummary.atRiskMRR > 500000) {
+        alerts.push({ severity: 'critical', message: `$${(subSummary.atRiskMRR / 1000).toFixed(0)}K MRR at risk from on-hold accounts`, entity: 'HTV Group' });
+      }
+      if (excelChurn.ah > 5) {
+        alerts.push({ severity: 'warning', message: `Access Haiti: ${excelChurn.ah.toFixed(2)}% monthly churn rate`, entity: 'Access Haiti' });
+      }
+      if (excelChurn.th > 4) {
+        alerts.push({ severity: 'warning', message: `Tele Haiti: ${excelChurn.th.toFixed(2)}% monthly churn rate`, entity: 'Tele Haiti' });
+      }
+      for (const e of byEntity) {
+        if (e.onHoldMRR > 100000) {
+          alerts.push({ severity: 'warning', message: `${e.entity}: $${(e.onHoldMRR / 1000).toFixed(0)}K MRR on hold`, entity: e.entity });
+        }
+      }
+      const ouestData = byDepartment.find(d => d.department === 'Ouest');
+      if (ouestData) {
+        const ouestPct = totalMRR > 0 ? (ouestData.activeMRR / totalMRR) * 100 : 0;
+        if (ouestPct > 90) {
+          alerts.push({ severity: 'info', message: `Revenue concentration: Ouest represents ${ouestPct.toFixed(1)}% of total MRR`, entity: 'HTV Group' });
+        }
+      }
+
       const summary = {
-        totalMRR: htvTotal.totalRevenue,
-        mrrGrowth: 2.5, // Would need historical data to calculate
-        totalCustomers: htvTotal.totalSubs,
-        customerGrowth: 1.8, // Would need historical data to calculate
-        averageARPU: htvTotal.overallARPU,
+        totalMRR,
+        mrrGrowth: 0,
+        totalCustomers: totalActive,
+        customerGrowth: 0,
+        averageARPU: overallARPU,
         averageChurn: avgChurn,
+        atRiskMRR: subSummary.atRiskMRR,
+        onHoldAccounts: subSummary.onHoldAccounts,
+        cancelledAccounts: subSummary.cancelledAccounts,
+        totalAccounts: subSummary.totalAccounts,
         trends: [],
         customerTrends: [],
         entityPerformance: [
           {
             entity: "Access Haiti",
-            mrr: accessHaiti.totalRevenue,
-            mrrGrowth: 3.2,
-            customers: accessHaiti.totalSubs,
-            arpu: accessHaiti.overallARPU,
-            churn: accessHaiti.churnRate
+            mrr: ah.activeMRR,
+            mrrGrowth: 0,
+            customers: ah.activeAccounts,
+            totalAccounts: ah.totalAccounts,
+            arpu: ah.activeAccounts > 0 ? ah.activeMRR / ah.activeAccounts : 0,
+            churn: excelChurn.ah,
+            onHoldMRR: ah.onHoldMRR,
+            churnedAccounts: ah.churnedAccounts,
           },
           {
             entity: "Hainet",
-            mrr: hainet.totalRevenue,
-            mrrGrowth: 2.1,
-            customers: hainet.totalSubs,
-            arpu: hainet.overallARPU,
-            churn: hainet.churnRate
+            mrr: hn.activeMRR,
+            mrrGrowth: 0,
+            customers: hn.activeAccounts,
+            totalAccounts: hn.totalAccounts,
+            arpu: hn.activeAccounts > 0 ? hn.activeMRR / hn.activeAccounts : 0,
+            churn: excelChurn.hn,
+            onHoldMRR: hn.onHoldMRR,
+            churnedAccounts: hn.churnedAccounts,
           },
           {
             entity: "Tele Haiti",
-            mrr: teleHaiti.totalRevenue,
-            mrrGrowth: 1.5,
-            customers: teleHaiti.totalSubs,
-            arpu: teleHaiti.overallARPU,
-            churn: teleHaiti.churnRate
+            mrr: th.activeMRR,
+            mrrGrowth: 0,
+            customers: th.activeAccounts,
+            totalAccounts: th.totalAccounts,
+            arpu: th.activeAccounts > 0 ? th.activeMRR / th.activeAccounts : 0,
+            churn: excelChurn.th,
+            onHoldMRR: th.onHoldMRR,
+            churnedAccounts: th.churnedAccounts,
           }
         ],
-        topRegions: [],
-        alerts: [],
-        aiInsight: `Source: Excel Report December 2025. HTV Group: ${htvTotal.totalSubs.toLocaleString()} subscribers, $${htvTotal.totalRevenue.toLocaleString()} monthly revenue, $${htvTotal.overallARPU.toFixed(2)} ARPU.`
+        topRegions,
+        alerts,
+        aiInsight: `HTV Group: ${totalActive.toLocaleString()} active subscribers generating $${(totalMRR / 1000000).toFixed(2)}M monthly revenue ($${overallARPU.toFixed(2)} ARPU). $${(subSummary.atRiskMRR / 1000).toFixed(0)}K MRR at risk from ${subSummary.onHoldAccounts.toLocaleString()} on-hold accounts. Monthly churn: ${avgChurn.toFixed(2)}% avg.`
       };
       
       res.json(summary);

@@ -23,6 +23,10 @@ interface CEOSummary {
   customerGrowth: number;
   averageARPU: number;
   averageChurn: number;
+  atRiskMRR?: number;
+  onHoldAccounts?: number;
+  cancelledAccounts?: number;
+  totalAccounts?: number;
   trends: Array<{
     period: string;
     accessHaiti: number;
@@ -41,13 +45,17 @@ interface CEOSummary {
     mrr: number;
     mrrGrowth: number;
     customers: number;
+    totalAccounts?: number;
     arpu: number;
     churn: number;
+    onHoldMRR?: number;
+    churnedAccounts?: number;
   }>;
   topRegions: Array<{
     department: string;
     mrr: number;
     customers: number;
+    atRiskMRR?: number;
   }>;
   alerts: Array<{
     severity: "critical" | "warning" | "info";
@@ -204,9 +212,9 @@ export default function CEODashboard() {
               360° view of HTV Group performance • Last updated: {lastUpdated.toLocaleTimeString()}
             </p>
           </div>
-          <div className="flex items-center gap-2 mt-2 md:mt-0 bg-green-50 border border-green-200 rounded-lg px-3 py-2">
-            <FileSpreadsheet className="h-5 w-5 text-green-600" />
-            <span className="text-sm text-green-700 font-medium">Data Source: Excel Report December 2025</span>
+          <div className="flex items-center gap-2 mt-2 md:mt-0 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
+            <Users className="h-5 w-5 text-blue-600" />
+            <span className="text-sm text-blue-700 font-medium">Source: Subscriber Database ({formatNumber(summary.totalAccounts || 0)} accounts)</span>
           </div>
         </div>
 
@@ -224,57 +232,70 @@ export default function CEODashboard() {
           </Card>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
           <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
-            <CardContent className="p-6">
+            <CardContent className="p-5">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-blue-600">Total MRR</p>
-                  <p className="text-3xl font-bold text-blue-800">{formatCurrency(summary.totalMRR)}</p>
+                  <p className="text-2xl font-bold text-blue-800">{formatCurrency(summary.totalMRR)}</p>
                   <p className="text-xs text-blue-600 mt-1">Monthly Recurring Revenue</p>
                 </div>
-                <DollarSign className="h-12 w-12 text-blue-400" />
+                <DollarSign className="h-10 w-10 text-blue-400" />
               </div>
             </CardContent>
           </Card>
 
           <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
-            <CardContent className="p-6">
+            <CardContent className="p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-green-600">Total Subscribers</p>
-                  <p className="text-3xl font-bold text-green-800">{formatNumber(summary.totalCustomers)}</p>
-                  <p className="text-xs text-green-600 mt-1">Active Customers</p>
+                  <p className="text-sm font-medium text-green-600">Active Subscribers</p>
+                  <p className="text-2xl font-bold text-green-800">{formatNumber(summary.totalCustomers)}</p>
+                  <p className="text-xs text-green-600 mt-1">of {formatNumber(summary.totalAccounts || 0)} total accounts</p>
                 </div>
-                <Users className="h-12 w-12 text-green-400" />
+                <Users className="h-10 w-10 text-green-400" />
               </div>
             </CardContent>
           </Card>
 
           <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
-            <CardContent className="p-6">
+            <CardContent className="p-5">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-purple-600">Average ARPU</p>
-                  <p className="text-3xl font-bold text-purple-800">{formatCurrency(summary.averageARPU)}</p>
-                  <p className="text-xs text-purple-600 mt-1">Avg Revenue Per User</p>
+                  <p className="text-2xl font-bold text-purple-800">{formatCurrency(summary.averageARPU)}</p>
+                  <p className="text-xs text-purple-600 mt-1">Revenue Per Active User</p>
                 </div>
-                <Activity className="h-12 w-12 text-purple-400" />
+                <Activity className="h-10 w-10 text-purple-400" />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-gradient-to-br from-red-50 to-red-100 border-red-200">
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-red-600">At-Risk MRR</p>
+                  <p className="text-2xl font-bold text-red-700">{formatCurrency(summary.atRiskMRR || 0)}</p>
+                  <p className="text-xs text-red-600 mt-1">{formatNumber(summary.onHoldAccounts || 0)} on-hold accounts</p>
+                </div>
+                <AlertTriangle className="h-10 w-10 text-red-400" />
               </div>
             </CardContent>
           </Card>
 
           <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200">
-            <CardContent className="p-6">
+            <CardContent className="p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-orange-600">Average Churn</p>
-                  <p className={`text-3xl font-bold ${summary.averageChurn > 5 ? "text-red-600" : "text-orange-800"}`}>
+                  <p className="text-sm font-medium text-orange-600">Avg Monthly Churn</p>
+                  <p className={`text-2xl font-bold ${summary.averageChurn > 5 ? "text-red-600" : "text-orange-800"}`}>
                     {summary.averageChurn.toFixed(2)}%
                   </p>
-                  <p className="text-xs text-orange-600 mt-1">Monthly Churn Rate</p>
+                  <p className="text-xs text-orange-600 mt-1">Dec 2025 avg across entities</p>
                 </div>
-                <AlertTriangle className="h-12 w-12 text-orange-400" />
+                <TrendingDown className="h-10 w-10 text-orange-400" />
               </div>
             </CardContent>
           </Card>
@@ -284,7 +305,7 @@ export default function CEODashboard() {
           <>
             <h2 className="text-2xl font-bold mb-4 text-gray-800 flex items-center gap-2">
               <FileSpreadsheet className="h-6 w-6 text-green-600" />
-              ARPU Report - December 2025 (Excel Data)
+              ARPU Report - December 2025
             </h2>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
@@ -563,40 +584,128 @@ export default function CEODashboard() {
           </>
         )}
 
-        <h2 className="text-2xl font-bold mb-4 text-gray-800">Entity Performance (Excel Data)</h2>
+        {summary.alerts && summary.alerts.length > 0 && (
+          <div className="grid grid-cols-1 gap-3 mb-6">
+            {summary.alerts.map((alert, idx) => (
+              <Card key={idx} className={`border-l-4 ${
+                alert.severity === 'critical' ? 'border-l-red-500 bg-red-50' :
+                alert.severity === 'warning' ? 'border-l-orange-500 bg-orange-50' :
+                'border-l-blue-500 bg-blue-50'
+              }`}>
+                <CardContent className="p-4 flex items-center gap-3">
+                  <AlertTriangle className={`h-5 w-5 flex-shrink-0 ${
+                    alert.severity === 'critical' ? 'text-red-600' :
+                    alert.severity === 'warning' ? 'text-orange-600' : 'text-blue-600'
+                  }`} />
+                  <div>
+                    <span className={`text-sm font-medium ${
+                      alert.severity === 'critical' ? 'text-red-800' :
+                      alert.severity === 'warning' ? 'text-orange-800' : 'text-blue-800'
+                    }`}>{alert.message}</span>
+                    {alert.entity && <span className="text-xs text-gray-500 ml-2">({alert.entity})</span>}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+
+        <h2 className="text-2xl font-bold mb-4 text-gray-800">Entity Performance</h2>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-          {summary.entityPerformance.map((entity) => (
-            <Card key={entity.entity} className="hover:shadow-lg transition-shadow">
-              <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2">
-                  <Building className="h-5 w-5" />
-                  {entity.entity}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <p className="text-sm text-muted-foreground">MRR</p>
-                  <p className="text-2xl font-bold text-blue-600">{formatCurrency(entity.mrr)}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Subscribers</p>
-                  <p className="text-xl font-bold">{formatNumber(entity.customers)}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">ARPU</p>
-                  <p className="text-xl font-bold">{formatCurrency(entity.arpu)}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Churn Rate</p>
-                  <p className={`text-xl font-bold ${entity.churn > 5 ? "text-red-600" : "text-green-600"}`}>
-                    {entity.churn.toFixed(2)}%
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+          {summary.entityPerformance.map((entity) => {
+            const mrrColor = entity.entity === 'Access Haiti' ? 'text-blue-600' : entity.entity === 'Hainet' ? 'text-green-600' : 'text-purple-600';
+            return (
+              <Card key={entity.entity} className="hover:shadow-lg transition-shadow">
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2">
+                    <Building className="h-5 w-5" />
+                    {entity.entity}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex justify-between items-baseline">
+                    <p className="text-sm text-muted-foreground">Active MRR</p>
+                    <p className={`text-xl font-bold ${mrrColor}`}>{formatCurrency(entity.mrr)}</p>
+                  </div>
+                  <div className="flex justify-between items-baseline">
+                    <p className="text-sm text-muted-foreground">Active Subscribers</p>
+                    <p className="text-lg font-bold">{formatNumber(entity.customers)}</p>
+                  </div>
+                  <div className="flex justify-between items-baseline text-xs text-gray-500">
+                    <span>Total accounts: {formatNumber(entity.totalAccounts || 0)}</span>
+                    <span>Cancelled: {formatNumber(entity.churnedAccounts || 0)}</span>
+                  </div>
+                  <div className="flex justify-between items-baseline">
+                    <p className="text-sm text-muted-foreground">ARPU</p>
+                    <p className="text-lg font-bold">{formatCurrency(entity.arpu)}</p>
+                  </div>
+                  {(entity.onHoldMRR || 0) > 0 && (
+                    <div className="flex justify-between items-baseline">
+                      <p className="text-sm text-red-500">On-Hold MRR</p>
+                      <p className="text-lg font-bold text-red-600">{formatCurrency(entity.onHoldMRR || 0)}</p>
+                    </div>
+                  )}
+                  <div className="flex justify-between items-baseline">
+                    <p className="text-sm text-muted-foreground">Monthly Churn</p>
+                    <p className={`text-lg font-bold ${entity.churn > 5 ? "text-red-600" : entity.churn > 3 ? "text-orange-600" : "text-green-600"}`}>
+                      {entity.churn.toFixed(2)}%
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
+
+        {summary.topRegions && summary.topRegions.length > 0 && (
+          <Card className="mb-6">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base flex items-center gap-2">
+                <BarChart3 className="h-5 w-5 text-indigo-600" />
+                Revenue by Department
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="h-[300px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={summary.topRegions} layout="vertical">
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                      <XAxis type="number" tickFormatter={formatChartCurrency} tick={{ fontSize: 10 }} />
+                      <YAxis type="category" dataKey="department" tick={{ fontSize: 11 }} width={90} />
+                      <Tooltip formatter={(value: number) => formatCurrency(value)} />
+                      <Bar dataKey="mrr" name="Active MRR" fill="#3b82f6" radius={[0, 4, 4, 0]} />
+                      <Bar dataKey="atRiskMRR" name="At-Risk MRR" fill="#ef4444" radius={[0, 4, 4, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b text-left text-gray-500 text-xs">
+                        <th className="pb-2 pr-3">Department</th>
+                        <th className="pb-2 pr-3 text-right">Active MRR</th>
+                        <th className="pb-2 pr-3 text-right">At-Risk</th>
+                        <th className="pb-2 text-right">Subscribers</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {summary.topRegions.map((region) => (
+                        <tr key={region.department} className="border-b border-gray-50 hover:bg-gray-50">
+                          <td className="py-2 pr-3 font-medium">{region.department}</td>
+                          <td className="py-2 pr-3 text-right text-blue-600 font-medium">{formatCurrency(region.mrr)}</td>
+                          <td className="py-2 pr-3 text-right text-red-500">{formatCurrency(region.atRiskMRR || 0)}</td>
+                          <td className="py-2 text-right">{formatNumber(region.customers)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         <h2 className="text-2xl font-bold mb-4 text-gray-800 flex items-center gap-2 mt-8">
           <BarChart3 className="h-6 w-6 text-indigo-600" />
