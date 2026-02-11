@@ -560,6 +560,90 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // BigQuery vs Excel comparison endpoint
+  app.get('/api/bigquery/compare-excel', async (req, res) => {
+    try {
+      // Query BQ billing_consolidated for Feb 2026
+      const bqQuery = `
+        WITH fx_rates AS (
+          SELECT 2020 as year, 95.0 as htg_per_usd UNION ALL
+          SELECT 2021, 100.0 UNION ALL
+          SELECT 2022, 115.0 UNION ALL
+          SELECT 2023, 125.0 UNION ALL
+          SELECT 2024, 131.0 UNION ALL
+          SELECT 2025, 131.0 UNION ALL
+          SELECT 2026, 131.0
+        )
+        SELECT 
+          b.Brand,
+          FORMAT_DATE('%Y-%m', b.trans_date) as period,
+          SUM(b.subscriptions) as raw_subscriptions,
+          SUM(CASE 
+            WHEN b.Brand = 'TH' THEN b.subscriptions / COALESCE(fx.htg_per_usd, 131.0)
+            ELSE b.subscriptions
+          END) as mrr_usd,
+          COUNT(DISTINCT b.account_id) as subscribers,
+          SUM(b.total_revenue) as total_revenue_col
+        FROM \`looker-studio-htv.billing_data_dataset.billing_consolidated\` b
+        LEFT JOIN fx_rates fx ON EXTRACT(YEAR FROM b.trans_date) = fx.year
+        WHERE FORMAT_DATE('%Y-%m', b.trans_date) IN ('2026-02', '2026-01', '2025-12')
+          AND b.status = 'Active'
+        GROUP BY b.Brand, FORMAT_DATE('%Y-%m', b.trans_date)
+        ORDER BY period DESC, b.Brand
+      `;
+      
+      // Also query revenue_summary from htv_analytics
+      const revSummaryQuery = `
+        SELECT 
+          entity,
+          FORMAT_DATE('%Y-%m', date) as period,
+          gross_revenue,
+          net_revenue,
+          total_subs,
+          gross_arpu,
+          net_arpu
+        FROM \`looker-studio-htv.htv_analytics.revenue_summary\`
+        WHERE date >= '2025-12-01'
+        ORDER BY date DESC, entity
+      `;
+
+      const [billingRows] = await bigQueryService.runRawQuery(bqQuery);
+      
+      let revSummaryRows: any[] = [];
+      try {
+        const [rows] = await bigQueryService.runRawQuery(revSummaryQuery);
+        revSummaryRows = rows;
+      } catch (e) {
+        revSummaryRows = [{ error: 'revenue_summary table not accessible' }];
+      }
+
+      // Excel reference values (Feb 2026)
+      const excelReference = {
+        period: '2026-02',
+        accessHaiti: 525986.19,
+        hainet: 178665.70,
+        teleHaiti: 36958.99,
+        total: 741610.88,
+        source: 'HTV_Subscriber_ARPU_Report_February_2026.xlsx'
+      };
+
+      res.json({
+        excelReference,
+        billingConsolidated: billingRows,
+        revenueSummary: revSummaryRows,
+        comparison: billingRows.filter((r: any) => r.period === '2026-02').map((r: any) => ({
+          brand: r.Brand,
+          bqMRR: parseFloat(r.mrr_usd),
+          excelMRR: r.Brand === 'AH' ? excelReference.accessHaiti : r.Brand === 'HN' ? excelReference.hainet : excelReference.teleHaiti,
+          difference: parseFloat(r.mrr_usd) - (r.Brand === 'AH' ? excelReference.accessHaiti : r.Brand === 'HN' ? excelReference.hainet : excelReference.teleHaiti),
+          matchPercent: ((parseFloat(r.mrr_usd) / (r.Brand === 'AH' ? excelReference.accessHaiti : r.Brand === 'HN' ? excelReference.hainet : excelReference.teleHaiti)) * 100).toFixed(1)
+        }))
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // List BigQuery datasets
   app.get('/api/bigquery/datasets', requireBigQueryAuth, async (req, res) => {
     try {

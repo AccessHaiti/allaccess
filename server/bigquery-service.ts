@@ -799,6 +799,11 @@ export class BigQueryService {
     }
   }
 
+  async runRawQuery(query: string) {
+    this.initializeBigQuery();
+    return this.bigquery!.query({ query });
+  }
+
   async testConnection() {
     try {
       this.initializeBigQuery();
