@@ -2943,246 +2943,94 @@ export class BigQueryService {
   // CEO Historical Analysis - Complete business analysis 2020-2025
   // Generate synthetic historical data based on current Excel data
   async getCEOHistoricalAnalysis() {
-    return this.getCEOHistoricalAnalysisBigQuery();
-  }
-
-  async getCEOHistoricalAnalysisBigQuery() {
-    this.initializeBigQuery();
-
     try {
-      // 1. Monthly Subscriber Trends from subscriber_weekly (2020-2025)
-      const subscriberQuery = `
-        SELECT 
-          FORMAT_DATE('%Y-%m', date) as period,
-          SUM(subs_end) as subscribers
-        FROM \`${this.projectId}.htv_analytics.subscriber_weekly\`
-        WHERE EXTRACT(YEAR FROM date) >= 2020
-        GROUP BY period
-        ORDER BY period
-      `;
+      const fs = await import('fs');
+      const path = await import('path');
+      const dataPath = path.join(process.cwd(), 'server', 'htv-arpu-report.json');
+      const rawData = JSON.parse(fs.readFileSync(dataPath, 'utf-8'));
 
-      // 2. Monthly Revenue Trends from revenue_summary (2024-11 to present)
-      const revenueQuery = `
-        SELECT 
-          FORMAT_DATE('%Y-%m', date) as period,
-          SUM(gross_revenue) as revenue
-        FROM \`${this.projectId}.htv_analytics.revenue_summary\`
-        GROUP BY period
-        ORDER BY period
-      `;
+      console.log(`Loading CEO Historical Analysis from HTV ARPU Report (${rawData.length} months)...`);
 
-      // 3. ARPU from revenue_summary (overall gross_arpu per month)
-      const arpuQuery = `
-        SELECT 
-          FORMAT_DATE('%Y-%m', date) as period,
-          AVG(gross_arpu) as overall_arpu,
-          SUM(gross_revenue) as total_revenue,
-          SUM(total_subs) as total_subs
-        FROM \`${this.projectId}.htv_analytics.revenue_summary\`
-        GROUP BY period
-        ORDER BY period
-      `;
+      const subscriberTrends = rawData
+        .filter((r: any) => r.htv_total_subs != null)
+        .map((r: any) => ({
+          period: r.period,
+          subscribers: Math.round(r.htv_total_subs)
+        }));
 
-      // 4. ARPU by service type from subscriber_weekly (service_type: Internet, TV, VoIP)
-      const arpuByServiceQuery = `
-        SELECT 
-          FORMAT_DATE('%Y-%m', date) as period,
-          service_type,
-          AVG(arpu) as arpu
-        FROM \`${this.projectId}.htv_analytics.subscriber_weekly\`
-        WHERE EXTRACT(YEAR FROM date) >= 2020
-          AND service_type IN ('Internet', 'TV', 'VoIP')
-          AND arpu IS NOT NULL
-          AND arpu > 0
-        GROUP BY period, service_type
-        ORDER BY period, service_type
-      `;
+      const peakEntry = subscriberTrends.reduce((max: any, curr: any) => curr.subscribers > max.subscribers ? curr : max, subscriberTrends[0]);
 
-      // 5. Annual data from subscriber_weekly for subscriber changes
-      const annualSubsQuery = `
-        WITH monthly AS (
-          SELECT 
-            EXTRACT(YEAR FROM date) as year,
-            EXTRACT(MONTH FROM date) as month,
-            SUM(subs_end) as total_subs
-          FROM \`${this.projectId}.htv_analytics.subscriber_weekly\`
-          WHERE EXTRACT(YEAR FROM date) >= 2020
-          GROUP BY year, month
-        ),
-        year_boundaries AS (
-          SELECT 
-            year,
-            FIRST_VALUE(total_subs) OVER (PARTITION BY year ORDER BY month ASC) as jan_subs,
-            FIRST_VALUE(total_subs) OVER (PARTITION BY year ORDER BY month DESC) as dec_subs
-          FROM monthly
-        )
-        SELECT DISTINCT year, dec_subs - jan_subs as net_change
-        FROM year_boundaries
-        ORDER BY year
-      `;
+      const revenueTrends = rawData
+        .filter((r: any) => r.htv_total_revenue != null)
+        .map((r: any) => ({
+          period: r.period,
+          revenue: Math.round(r.htv_total_revenue * 100) / 100
+        }));
 
-      // 6. Annual Revenue from revenue_summary
-      const annualRevenueQuery = `
-        SELECT 
-          EXTRACT(YEAR FROM date) as year,
-          SUM(gross_revenue) as revenue,
-          COUNT(DISTINCT FORMAT_DATE('%Y-%m', date)) as months_count
-        FROM \`${this.projectId}.htv_analytics.revenue_summary\`
-        GROUP BY year
-        ORDER BY year
-      `;
+      const arpuTrends = rawData
+        .filter((r: any) => r.htv_overall_arpu != null)
+        .map((r: any) => ({
+          period: r.period,
+          overall: r.htv_overall_arpu || 0,
+          internet: r.htv_internet_arpu || 0,
+          tv: r.htv_tv_arpu || 0,
+          voip: r.htv_voip_arpu || 0
+        }));
 
-      // 7. Quarterly Revenue Heatmap from revenue_summary
-      const quarterlyRevenueQuery = `
-        SELECT 
-          EXTRACT(YEAR FROM date) as year,
-          EXTRACT(QUARTER FROM date) as quarter,
-          SUM(gross_revenue) as revenue
-        FROM \`${this.projectId}.htv_analytics.revenue_summary\`
-        GROUP BY year, quarter
-        ORDER BY year, quarter
-      `;
+      const churnTrends = rawData
+        .filter((r: any) => r.htv_total_churn != null)
+        .map((r: any) => ({
+          period: r.period,
+          churnRate: Math.round((r.htv_total_churn || 0) * 10000) / 100
+        }));
 
-      // 8. Churn calculation from subscriber_weekly using month-over-month changes + installs
-      const churnQuery = `
-        WITH monthly AS (
-          SELECT 
-            FORMAT_DATE('%Y-%m', date) as period,
-            SUM(subs_end) as subscribers,
-            SUM(installs) as installs
-          FROM \`${this.projectId}.htv_analytics.subscriber_weekly\`
-          WHERE EXTRACT(YEAR FROM date) >= 2020
-          GROUP BY period
-          ORDER BY period
-        ),
-        with_prev AS (
-          SELECT 
-            period,
-            subscribers,
-            installs,
-            LAG(subscribers) OVER (ORDER BY period) as prev_subs
-          FROM monthly
-        )
-        SELECT 
-          period,
-          CASE 
-            WHEN prev_subs > 0 AND (prev_subs + installs - subscribers) > 0
-            THEN ROUND((prev_subs + installs - subscribers) / prev_subs * 100, 2)
-            ELSE 0
-          END as churn_rate
-        FROM with_prev
-        WHERE prev_subs IS NOT NULL
-        ORDER BY period
-      `;
-
-      console.log('Fetching CEO Historical Analysis from BigQuery (subscriber_weekly + revenue_summary)...');
-
-      const [
-        [subscriberRows],
-        [revenueRows],
-        [arpuRows],
-        [arpuServiceRows],
-        [annualSubsRows],
-        [annualRevenueRows],
-        [quarterlyRows],
-        [churnRows]
-      ] = await Promise.all([
-        this.bigquery!.query({ query: subscriberQuery }),
-        this.bigquery!.query({ query: revenueQuery }),
-        this.bigquery!.query({ query: arpuQuery }),
-        this.bigquery!.query({ query: arpuByServiceQuery }),
-        this.bigquery!.query({ query: annualSubsQuery }),
-        this.bigquery!.query({ query: annualRevenueQuery }),
-        this.bigquery!.query({ query: quarterlyRevenueQuery }),
-        this.bigquery!.query({ query: churnQuery })
-      ]);
-
-      const subscriberTrends = subscriberRows.map((row: any) => ({
-        period: row.period,
-        subscribers: Math.round(parseFloat(row.subscribers) || 0)
-      }));
-
-      const peakSubs = subscriberTrends.length > 0 ? Math.max(...subscriberTrends.map((t: any) => t.subscribers)) : 0;
-      const peakPeriod = subscriberTrends.find((t: any) => t.subscribers === peakSubs)?.period || '';
-
-      const revenueTrends = revenueRows.map((row: any) => ({
-        period: row.period,
-        revenue: parseFloat(row.revenue) || 0
-      }));
-
-      // Build ARPU trends: combine overall from revenue_summary with service breakdown from subscriber_weekly
-      const arpuByPeriod: Record<string, any> = {};
-      
-      // First populate service-level ARPU from subscriber_weekly
-      arpuServiceRows.forEach((row: any) => {
-        const period = row.period;
-        if (!arpuByPeriod[period]) {
-          arpuByPeriod[period] = { period, overall: 0, internet: 0, tv: 0, voip: 0 };
-        }
-        const arpu = parseFloat(row.arpu) || 0;
-        if (row.service_type === 'Internet') arpuByPeriod[period].internet = Math.round(arpu * 100) / 100;
-        else if (row.service_type === 'TV') arpuByPeriod[period].tv = Math.round(arpu * 100) / 100;
-        else if (row.service_type === 'VoIP') arpuByPeriod[period].voip = Math.round(arpu * 100) / 100;
+      const yearlyData: Record<number, { months: Array<{period: string; subs: number; revenue: number}> }> = {};
+      rawData.forEach((r: any) => {
+        const year = parseInt(r.period.substring(0, 4));
+        if (!yearlyData[year]) yearlyData[year] = { months: [] };
+        yearlyData[year].months.push({
+          period: r.period,
+          subs: r.htv_total_subs || 0,
+          revenue: r.htv_total_revenue || 0
+        });
       });
 
-      // Override overall ARPU from revenue_summary where available (more accurate)
-      arpuRows.forEach((row: any) => {
-        const period = row.period;
-        if (!arpuByPeriod[period]) {
-          arpuByPeriod[period] = { period, overall: 0, internet: 0, tv: 0, voip: 0 };
-        }
-        const totalSubs = parseFloat(row.total_subs) || 1;
-        const totalRevenue = parseFloat(row.total_revenue) || 0;
-        arpuByPeriod[period].overall = Math.round((totalRevenue / totalSubs) * 100) / 100;
-      });
+      const annualSubsChange = Object.entries(yearlyData).map(([year, data]) => {
+        const sorted = data.months.sort((a, b) => a.period.localeCompare(b.period));
+        const startSubs = sorted[0].subs;
+        const endSubs = sorted[sorted.length - 1].subs;
+        return { year: parseInt(year), netChange: Math.round(endSubs - startSubs) };
+      }).sort((a, b) => a.year - b.year);
 
-      // For periods without revenue_summary, calculate overall from service averages
-      const arpuTrends = Object.values(arpuByPeriod)
-        .map((p: any) => ({
-          ...p,
-          overall: p.overall > 0 ? p.overall : 
-            ((p.internet || 0) + (p.tv || 0) + (p.voip || 0)) / 
-            ((p.internet > 0 ? 1 : 0) + (p.tv > 0 ? 1 : 0) + (p.voip > 0 ? 1 : 0) || 1)
-        }))
-        .sort((a: any, b: any) => a.period.localeCompare(b.period));
-
-      const churnTrends = churnRows.map((row: any) => ({
-        period: row.period,
-        churnRate: parseFloat(row.churn_rate) || 0
-      }));
-
-      const annualRevenue = annualRevenueRows.map((row: any) => ({
-        year: parseInt(row.year),
-        revenue: parseFloat(row.revenue) || 0,
-        monthsCount: parseInt(row.months_count) || 0
-      }));
-
-      const annualSubsChange = annualSubsRows.map((row: any) => ({
-        year: parseInt(row.year),
-        netChange: parseInt(row.net_change) || 0
-      }));
+      const annualRevenue = Object.entries(yearlyData).map(([year, data]) => ({
+        year: parseInt(year),
+        revenue: Math.round(data.months.reduce((sum, m) => sum + m.revenue, 0) * 100) / 100,
+        monthsCount: data.months.filter(m => m.revenue > 0).length
+      })).sort((a, b) => a.year - b.year);
 
       const quarterlyHeatmap: Record<number, Record<number, number>> = {};
-      quarterlyRows.forEach((row: any) => {
-        const year = parseInt(row.year);
-        const quarter = parseInt(row.quarter);
+      rawData.forEach((r: any) => {
+        if (r.htv_total_revenue == null) return;
+        const year = parseInt(r.period.substring(0, 4));
+        const month = parseInt(r.period.substring(5, 7));
+        const quarter = Math.ceil(month / 3);
         if (!quarterlyHeatmap[year]) quarterlyHeatmap[year] = {};
-        quarterlyHeatmap[year][quarter] = parseFloat(row.revenue) || 0;
+        quarterlyHeatmap[year][quarter] = (quarterlyHeatmap[year][quarter] || 0) + r.htv_total_revenue;
       });
 
       const heatmapData = Object.entries(quarterlyHeatmap).map(([year, quarters]) => ({
         year: parseInt(year),
-        Q1: quarters[1] || 0,
-        Q2: quarters[2] || 0,
-        Q3: quarters[3] || 0,
-        Q4: quarters[4] || 0
-      }));
+        Q1: Math.round((quarters[1] || 0) * 100) / 100,
+        Q2: Math.round((quarters[2] || 0) * 100) / 100,
+        Q3: Math.round((quarters[3] || 0) * 100) / 100,
+        Q4: Math.round((quarters[4] || 0) * 100) / 100
+      })).sort((a, b) => a.year - b.year);
 
-      console.log(`CEO Historical: ${subscriberTrends.length} subscriber months, ${revenueTrends.length} revenue months, ${arpuTrends.length} ARPU months`);
+      console.log(`CEO Historical: ${subscriberTrends.length} subscriber months, ${revenueTrends.length} revenue months, ${arpuTrends.length} ARPU months, ${churnTrends.length} churn months`);
 
       return {
         subscriberTrends,
-        peakSubscribers: { count: peakSubs, period: peakPeriod },
+        peakSubscribers: { count: peakEntry?.subscribers || 0, period: peakEntry?.period || '' },
         revenueTrends,
         arpuTrends,
         churnTrends,
@@ -3191,7 +3039,7 @@ export class BigQueryService {
         quarterlyHeatmap: heatmapData
       };
     } catch (error) {
-      console.error('CEO Historical Analysis query failed:', error);
+      console.error('CEO Historical Analysis failed:', error);
       return {
         subscriberTrends: [],
         peakSubscribers: { count: 0, period: '' },
