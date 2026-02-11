@@ -1,6 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import { parse } from 'csv-parse/sync';
+import { createRequire } from 'module';
+const require2 = createRequire(import.meta.url);
+const XLSX = require2('xlsx');
 
 interface SubscriberRecord {
   accountId: string;
@@ -11,6 +14,22 @@ interface SubscriberRecord {
   paymentType: string;
   company: string;
   servicePlan: string;
+}
+
+interface ExcelRevenue {
+  month: string;
+  ahRevenue: number;
+  hnRevenue: number;
+  thRevenue: number;
+  totalRevenue: number;
+  ahChurnPct: number;
+  hnChurnPct: number;
+  thChurnPct: number;
+  totalChurnPct: number;
+  ahARPU: number;
+  hnARPU: number;
+  thARPU: number;
+  htvARPU: number;
 }
 
 interface DepartmentRevenue {
@@ -68,11 +87,93 @@ const COMPANY_MAP: Record<string, string> = {
   'TH': 'Tele Haiti',
 };
 
-const TH_HTG_TO_USD_RATE = 131;
+const EXCEL_ROW_MAP = {
+  ahRevenue: 122,
+  hnRevenue: 227,
+  thRevenue: 243,
+  totalRevenue: 279,
+  ahChurnPct: 119,
+  hnChurnPct: 224,
+  thChurnPct: 241,
+  totalChurnPct: 268,
+  ahARPU: 123,
+  hnARPU: 228,
+  thARPU: 244,
+  htvARPU: 281,
+};
 
 class SubscriberService {
   private records: SubscriberRecord[] = [];
   private loaded = false;
+  private excelData: ExcelRevenue[] = [];
+  private excelLoaded = false;
+
+  loadExcelData() {
+    if (this.excelLoaded) return;
+    const filePath = path.join(process.cwd(), 'attached_assets', 'HTV_Subcriber_ARPU_Report_February_2026_1770784152304.xlsx');
+    if (!fs.existsSync(filePath)) {
+      console.error('Excel ARPU report not found:', filePath);
+      return;
+    }
+
+    const wb = XLSX.readFile(filePath);
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
+
+    const dateColumns: Array<{ col: number; date: Date }> = [];
+    for (let col = 1; col <= range.e.c; col++) {
+      const cell = ws[XLSX.utils.encode_cell({ r: 0, c: col })];
+      if (cell && cell.t === 'n' && cell.v > 40000) {
+        const date = XLSX.SSF.parse_date_code(cell.v);
+        dateColumns.push({ col, date: new Date(date.y, date.m - 1, date.d) });
+      }
+    }
+
+    for (const { col, date } of dateColumns) {
+      const getVal = (row: number): number => {
+        const cell = ws[XLSX.utils.encode_cell({ r: row - 1, c: col })];
+        return cell && typeof cell.v === 'number' ? cell.v : 0;
+      };
+
+      const monthStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+
+      this.excelData.push({
+        month: monthStr,
+        ahRevenue: getVal(EXCEL_ROW_MAP.ahRevenue),
+        hnRevenue: getVal(EXCEL_ROW_MAP.hnRevenue),
+        thRevenue: getVal(EXCEL_ROW_MAP.thRevenue),
+        totalRevenue: getVal(EXCEL_ROW_MAP.totalRevenue),
+        ahChurnPct: getVal(EXCEL_ROW_MAP.ahChurnPct),
+        hnChurnPct: getVal(EXCEL_ROW_MAP.hnChurnPct),
+        thChurnPct: getVal(EXCEL_ROW_MAP.thChurnPct),
+        totalChurnPct: getVal(EXCEL_ROW_MAP.totalChurnPct),
+        ahARPU: getVal(EXCEL_ROW_MAP.ahARPU),
+        hnARPU: getVal(EXCEL_ROW_MAP.hnARPU),
+        thARPU: getVal(EXCEL_ROW_MAP.thARPU),
+        htvARPU: getVal(EXCEL_ROW_MAP.htvARPU),
+      });
+    }
+
+    this.excelData.sort((a, b) => a.month.localeCompare(b.month));
+    this.excelLoaded = true;
+    console.log(`✅ Excel ARPU data loaded: ${this.excelData.length} months`);
+  }
+
+  getLatestExcelRevenue(): ExcelRevenue | null {
+    this.loadExcelData();
+    if (this.excelData.length === 0) return null;
+    return this.excelData[this.excelData.length - 1];
+  }
+
+  getExcelRevenueByMonth(month: string): ExcelRevenue | null {
+    this.loadExcelData();
+    return this.excelData.find(d => d.month === month) || null;
+  }
+
+  getAllExcelRevenue(): ExcelRevenue[] {
+    this.loadExcelData();
+    return this.excelData;
+  }
 
   loadData() {
     if (this.loaded) return;
@@ -94,10 +195,7 @@ class SubscriberService {
       const dept = (row['sub_state'] || '').trim();
       const normalizedDept = DEPT_NORMALIZE[dept] || DEPT_NORMALIZE[dept.toLowerCase()] || dept;
       const company = row['COMPANY'] || '';
-      let planValue = parseFloat(row['sale_amount'] || '0') || 0;
-      if (company === 'TH') {
-        planValue = planValue / TH_HTG_TO_USD_RATE;
-      }
+      const planValue = parseFloat(row['plan_value'] || '0') || 0;
 
       this.records.push({
         accountId: row['bs_account_id'] || '',
@@ -117,12 +215,17 @@ class SubscriberService {
 
   getSummary() {
     this.loadData();
+    this.loadExcelData();
     const active = this.records.filter(r => r.serviceStatus === 'Active');
     const activePaying = active.filter(r => r.planValue > 0);
     const activeFree = active.filter(r => r.planValue === 0);
     const onHold = this.records.filter(r => r.serviceStatus === 'On-Hold');
     const onHoldPaying = onHold.filter(r => r.planValue > 0);
     const cancelled = this.records.filter(r => r.serviceStatus === 'Cancelled');
+
+    const latest = this.getLatestExcelRevenue();
+    const totalMRR = latest ? latest.totalRevenue : 0;
+    const onHoldMRR = 0;
 
     return {
       totalAccounts: this.records.length,
@@ -131,14 +234,16 @@ class SubscriberService {
       onHoldAccounts: onHold.length,
       onHoldPayingAccounts: onHoldPaying.length,
       cancelledAccounts: cancelled.length,
-      totalMRR: activePaying.reduce((s, r) => s + r.planValue, 0),
-      onHoldMRR: onHoldPaying.reduce((s, r) => s + r.planValue, 0),
-      atRiskMRR: onHoldPaying.reduce((s, r) => s + r.planValue, 0),
+      totalMRR,
+      onHoldMRR,
+      atRiskMRR: onHoldMRR,
+      dataMonth: latest ? latest.month : 'unknown',
     };
   }
 
   getRevenueByDepartment(): DepartmentRevenue[] {
     this.loadData();
+    this.loadExcelData();
     const deptMap = new Map<string, SubscriberRecord[]>();
 
     for (const r of this.records) {
@@ -150,14 +255,23 @@ class SubscriberService {
       deptMap.get(mappedDept)!.push(r);
     }
 
+    const latest = this.getLatestExcelRevenue();
+    const excelTotal = latest ? latest.totalRevenue : 0;
+    const grossTotal = this.records
+      .filter(r => r.serviceStatus === 'Active' && r.planValue > 0)
+      .reduce((s, r) => s + r.planValue, 0);
+    const revenueRatio = grossTotal > 0 ? excelTotal / grossTotal : 1;
+
     const results: DepartmentRevenue[] = [];
 
     for (const [dept, records] of Array.from(deptMap.entries())) {
       const active = records.filter((r: SubscriberRecord) => r.serviceStatus === 'Active' && r.planValue > 0);
       const onHold = records.filter((r: SubscriberRecord) => r.serviceStatus === 'On-Hold' && r.planValue > 0);
       const cancelled = records.filter((r: SubscriberRecord) => r.serviceStatus === 'Cancelled');
-      const activeMRR = active.reduce((s: number, r: SubscriberRecord) => s + r.planValue, 0);
-      const atRiskMRR = onHold.reduce((s: number, r: SubscriberRecord) => s + r.planValue, 0);
+      const grossMRR = active.reduce((s: number, r: SubscriberRecord) => s + r.planValue, 0);
+      const activeMRR = grossMRR * revenueRatio;
+      const grossAtRisk = onHold.reduce((s: number, r: SubscriberRecord) => s + r.planValue, 0);
+      const atRiskMRR = grossAtRisk * revenueRatio;
       const prepaidCount = active.filter((r: SubscriberRecord) => r.paymentType === 'Prepaid').length;
 
       const planCounts = new Map<string, { count: number; revenue: number }>();
@@ -192,8 +306,9 @@ class SubscriberService {
     return results.sort((a, b) => b.activeMRR - a.activeMRR);
   }
 
-  getRevenueByEntity(): EntityRevenue[] {
+  getRevenueByEntity(): (EntityRevenue & { activeFreeAccounts: number })[] {
     this.loadData();
+    this.loadExcelData();
     const entityMap = new Map<string, SubscriberRecord[]>();
 
     for (const r of this.records) {
@@ -201,6 +316,13 @@ class SubscriberService {
       if (!entityMap.has(entity)) entityMap.set(entity, []);
       entityMap.get(entity)!.push(r);
     }
+
+    const latest = this.getLatestExcelRevenue();
+    const excelEntityRevenue: Record<string, number> = {
+      'Access Haiti': latest ? latest.ahRevenue : 0,
+      'Hainet': latest ? latest.hnRevenue : 0,
+      'Tele Haiti': latest ? latest.thRevenue : 0,
+    };
 
     return Array.from(entityMap.entries()).map(([entity, records]) => {
       const active = records.filter((r: SubscriberRecord) => r.serviceStatus === 'Active' && r.planValue > 0);
@@ -212,8 +334,8 @@ class SubscriberService {
         activeAccounts: active.length,
         activeFreeAccounts: activeFree.length,
         totalAccounts: records.length,
-        activeMRR: active.reduce((s: number, r: SubscriberRecord) => s + r.planValue, 0),
-        onHoldMRR: onHold.reduce((s: number, r: SubscriberRecord) => s + r.planValue, 0),
+        activeMRR: excelEntityRevenue[entity] || 0,
+        onHoldMRR: 0,
         churnedAccounts: cancelled.length,
       };
     }).sort((a, b) => b.activeMRR - a.activeMRR);
@@ -221,6 +343,15 @@ class SubscriberService {
 
   getCityRevenue(department?: string): Array<{ city: string; department: string; activeAccounts: number; mrr: number }> {
     this.loadData();
+    this.loadExcelData();
+
+    const latest = this.getLatestExcelRevenue();
+    const excelTotal = latest ? latest.totalRevenue : 0;
+    const grossTotal = this.records
+      .filter(r => r.serviceStatus === 'Active' && r.planValue > 0)
+      .reduce((s, r) => s + r.planValue, 0);
+    const revenueRatio = grossTotal > 0 ? excelTotal / grossTotal : 1;
+
     const cityMap = new Map<string, { department: string; active: number; mrr: number }>();
 
     for (const r of this.records) {
@@ -229,7 +360,7 @@ class SubscriberService {
       const city = r.city || 'Unknown';
       const existing = cityMap.get(city) || { department: r.department, active: 0, mrr: 0 };
       existing.active++;
-      existing.mrr += r.planValue;
+      existing.mrr += r.planValue * revenueRatio;
       cityMap.set(city, existing);
     }
 

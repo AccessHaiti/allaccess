@@ -23,6 +23,7 @@ interface CEOSummary {
   customerGrowth: number;
   averageARPU: number;
   averageChurn: number;
+  dataMonth?: string;
   activeFreeAccounts?: number;
   atRiskMRR?: number;
   onHoldAccounts?: number;
@@ -242,7 +243,7 @@ export default function CEODashboard() {
                 <div>
                   <p className="text-sm font-medium text-blue-600">Total MRR</p>
                   <p className="text-2xl font-bold text-blue-800">{formatCurrency(summary.totalMRR)}</p>
-                  <p className="text-xs text-blue-600 mt-1">January 2026</p>
+                  <p className="text-xs text-blue-600 mt-1">{summary.dataMonth ? new Date(summary.dataMonth + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Loading...'}</p>
                 </div>
                 <DollarSign className="h-10 w-10 text-blue-400" />
               </div>
@@ -282,7 +283,7 @@ export default function CEODashboard() {
           <CardHeader className="pb-3">
             <CardTitle className="text-lg flex items-center gap-2">
               <Users className="h-5 w-5 text-blue-600" />
-              Subscriber Breakdown — January 2026
+              Subscriber Breakdown — {summary.dataMonth ? new Date(summary.dataMonth + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Current'}
             </CardTitle>
           </CardHeader>
           <CardContent>
