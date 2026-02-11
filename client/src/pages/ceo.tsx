@@ -239,7 +239,7 @@ export default function CEODashboard() {
                 <div>
                   <p className="text-sm font-medium text-blue-600">Total MRR</p>
                   <p className="text-2xl font-bold text-blue-800">{formatCurrency(summary.totalMRR)}</p>
-                  <p className="text-xs text-blue-600 mt-1">Monthly Recurring Revenue</p>
+                  <p className="text-xs text-blue-600 mt-1">January 2026</p>
                 </div>
                 <DollarSign className="h-10 w-10 text-blue-400" />
               </div>
@@ -252,7 +252,7 @@ export default function CEODashboard() {
                 <div>
                   <p className="text-sm font-medium text-green-600">Active Subscribers</p>
                   <p className="text-2xl font-bold text-green-800">{formatNumber(summary.totalCustomers)}</p>
-                  <p className="text-xs text-green-600 mt-1">of {formatNumber(summary.totalAccounts || 0)} total accounts</p>
+                  <p className="text-xs text-green-600 mt-1">of {formatNumber(summary.totalAccounts || 0)} total — Jan 2026</p>
                 </div>
                 <Users className="h-10 w-10 text-green-400" />
               </div>
@@ -265,7 +265,7 @@ export default function CEODashboard() {
                 <div>
                   <p className="text-sm font-medium text-purple-600">Average ARPU</p>
                   <p className="text-2xl font-bold text-purple-800">{formatCurrency(summary.averageARPU)}</p>
-                  <p className="text-xs text-purple-600 mt-1">Revenue Per Active User</p>
+                  <p className="text-xs text-purple-600 mt-1">Per active user — Jan 2026</p>
                 </div>
                 <Activity className="h-10 w-10 text-purple-400" />
               </div>
@@ -278,7 +278,7 @@ export default function CEODashboard() {
                 <div>
                   <p className="text-sm font-medium text-red-600">At-Risk MRR</p>
                   <p className="text-2xl font-bold text-red-700">{formatCurrency(summary.atRiskMRR || 0)}</p>
-                  <p className="text-xs text-red-600 mt-1">{formatNumber(summary.onHoldAccounts || 0)} on-hold accounts</p>
+                  <p className="text-xs text-red-600 mt-1">{formatNumber(summary.onHoldAccounts || 0)} on-hold — Jan 2026</p>
                 </div>
                 <AlertTriangle className="h-10 w-10 text-red-400" />
               </div>
