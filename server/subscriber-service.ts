@@ -118,17 +118,22 @@ class SubscriberService {
   getSummary() {
     this.loadData();
     const active = this.records.filter(r => r.serviceStatus === 'Active');
+    const activePaying = active.filter(r => r.planValue > 0);
+    const activeFree = active.filter(r => r.planValue === 0);
     const onHold = this.records.filter(r => r.serviceStatus === 'On-Hold');
+    const onHoldPaying = onHold.filter(r => r.planValue > 0);
     const cancelled = this.records.filter(r => r.serviceStatus === 'Cancelled');
 
     return {
       totalAccounts: this.records.length,
-      activeAccounts: active.length,
+      activeAccounts: activePaying.length,
+      activeFreeAccounts: activeFree.length,
       onHoldAccounts: onHold.length,
+      onHoldPayingAccounts: onHoldPaying.length,
       cancelledAccounts: cancelled.length,
-      totalMRR: active.reduce((s, r) => s + r.planValue, 0),
-      onHoldMRR: onHold.reduce((s, r) => s + r.planValue, 0),
-      atRiskMRR: onHold.reduce((s, r) => s + r.planValue, 0),
+      totalMRR: activePaying.reduce((s, r) => s + r.planValue, 0),
+      onHoldMRR: onHoldPaying.reduce((s, r) => s + r.planValue, 0),
+      atRiskMRR: onHoldPaying.reduce((s, r) => s + r.planValue, 0),
     };
   }
 
@@ -148,8 +153,8 @@ class SubscriberService {
     const results: DepartmentRevenue[] = [];
 
     for (const [dept, records] of Array.from(deptMap.entries())) {
-      const active = records.filter((r: SubscriberRecord) => r.serviceStatus === 'Active');
-      const onHold = records.filter((r: SubscriberRecord) => r.serviceStatus === 'On-Hold');
+      const active = records.filter((r: SubscriberRecord) => r.serviceStatus === 'Active' && r.planValue > 0);
+      const onHold = records.filter((r: SubscriberRecord) => r.serviceStatus === 'On-Hold' && r.planValue > 0);
       const cancelled = records.filter((r: SubscriberRecord) => r.serviceStatus === 'Cancelled');
       const activeMRR = active.reduce((s: number, r: SubscriberRecord) => s + r.planValue, 0);
       const atRiskMRR = onHold.reduce((s: number, r: SubscriberRecord) => s + r.planValue, 0);
@@ -198,12 +203,14 @@ class SubscriberService {
     }
 
     return Array.from(entityMap.entries()).map(([entity, records]) => {
-      const active = records.filter((r: SubscriberRecord) => r.serviceStatus === 'Active');
-      const onHold = records.filter((r: SubscriberRecord) => r.serviceStatus === 'On-Hold');
+      const active = records.filter((r: SubscriberRecord) => r.serviceStatus === 'Active' && r.planValue > 0);
+      const activeFree = records.filter((r: SubscriberRecord) => r.serviceStatus === 'Active' && r.planValue === 0);
+      const onHold = records.filter((r: SubscriberRecord) => r.serviceStatus === 'On-Hold' && r.planValue > 0);
       const cancelled = records.filter((r: SubscriberRecord) => r.serviceStatus === 'Cancelled');
       return {
         entity,
         activeAccounts: active.length,
+        activeFreeAccounts: activeFree.length,
         totalAccounts: records.length,
         activeMRR: active.reduce((s: number, r: SubscriberRecord) => s + r.planValue, 0),
         onHoldMRR: onHold.reduce((s: number, r: SubscriberRecord) => s + r.planValue, 0),

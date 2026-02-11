@@ -23,8 +23,10 @@ interface CEOSummary {
   customerGrowth: number;
   averageARPU: number;
   averageChurn: number;
+  activeFreeAccounts?: number;
   atRiskMRR?: number;
   onHoldAccounts?: number;
+  onHoldPayingAccounts?: number;
   cancelledAccounts?: number;
   totalAccounts?: number;
   trends: Array<{
@@ -45,6 +47,7 @@ interface CEOSummary {
     mrr: number;
     mrrGrowth: number;
     customers: number;
+    freeAccounts?: number;
     totalAccounts?: number;
     arpu: number;
     churn: number;
@@ -283,21 +286,24 @@ export default function CEODashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <div className="bg-gray-50 rounded-lg p-4 text-center border">
-                <p className="text-sm text-muted-foreground">Total Accounts</p>
-                <p className="text-2xl font-bold text-gray-800">{formatNumber(summary.totalAccounts || 0)}</p>
-              </div>
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               <div className="bg-green-50 rounded-lg p-4 text-center border border-green-200">
-                <p className="text-sm text-green-600">Active</p>
+                <p className="text-sm text-green-600">Paying Subscribers</p>
                 <p className="text-2xl font-bold text-green-700">{formatNumber(summary.totalCustomers)}</p>
                 <p className="text-xs text-green-500 mt-1">
-                  {((summary.totalCustomers / (summary.totalAccounts || 1)) * 100).toFixed(1)}% of total
+                  {formatCurrency(summary.totalMRR)} MRR
+                </p>
+              </div>
+              <div className="bg-blue-50 rounded-lg p-4 text-center border border-blue-200">
+                <p className="text-sm text-blue-600">Free Accounts</p>
+                <p className="text-2xl font-bold text-blue-700">{formatNumber(summary.activeFreeAccounts || 0)}</p>
+                <p className="text-xs text-blue-500 mt-1">
+                  Active, no charge
                 </p>
               </div>
               <div className="bg-amber-50 rounded-lg p-4 text-center border border-amber-200">
                 <p className="text-sm text-amber-600">On-Hold</p>
-                <p className="text-2xl font-bold text-amber-700">{formatNumber(summary.onHoldAccounts || 0)}</p>
+                <p className="text-2xl font-bold text-amber-700">{formatNumber(summary.onHoldPayingAccounts || 0)}</p>
                 <p className="text-xs text-amber-500 mt-1">
                   {formatCurrency(summary.atRiskMRR || 0)} at risk
                 </p>
@@ -306,7 +312,14 @@ export default function CEODashboard() {
                 <p className="text-sm text-red-600">Cancelled</p>
                 <p className="text-2xl font-bold text-red-700">{formatNumber(summary.cancelledAccounts || 0)}</p>
                 <p className="text-xs text-red-500 mt-1">
-                  {((( summary.cancelledAccounts || 0) / (summary.totalAccounts || 1)) * 100).toFixed(1)}% of total
+                  {(((summary.cancelledAccounts || 0) / (summary.totalAccounts || 1)) * 100).toFixed(1)}% of total
+                </p>
+              </div>
+              <div className="bg-gray-50 rounded-lg p-4 text-center border">
+                <p className="text-sm text-muted-foreground">Total Accounts</p>
+                <p className="text-2xl font-bold text-gray-800">{formatNumber(summary.totalAccounts || 0)}</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  All statuses
                 </p>
               </div>
             </div>
@@ -641,9 +654,15 @@ export default function CEODashboard() {
                     <p className={`text-xl font-bold ${mrrColor}`}>{formatCurrency(entity.mrr)}</p>
                   </div>
                   <div className="flex justify-between items-baseline">
-                    <p className="text-sm text-muted-foreground">Active Subscribers</p>
+                    <p className="text-sm text-muted-foreground">Paying Subscribers</p>
                     <p className="text-lg font-bold">{formatNumber(entity.customers)}</p>
                   </div>
+                  {(entity.freeAccounts || 0) > 0 && (
+                    <div className="flex justify-between items-baseline">
+                      <p className="text-sm text-muted-foreground">Free Accounts</p>
+                      <p className="text-lg font-bold text-blue-600">{formatNumber(entity.freeAccounts || 0)}</p>
+                    </div>
+                  )}
                   <div className="flex justify-between items-baseline text-xs text-gray-500">
                     <span>Total accounts: {formatNumber(entity.totalAccounts || 0)}</span>
                     <span>Cancelled: {formatNumber(entity.churnedAccounts || 0)}</span>
