@@ -66,6 +66,12 @@ interface HistoricalData {
   annualRevenue: Array<{ year: number; revenue: number }>;
   annualSubsChange: Array<{ year: number; netChange: number }>;
   quarterlyHeatmap: Array<{ year: number; Q1: number; Q2: number; Q3: number; Q4: number }>;
+  revenueByService: Array<{ period: string; internet: number; tv: number; voip: number }>;
+  subscribersByService: Array<{ period: string; internet: number; tv: number; voip: number; prepaid: number }>;
+  entityRevenue: Array<{ period: string; accessHaiti: number; hainet: number; teleHaiti: number }>;
+  entitySubscribers: Array<{ period: string; accessHaiti: number; hainet: number; teleHaiti: number }>;
+  entityChurn: Array<{ period: string; accessHaiti: number; hainet: number; teleHaiti: number }>;
+  entityARPU: Array<{ period: string; accessHaiti: number; hainet: number; teleHaiti: number }>;
 }
 
 interface ServiceARPU {
@@ -680,30 +686,203 @@ export default function CEODashboard() {
               </CardContent>
             </Card>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-              <Card className="lg:col-span-3">
+            <Card className="mb-6">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">Monthly Churn Rate by Service Type (2020-2026)</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="h-[300px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={historical.churnTrends}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                      <XAxis dataKey="period" tick={{ fontSize: 10 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
+                      <YAxis tickFormatter={(v) => `${v}%`} tick={{ fontSize: 10 }} domain={[0, 'auto']} />
+                      <Tooltip formatter={(value: number) => [`${Number(value).toFixed(2)}%`, ""]} labelFormatter={(l) => `Period: ${l}`} />
+                      <Legend />
+                      <Line type="monotone" dataKey="churnRate" stroke="#3b82f6" strokeWidth={2} dot={false} name="Overall Churn" />
+                      <Line type="monotone" dataKey="internet" stroke="#8b5cf6" strokeWidth={2} dot={false} name="Internet Churn" />
+                      <Line type="monotone" dataKey="tv" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="TV Churn" />
+                      <Line type="monotone" dataKey="voip" stroke="#ef4444" strokeWidth={1.5} dot={false} name="VoIP Churn" />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+
+            {historical.revenueByService?.length > 0 && (
+              <Card className="mb-6">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-base">Monthly Churn Rate by Service Type (2020-2026)</CardTitle>
+                  <CardTitle className="text-base">Revenue by Service Type (2020-2026)</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="h-[300px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={historical.churnTrends}>
+                      <AreaChart data={historical.revenueByService}>
+                        <defs>
+                          <linearGradient id="internetRevGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.4}/>
+                            <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.05}/>
+                          </linearGradient>
+                          <linearGradient id="tvRevGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4}/>
+                            <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.05}/>
+                          </linearGradient>
+                          <linearGradient id="voipRevGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#ef4444" stopOpacity={0.4}/>
+                            <stop offset="95%" stopColor="#ef4444" stopOpacity={0.05}/>
+                          </linearGradient>
+                        </defs>
                         <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                         <XAxis dataKey="period" tick={{ fontSize: 10 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
-                        <YAxis tickFormatter={(v) => `${v}%`} tick={{ fontSize: 10 }} domain={[0, 'auto']} />
-                        <Tooltip formatter={(value: number) => [`${Number(value).toFixed(2)}%`, ""]} labelFormatter={(l) => `Period: ${l}`} />
+                        <YAxis tickFormatter={(v) => formatChartCurrency(v)} tick={{ fontSize: 10 }} />
+                        <Tooltip formatter={(value: number) => [formatCurrency(value), ""]} labelFormatter={(l) => `Period: ${l}`} />
                         <Legend />
-                        <Line type="monotone" dataKey="churnRate" stroke="#3b82f6" strokeWidth={2} dot={false} name="Overall Churn" />
-                        <Line type="monotone" dataKey="internet" stroke="#8b5cf6" strokeWidth={2} dot={false} name="Internet Churn" />
-                        <Line type="monotone" dataKey="tv" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="TV Churn" />
-                        <Line type="monotone" dataKey="voip" stroke="#ef4444" strokeWidth={1.5} dot={false} name="VoIP Churn" />
+                        <Area type="monotone" dataKey="internet" stroke="#8b5cf6" strokeWidth={2} fill="url(#internetRevGrad)" name="Internet" stackId="1" />
+                        <Area type="monotone" dataKey="tv" stroke="#f59e0b" strokeWidth={1.5} fill="url(#tvRevGrad)" name="TV" stackId="1" />
+                        <Area type="monotone" dataKey="voip" stroke="#ef4444" strokeWidth={1.5} fill="url(#voipRevGrad)" name="VoIP" stackId="1" />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {historical.subscribersByService?.length > 0 && (
+              <Card className="mb-6">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Subscriber Base by Service Type (2020-2026)</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="h-[300px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={historical.subscribersByService}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                        <XAxis dataKey="period" tick={{ fontSize: 10 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
+                        <YAxis tickFormatter={(v) => formatNumber(v)} tick={{ fontSize: 10 }} />
+                        <Tooltip formatter={(value: number) => [formatNumber(value), ""]} labelFormatter={(l) => `Period: ${l}`} />
+                        <Legend />
+                        <Line type="monotone" dataKey="internet" stroke="#8b5cf6" strokeWidth={2} dot={false} name="Internet" />
+                        <Line type="monotone" dataKey="tv" stroke="#f59e0b" strokeWidth={2} dot={false} name="TV" />
+                        <Line type="monotone" dataKey="voip" stroke="#ef4444" strokeWidth={1.5} dot={false} name="VoIP" />
+                        <Line type="monotone" dataKey="prepaid" stroke="#10b981" strokeWidth={1.5} dot={false} name="Prepaid" />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
                 </CardContent>
               </Card>
+            )}
 
+            {historical.entityRevenue?.length > 0 && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base">Revenue by Entity (2020-2026)</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="h-[300px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={historical.entityRevenue}>
+                          <defs>
+                            <linearGradient id="ahRevGrad" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
+                              <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.05}/>
+                            </linearGradient>
+                            <linearGradient id="hnRevGrad" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
+                              <stop offset="95%" stopColor="#10b981" stopOpacity={0.05}/>
+                            </linearGradient>
+                            <linearGradient id="thRevGrad" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3}/>
+                              <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.05}/>
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                          <XAxis dataKey="period" tick={{ fontSize: 9 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
+                          <YAxis tickFormatter={(v) => formatChartCurrency(v)} tick={{ fontSize: 9 }} />
+                          <Tooltip formatter={(value: number) => [formatCurrency(value), ""]} labelFormatter={(l) => `Period: ${l}`} />
+                          <Legend />
+                          <Area type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} fill="url(#ahRevGrad)" name="Access Haiti" stackId="1" />
+                          <Area type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} fill="url(#hnRevGrad)" name="Hainet" stackId="1" />
+                          <Area type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} fill="url(#thRevGrad)" name="Tele Haiti" stackId="1" />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base">Subscribers by Entity (2020-2026)</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="h-[300px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={historical.entitySubscribers}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                          <XAxis dataKey="period" tick={{ fontSize: 9 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
+                          <YAxis tickFormatter={(v) => formatNumber(v)} tick={{ fontSize: 9 }} />
+                          <Tooltip formatter={(value: number) => [formatNumber(value), ""]} labelFormatter={(l) => `Period: ${l}`} />
+                          <Legend />
+                          <Line type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} dot={false} name="Access Haiti" />
+                          <Line type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} dot={false} name="Hainet" />
+                          <Line type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="Tele Haiti" />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
+            {historical.entityChurn?.length > 0 && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base">Churn Rate by Entity (2020-2026)</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="h-[300px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={historical.entityChurn}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                          <XAxis dataKey="period" tick={{ fontSize: 9 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
+                          <YAxis tickFormatter={(v) => `${v}%`} tick={{ fontSize: 9 }} domain={[0, 'auto']} />
+                          <Tooltip formatter={(value: number) => [`${Number(value).toFixed(2)}%`, ""]} labelFormatter={(l) => `Period: ${l}`} />
+                          <Legend />
+                          <Line type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} dot={false} name="Access Haiti" />
+                          <Line type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} dot={false} name="Hainet" />
+                          <Line type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="Tele Haiti" />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base">ARPU by Entity (2020-2026)</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="h-[300px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={historical.entityARPU}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                          <XAxis dataKey="period" tick={{ fontSize: 9 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
+                          <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 9 }} />
+                          <Tooltip formatter={(value: number) => [`$${Number(value).toFixed(2)}`, ""]} labelFormatter={(l) => `Period: ${l}`} />
+                          <Legend />
+                          <Line type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} dot={false} name="Access Haiti" />
+                          <Line type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} dot={false} name="Hainet" />
+                          <Line type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="Tele Haiti" />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base">Annual Revenue Comparison</CardTitle>

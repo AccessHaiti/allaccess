@@ -3029,7 +3029,62 @@ export class BigQueryService {
         Q4: Math.round((quarters[4] || 0) * 100) / 100
       })).sort((a, b) => a.year - b.year);
 
-      console.log(`CEO Historical: ${subscriberTrends.length} subscriber months, ${revenueTrends.length} revenue months, ${arpuTrends.length} ARPU months, ${churnTrends.length} churn months`);
+      const revenueByService = rawData
+        .filter((r: any) => r.internet_revenue != null)
+        .map((r: any) => ({
+          period: r.period,
+          internet: Math.round((r.internet_revenue || 0) * 100) / 100,
+          tv: Math.round((r.tv_revenue || 0) * 100) / 100,
+          voip: Math.round((r.voip_revenue || 0) * 100) / 100
+        }));
+
+      const subscribersByService = rawData
+        .filter((r: any) => r.internet_subs != null)
+        .map((r: any) => ({
+          period: r.period,
+          internet: Math.round(r.internet_subs || 0),
+          tv: Math.round(r.tv_subs || 0),
+          voip: Math.round(r.voip_subs || 0),
+          prepaid: Math.round(r.prepaid_subs || 0)
+        }));
+
+      const entityRevenue = rawData
+        .filter((r: any) => r.ah_total_revenue != null)
+        .map((r: any) => ({
+          period: r.period,
+          accessHaiti: Math.round((r.ah_total_revenue || 0) * 100) / 100,
+          hainet: Math.round((r.hn_total_revenue || 0) * 100) / 100,
+          teleHaiti: Math.round((r.th_total_revenue || 0) * 100) / 100
+        }));
+
+      const entitySubscribers = rawData
+        .filter((r: any) => r.ah_total_subs != null)
+        .map((r: any) => ({
+          period: r.period,
+          accessHaiti: Math.round(r.ah_total_subs || 0),
+          hainet: Math.round(r.hn_total_subs || 0),
+          teleHaiti: Math.round(r.th_total_subs || 0)
+        }));
+
+      const entityChurn = rawData
+        .filter((r: any) => r.ah_total_churn != null)
+        .map((r: any) => ({
+          period: r.period,
+          accessHaiti: Math.round((r.ah_total_churn || 0) * 10000) / 100,
+          hainet: Math.round((r.hn_total_churn || 0) * 10000) / 100,
+          teleHaiti: Math.round((r.th_total_churn || 0) * 10000) / 100
+        }));
+
+      const entityARPU = rawData
+        .filter((r: any) => r.ah_overall_arpu != null)
+        .map((r: any) => ({
+          period: r.period,
+          accessHaiti: Math.round((r.ah_overall_arpu || 0) * 100) / 100,
+          hainet: Math.round((r.hn_overall_arpu || 0) * 100) / 100,
+          teleHaiti: Math.round((r.th_arpu || 0) * 100) / 100
+        }));
+
+      console.log(`CEO Historical: ${subscriberTrends.length} months, ${revenueByService.length} service revenue, ${entityRevenue.length} entity revenue`);
 
       return {
         subscriberTrends,
@@ -3039,7 +3094,13 @@ export class BigQueryService {
         churnTrends,
         annualRevenue,
         annualSubsChange,
-        quarterlyHeatmap: heatmapData
+        quarterlyHeatmap: heatmapData,
+        revenueByService,
+        subscribersByService,
+        entityRevenue,
+        entitySubscribers,
+        entityChurn,
+        entityARPU
       };
     } catch (error) {
       console.error('CEO Historical Analysis failed:', error);
@@ -3051,7 +3112,13 @@ export class BigQueryService {
         churnTrends: [],
         annualRevenue: [],
         annualSubsChange: [],
-        quarterlyHeatmap: []
+        quarterlyHeatmap: [],
+        revenueByService: [],
+        subscribersByService: [],
+        entityRevenue: [],
+        entitySubscribers: [],
+        entityChurn: [],
+        entityARPU: []
       };
     }
   }
