@@ -3084,6 +3084,37 @@ export class BigQueryService {
           teleHaiti: Math.round((r.th_arpu || 0) * 100) / 100
         }));
 
+      const annualServiceData: Record<number, { internetRev: number; tvRev: number; voipRev: number; internetSubs: number[]; tvSubs: number[]; voipSubs: number[]; prepaidSubs: number[]; months: number }> = {};
+      rawData.forEach((r: any) => {
+        const year = parseInt(r.period.substring(0, 4));
+        if (!annualServiceData[year]) annualServiceData[year] = { internetRev: 0, tvRev: 0, voipRev: 0, internetSubs: [], tvSubs: [], voipSubs: [], prepaidSubs: [], months: 0 };
+        annualServiceData[year].internetRev += (r.internet_revenue || 0);
+        annualServiceData[year].tvRev += (r.tv_revenue || 0);
+        annualServiceData[year].voipRev += (r.voip_revenue || 0);
+        annualServiceData[year].internetSubs.push(r.internet_subs || 0);
+        annualServiceData[year].tvSubs.push(r.tv_subs || 0);
+        annualServiceData[year].voipSubs.push(r.voip_subs || 0);
+        annualServiceData[year].prepaidSubs.push(r.prepaid_subs || 0);
+        annualServiceData[year].months++;
+      });
+
+      const avg = (arr: number[]) => arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : 0;
+
+      const annualRevenueByService = Object.entries(annualServiceData).map(([year, d]) => ({
+        year: parseInt(year),
+        internet: Math.round(d.internetRev),
+        tv: Math.round(d.tvRev),
+        voip: Math.round(d.voipRev)
+      })).sort((a, b) => a.year - b.year);
+
+      const annualSubsByService = Object.entries(annualServiceData).map(([year, d]) => ({
+        year: parseInt(year),
+        internet: avg(d.internetSubs),
+        tv: avg(d.tvSubs),
+        voip: avg(d.voipSubs),
+        prepaid: avg(d.prepaidSubs)
+      })).sort((a, b) => a.year - b.year);
+
       console.log(`CEO Historical: ${subscriberTrends.length} months, ${revenueByService.length} service revenue, ${entityRevenue.length} entity revenue`);
 
       return {
@@ -3100,7 +3131,9 @@ export class BigQueryService {
         entityRevenue,
         entitySubscribers,
         entityChurn,
-        entityARPU
+        entityARPU,
+        annualRevenueByService,
+        annualSubsByService
       };
     } catch (error) {
       console.error('CEO Historical Analysis failed:', error);
@@ -3118,7 +3151,9 @@ export class BigQueryService {
         entityRevenue: [],
         entitySubscribers: [],
         entityChurn: [],
-        entityARPU: []
+        entityARPU: [],
+        annualRevenueByService: [],
+        annualSubsByService: []
       };
     }
   }

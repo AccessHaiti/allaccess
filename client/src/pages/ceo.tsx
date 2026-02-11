@@ -72,6 +72,8 @@ interface HistoricalData {
   entitySubscribers: Array<{ period: string; accessHaiti: number; hainet: number; teleHaiti: number }>;
   entityChurn: Array<{ period: string; accessHaiti: number; hainet: number; teleHaiti: number }>;
   entityARPU: Array<{ period: string; accessHaiti: number; hainet: number; teleHaiti: number }>;
+  annualRevenueByService: Array<{ year: number; internet: number; tv: number; voip: number }>;
+  annualSubsByService: Array<{ year: number; internet: number; tv: number; voip: number; prepaid: number }>;
 }
 
 interface ServiceARPU {
@@ -770,6 +772,55 @@ export default function CEODashboard() {
                   </div>
                 </CardContent>
               </Card>
+            )}
+
+            {historical.annualSubsByService?.length > 0 && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base">Annual Subscribers by Service (Avg)</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="h-[320px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={historical.annualSubsByService}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                          <XAxis dataKey="year" tick={{ fontSize: 11 }} />
+                          <YAxis tickFormatter={(v) => formatNumber(v)} tick={{ fontSize: 10 }} />
+                          <Tooltip formatter={(value: number) => [formatNumber(value), ""]} />
+                          <Legend />
+                          <Bar dataKey="internet" name="Internet" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="tv" name="TV" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="voip" name="VoIP" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="prepaid" name="Prepaid" fill="#10b981" radius={[4, 4, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base">Annual Revenue by Service</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="h-[320px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={historical.annualRevenueByService}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                          <XAxis dataKey="year" tick={{ fontSize: 11 }} />
+                          <YAxis tickFormatter={(v) => formatChartCurrency(v)} tick={{ fontSize: 10 }} />
+                          <Tooltip formatter={(value: number) => [formatCurrency(value), ""]} />
+                          <Legend />
+                          <Bar dataKey="internet" name="Internet" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="tv" name="TV" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="voip" name="VoIP" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
             )}
 
             {historical.entityRevenue?.length > 0 && (
