@@ -232,7 +232,7 @@ export default function CEODashboard() {
           </Card>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
           <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
             <CardContent className="p-5">
               <div className="flex items-center justify-between">
@@ -246,19 +246,6 @@ export default function CEODashboard() {
             </CardContent>
           </Card>
 
-          <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-green-600">Active Subscribers</p>
-                  <p className="text-2xl font-bold text-green-800">{formatNumber(summary.totalCustomers)}</p>
-                  <p className="text-xs text-green-600 mt-1">of {formatNumber(summary.totalAccounts || 0)} total — Jan 2026</p>
-                </div>
-                <Users className="h-10 w-10 text-green-400" />
-              </div>
-            </CardContent>
-          </Card>
-
           <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
             <CardContent className="p-5">
               <div className="flex items-center justify-between">
@@ -268,19 +255,6 @@ export default function CEODashboard() {
                   <p className="text-xs text-purple-600 mt-1">Per active user — Jan 2026</p>
                 </div>
                 <Activity className="h-10 w-10 text-purple-400" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-gradient-to-br from-red-50 to-red-100 border-red-200">
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-red-600">At-Risk MRR</p>
-                  <p className="text-2xl font-bold text-red-700">{formatCurrency(summary.atRiskMRR || 0)}</p>
-                  <p className="text-xs text-red-600 mt-1">{formatNumber(summary.onHoldAccounts || 0)} on-hold — Jan 2026</p>
-                </div>
-                <AlertTriangle className="h-10 w-10 text-red-400" />
               </div>
             </CardContent>
           </Card>
@@ -300,6 +274,44 @@ export default function CEODashboard() {
             </CardContent>
           </Card>
         </div>
+
+        <Card className="mb-8">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Users className="h-5 w-5 text-blue-600" />
+              Subscriber Breakdown — January 2026
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div className="bg-gray-50 rounded-lg p-4 text-center border">
+                <p className="text-sm text-muted-foreground">Total Accounts</p>
+                <p className="text-2xl font-bold text-gray-800">{formatNumber(summary.totalAccounts || 0)}</p>
+              </div>
+              <div className="bg-green-50 rounded-lg p-4 text-center border border-green-200">
+                <p className="text-sm text-green-600">Active</p>
+                <p className="text-2xl font-bold text-green-700">{formatNumber(summary.totalCustomers)}</p>
+                <p className="text-xs text-green-500 mt-1">
+                  {((summary.totalCustomers / (summary.totalAccounts || 1)) * 100).toFixed(1)}% of total
+                </p>
+              </div>
+              <div className="bg-amber-50 rounded-lg p-4 text-center border border-amber-200">
+                <p className="text-sm text-amber-600">On-Hold</p>
+                <p className="text-2xl font-bold text-amber-700">{formatNumber(summary.onHoldAccounts || 0)}</p>
+                <p className="text-xs text-amber-500 mt-1">
+                  {formatCurrency(summary.atRiskMRR || 0)} at risk
+                </p>
+              </div>
+              <div className="bg-red-50 rounded-lg p-4 text-center border border-red-200">
+                <p className="text-sm text-red-600">Cancelled</p>
+                <p className="text-2xl font-bold text-red-700">{formatNumber(summary.cancelledAccounts || 0)}</p>
+                <p className="text-xs text-red-500 mt-1">
+                  {((( summary.cancelledAccounts || 0) / (summary.totalAccounts || 1)) * 100).toFixed(1)}% of total
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
         {arpuReport && (
           <>
