@@ -8,9 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Wifi, WifiOff, AlertTriangle, TrendingUp, TrendingDown,
-  Activity, MapPin, Clock, Zap, BarChart3, Target, DollarSign, Filter, X, Calendar
+  Activity, MapPin, Clock, Zap, BarChart3, Target, DollarSign, Filter, X, Calendar, Download
 } from "lucide-react";
 import { formatNumber } from "@/lib/utils";
+import { exportMultipleSheets } from "@/lib/export-utils";
 import {
   LineChart, Line, BarChart, Bar, ComposedChart,
   XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, Cell,
@@ -145,6 +146,94 @@ export default function NetworkImpactPage() {
 
   const isLoading = loadingSummary || loadingMonthly || loadingDept || loadingTopSites || loadingCorrelation || loadingSubRevenue;
 
+  const handleExport = () => {
+    const sheets: { name: string; data: Record<string, any>[] }[] = [];
+
+    if (summary) {
+      sheets.push({
+        name: 'Summary',
+        data: [{
+          'Total Events': summary.totalEvents,
+          'Total Downtime (Hours)': summary.totalDowntimeHours,
+          'Avg Duration (Hours)': summary.avgDurationHours,
+          'Unique Sites Affected': summary.uniqueSitesAffected,
+          'Total Sites': summary.totalSites,
+          'Date From': summary.dateRange?.from,
+          'Date To': summary.dateRange?.to,
+        }]
+      });
+    }
+
+    if (monthlyOutages?.length) {
+      sheets.push({
+        name: 'Monthly Outages',
+        data: monthlyOutages.map((m: any) => ({
+          'Month': m.month,
+          'Total Incidents': m.totalIncidents,
+          'Total Downtime (Hours)': m.totalDowntimeHours,
+          'Avg Duration (Hours)': m.avgDurationHours,
+          'Unique Sites Affected': m.uniqueSitesAffected,
+        }))
+      });
+    }
+
+    if (deptOutages?.length) {
+      sheets.push({
+        name: 'Department Outages',
+        data: deptOutages.map((d: any) => ({
+          'Department': d.department,
+          'Total Incidents': d.totalIncidents,
+          'Total Downtime (Hours)': d.totalDowntimeHours,
+          'Avg Duration (Hours)': d.avgDurationHours,
+          'Unique Sites': d.uniqueSites,
+        }))
+      });
+    }
+
+    if (topSites?.length) {
+      sheets.push({
+        name: 'Top Sites by Incidents',
+        data: topSites.map((s: any) => ({
+          'Site': s.site,
+          'Department': s.department,
+          'City': s.city,
+          'Incidents': s.incidents,
+          'Total Downtime (Hours)': s.totalHours,
+          'Avg Duration (Hours)': s.avgHours,
+        }))
+      });
+    }
+
+    if (correlation?.monthlyData?.length) {
+      sheets.push({
+        name: 'Churn Correlation',
+        data: correlation.monthlyData.map((c: any) => ({
+          'Month': c.month,
+          'Outage Hours': c.outageHours,
+          'Incidents': c.incidents,
+          'Churn Rate (%)': c.churnRate,
+          'Churned Customers': c.churnedCustomers,
+        }))
+      });
+    }
+
+    if (subRevenue?.monthly?.length) {
+      sheets.push({
+        name: 'Subscriber & Revenue Impact',
+        data: subRevenue.monthly.map((m: any) => ({
+          'Month': m.month,
+          'Subscribers': m.subscribers,
+          'Revenue ($)': m.revenue,
+          'Outage Hours': m.outageHours,
+          'Revenue per Subscriber ($)': m.arpu,
+        }))
+      });
+    }
+
+    const filterLabel = hasActiveFilters ? '_filtered' : '';
+    exportMultipleSheets(sheets, `HTV_Network_Impact_Report${filterLabel}`);
+  };
+
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="bg-gradient-to-r from-red-600 to-orange-600 text-white shadow-lg">
@@ -158,6 +247,10 @@ export default function NetworkImpactPage() {
               </div>
             </div>
             <div className="flex items-center space-x-2">
+              <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white" onClick={handleExport} disabled={isLoading}>
+                <Download className="w-4 h-4 mr-2" />
+                <span className="hidden sm:inline">Export</span>
+              </Button>
               <Link href="/">
                 <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white">
                   <BarChart3 className="w-4 h-4 mr-2" />

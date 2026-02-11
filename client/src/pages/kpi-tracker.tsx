@@ -9,9 +9,10 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { 
   Target, Users, TrendingUp, TrendingDown, Activity, 
-  BarChart3, RefreshCw, MessageSquare, AlertTriangle, CheckCircle, XCircle
+  BarChart3, RefreshCw, MessageSquare, AlertTriangle, CheckCircle, XCircle, Download
 } from "lucide-react";
 import { formatNumber } from "@/lib/utils";
+import { exportMultipleSheets } from "@/lib/export-utils";
 import { 
   LineChart, Line, AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
   ComposedChart, ReferenceLine,
@@ -130,6 +131,134 @@ export default function KPITrackerDashboard() {
     setLocation(`/${entity}`);
   };
 
+  const handleExport = () => {
+    if (!data) return;
+    const sheets: { name: string; data: Record<string, any>[] }[] = [];
+    const { summary, mix, dailyTrend, weeklyProgress, posPerformance, zonePerformance, categoryPerformance, planPerformance } = data;
+
+    sheets.push({
+      name: 'KPI Summary',
+      data: [{
+        'Period': data.periodLabel,
+        'Objectif Total': summary.objectifTotal,
+        'Realise Total': summary.realiseTotal,
+        'Atteinte (%)': (summary.pctAtteinte * 100).toFixed(1),
+        'Ecart': summary.ecart,
+        'Objectif Clients': summary.objectifClients,
+        'Realise Clients': summary.realiseClients,
+        'Ratio Services/Client': summary.ratioServicesClient,
+        'Days Elapsed': summary.daysElapsed,
+        'Days in Month': summary.daysInMonth,
+      }]
+    });
+
+    sheets.push({
+      name: 'Sales Mix',
+      data: [
+        { 'Category': 'New Sales', 'Objectif': mix.newSales.objectif, 'Realise': mix.newSales.realise, 'Atteinte (%)': (mix.newSales.pct * 100).toFixed(1) },
+        { 'Category': 'Upgrade/Upsale', 'Objectif': mix.upgradeUpsale.objectif, 'Realise': mix.upgradeUpsale.realise, 'Atteinte (%)': (mix.upgradeUpsale.pct * 100).toFixed(1) },
+        { 'Category': 'Winback', 'Objectif': mix.winback.objectif, 'Realise': mix.winback.realise, 'Atteinte (%)': (mix.winback.pct * 100).toFixed(1) },
+        { 'Category': 'Migration', 'Objectif': mix.migration.objectif, 'Realise': mix.migration.realise, 'Atteinte (%)': (mix.migration.pct * 100).toFixed(1) },
+      ]
+    });
+
+    if (dailyTrend?.length) {
+      sheets.push({
+        name: 'Daily Trend',
+        data: dailyTrend.map(d => ({
+          'Date': d.date,
+          'Day': d.jour,
+          'New Sales': d.newSales,
+          'Upgrade': d.upgrade,
+          'Upsale': d.upsale,
+          'Winback': d.winback,
+          'Migration': d.migration,
+          'Reconnexion': d.reconexion,
+          'Total Jour': d.totalJour,
+          'Cumul': d.cumul,
+          'Obj Cumul': d.objCumul,
+          'Atteinte (%)': (d.pctAtteinte * 100).toFixed(1),
+          'Clients': d.clients,
+        }))
+      });
+    }
+
+    if (weeklyProgress?.length) {
+      sheets.push({
+        name: 'Weekly Progress',
+        data: weeklyProgress.map(w => ({
+          'Week': w.weekLabel,
+          'Dates': w.dates,
+          'Objectif': w.objectif,
+          'Realise': w.realise,
+          'Atteinte (%)': (w.pctAtteinte * 100).toFixed(1),
+          'Cumul Objectif': w.cumulObj,
+          'Cumul Realise': w.cumulReal,
+          'Cumul Atteinte (%)': (w.pctCumul * 100).toFixed(1),
+        }))
+      });
+    }
+
+    if (posPerformance?.length) {
+      sheets.push({
+        name: 'POS Performance',
+        data: posPerformance.map(p => ({
+          'POS': p.pos,
+          'Objectif': p.objectif,
+          'Total': p.total,
+          'Atteinte (%)': (p.pctAtteinte * 100).toFixed(1),
+          'Ecart': p.ecart,
+          'Status': p.statut,
+          'Contribution (%)': (p.contribution * 100).toFixed(1),
+        }))
+      });
+    }
+
+    if (zonePerformance?.length) {
+      sheets.push({
+        name: 'Zone Performance',
+        data: zonePerformance.map(z => ({
+          'Zone': z.zone,
+          'Objectif': z.objectif,
+          'Realise': z.realise,
+          'Atteinte (%)': (z.pctAtteinte * 100).toFixed(1),
+          'Contribution (%)': (z.contribution * 100).toFixed(1),
+        }))
+      });
+    }
+
+    if (categoryPerformance?.length) {
+      sheets.push({
+        name: 'Category Performance',
+        data: categoryPerformance.map(c => ({
+          'Category': c.category,
+          'Objectif': c.objectif,
+          'Realise': c.realise,
+          'Sales Count': c.salesCount,
+          'Total Price ($)': c.totalPrice,
+          'Atteinte (%)': (c.pctAtteinte * 100).toFixed(1),
+          'Contribution (%)': (c.contribution * 100).toFixed(1),
+        }))
+      });
+    }
+
+    if (planPerformance?.length) {
+      sheets.push({
+        name: 'Plan Performance',
+        data: planPerformance.map(p => ({
+          'Plan': p.plan,
+          'Category': p.category,
+          'Objectif': p.objectif,
+          'Realise': p.realise,
+          'Total Price ($)': p.totalPrice,
+          'Atteinte (%)': (p.pctAtteinte * 100).toFixed(1),
+        }))
+      });
+    }
+
+    exportMultipleSheets(sheets, 'HTV_KPI_Tracker_Report');
+  };
+
   const getStatusBadge = (pct: number) => {
     if (pct >= 0.9) return <Badge className="bg-green-500">En bonne voie</Badge>;
     if (pct >= 0.7) return <Badge className="bg-yellow-500">Attention</Badge>;
@@ -194,7 +323,7 @@ export default function KPITrackerDashboard() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header onEntityChange={handleEntityChange} onRefresh={refetch} />
+      <Header onEntityChange={handleEntityChange} onRefresh={refetch} onExport={handleExport} />
       
       <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
@@ -657,7 +786,7 @@ export default function KPITrackerDashboard() {
   );
 }
 
-function Header({ onEntityChange, onRefresh }: { onEntityChange: (entity: string) => void; onRefresh?: () => void }) {
+function Header({ onEntityChange, onRefresh, onExport }: { onEntityChange: (entity: string) => void; onRefresh?: () => void; onExport?: () => void }) {
   return (
     <header className="bg-gradient-to-r from-slate-800 to-slate-900 text-white shadow-lg">
       <div className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8">
@@ -684,6 +813,13 @@ function Header({ onEntityChange, onRefresh }: { onEntityChange: (entity: string
                 <SelectItem value="billing">Billing</SelectItem>
               </SelectContent>
             </Select>
+
+            {onExport && (
+              <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white" onClick={onExport}>
+                <Download className="w-4 h-4 mr-2" />
+                <span className="hidden sm:inline">Export</span>
+              </Button>
+            )}
 
             <Link href="/query-center">
               <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white" data-testid="button-query-center-kpi">

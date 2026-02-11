@@ -7,9 +7,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   DollarSign, Users, Activity, AlertTriangle, TrendingUp, TrendingDown, 
-  BarChart3, Building, RefreshCw, MessageSquare, Target, FileSpreadsheet, WifiOff
+  BarChart3, Building, RefreshCw, MessageSquare, Target, FileSpreadsheet, WifiOff, Download
 } from "lucide-react";
 import { formatNumber, formatCurrency } from "@/lib/utils";
+import { exportMultipleSheets } from "@/lib/export-utils";
 import { Link } from "wouter";
 import { 
   BarChart, Bar, LineChart, Line, AreaChart, Area,
@@ -152,6 +153,133 @@ export default function CEODashboard() {
     setLocation(`/${entity}`);
   };
 
+  const handleExport = () => {
+    const sheets: { name: string; data: Record<string, any>[] }[] = [];
+
+    if (summary?.entityPerformance?.length) {
+      sheets.push({
+        name: 'Entity Performance',
+        data: summary.entityPerformance.map(e => ({
+          'Entity': e.entity,
+          'MRR ($)': e.mrr,
+          'MRR Growth (%)': e.mrrGrowth,
+          'Customers': e.customers,
+          'Free Accounts': e.freeAccounts || 0,
+          'ARPU ($)': e.arpu,
+          'Churn (%)': e.churn,
+        }))
+      });
+    }
+
+    if (summary?.trends?.length) {
+      sheets.push({
+        name: 'Revenue Trends',
+        data: summary.trends.map(t => ({
+          'Period': t.period,
+          'Access Haiti ($)': t.accessHaiti,
+          'Hainet ($)': t.hainet,
+          'Tele Haiti ($)': t.teleHaiti,
+          'Total ($)': t.total,
+        }))
+      });
+    }
+
+    if (summary?.customerTrends?.length) {
+      sheets.push({
+        name: 'Customer Trends',
+        data: summary.customerTrends.map(t => ({
+          'Period': t.period,
+          'Access Haiti': t.accessHaiti,
+          'Hainet': t.hainet,
+          'Tele Haiti': t.teleHaiti,
+        }))
+      });
+    }
+
+    if (summary?.topRegions?.length) {
+      sheets.push({
+        name: 'Top Regions',
+        data: summary.topRegions.map(r => ({
+          'Department': r.department,
+          'MRR ($)': r.mrr,
+          'Customers': r.customers,
+        }))
+      });
+    }
+
+    if (arpuReport?.entities) {
+      const entities = [arpuReport.entities.accessHaiti, arpuReport.entities.hainet, arpuReport.entities.teleHaiti];
+      const arpuData: Record<string, any>[] = [];
+      for (const entity of entities) {
+        arpuData.push({
+          'Entity': entity.name,
+          'Total Subscribers': entity.totalSubs,
+          'Total Revenue ($)': entity.totalRevenue,
+          'Overall ARPU ($)': entity.overallARPU,
+          'Churn Rate (%)': entity.churnRate,
+        });
+        for (const svc of entity.services) {
+          arpuData.push({
+            'Entity': `  ${entity.name} - ${svc.name}`,
+            'Total Subscribers': svc.subs,
+            'Total Revenue ($)': svc.revenue,
+            'Overall ARPU ($)': svc.arpu,
+            'Churn Rate (%)': '',
+          });
+        }
+      }
+      sheets.push({ name: 'ARPU Report', data: arpuData });
+    }
+
+    if (historical?.subscriberTrends?.length) {
+      sheets.push({
+        name: 'Historical Subscribers',
+        data: historical.subscriberTrends.map(t => ({
+          'Period': t.period,
+          'Subscribers': t.subscribers,
+        }))
+      });
+    }
+
+    if (historical?.revenueTrends?.length) {
+      sheets.push({
+        name: 'Historical Revenue',
+        data: historical.revenueTrends.map(t => ({
+          'Period': t.period,
+          'Revenue ($)': t.revenue,
+        }))
+      });
+    }
+
+    if (historical?.arpuTrends?.length) {
+      sheets.push({
+        name: 'Historical ARPU',
+        data: historical.arpuTrends.map(t => ({
+          'Period': t.period,
+          'Overall ($)': t.overall,
+          'Internet ($)': t.internet,
+          'TV ($)': t.tv,
+          'VoIP ($)': t.voip,
+        }))
+      });
+    }
+
+    if (historical?.churnTrends?.length) {
+      sheets.push({
+        name: 'Historical Churn',
+        data: historical.churnTrends.map(t => ({
+          'Period': t.period,
+          'Churn Rate (%)': t.churnRate,
+          'Internet (%)': t.internet,
+          'TV (%)': t.tv,
+          'VoIP (%)': t.voip,
+        }))
+      });
+    }
+
+    exportMultipleSheets(sheets, 'HTV_CEO_Dashboard_Report');
+  };
+
   const formatChartCurrency = (value: number) => {
     if (value >= 1000000) return `$${(value / 1000000).toFixed(1)}M`;
     if (value >= 1000) return `$${(value / 1000).toFixed(0)}K`;
@@ -206,7 +334,7 @@ export default function CEODashboard() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Header onEntityChange={handleEntityChange} onRefresh={() => refetch()} />
+      <Header onEntityChange={handleEntityChange} onRefresh={() => refetch()} onExport={handleExport} />
       
       <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
@@ -1189,7 +1317,7 @@ export default function CEODashboard() {
   );
 }
 
-function Header({ onEntityChange, onRefresh }: { onEntityChange: (entity: string) => void; onRefresh?: () => void }) {
+function Header({ onEntityChange, onRefresh, onExport }: { onEntityChange: (entity: string) => void; onRefresh?: () => void; onExport?: () => void }) {
   return (
     <header className="bg-gradient-to-r from-slate-800 to-slate-900 text-white shadow-lg">
       <div className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8">
@@ -1215,6 +1343,13 @@ function Header({ onEntityChange, onRefresh }: { onEntityChange: (entity: string
                 <SelectItem value="billing">Billing</SelectItem>
               </SelectContent>
             </Select>
+
+            {onExport && (
+              <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white" onClick={onExport}>
+                <Download className="w-4 h-4 mr-2" />
+                <span className="hidden sm:inline">Export</span>
+              </Button>
+            )}
 
             <Link href="/kpi-tracker">
               <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white" data-testid="button-kpi-tracker-ceo">
