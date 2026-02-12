@@ -7,6 +7,7 @@ export class BigQueryService {
   private static readonly VW_ACCOUNT = 'IH_HTV_JPC.vw_Account_Info';
   private static readonly VW_BILLING = 'IH_HTV_JPC.vw_Billing_Consolidated';
   private static readonly VW_EQUIPMENT = 'IH_HTV_JPC.vw_Equipment_Service';
+  private static readonly RETAILS_REVENUE_COL = 'COALESCE(NULLIF(total_price, 0), amount)';
 
   private static readonly HAITI_DEPT_CITY_MAP: Record<string, string[]> = {
     'Ouest': ['Carrefour', 'Champs-de-mars', 'Delmas 2000', 'Delmas 30', 'Fermathe 54', 'Lamentin 52 ( Carrefour )', 'Leogane', 'Petit-Goave', 'Route de Freres', 'Tabarre', 'Eagle Market', 'Krezi Cut', 'Mail and more', 'Mister Kleen', 'Obonprix83', 'Olympic Market', 'One Stop M arket', 'Panamericaine', 'Roi Des Rois Market\u00a0', 'Sky Super Market', 'Smart Tech Haiti', 'Star 2000', 'Stop N Go Market', 'HQ ( Base PV )', 'Bureau Central Hainet', 'Mobile Sales AH', 'Mobile Sales HN', 'Sales Events', 'PETACELL', 'TH PRICEBOOK USD', 'Télé Haiti HQ', 'Bonjean Market (Delmas)', 'Bonjean Market (Tabarre)', 'Belmart', 'Big Star Market', 'BESTDEAL', 'AH PRICEBOOK'],
@@ -49,6 +50,23 @@ export class BigQueryService {
       }
     }
     if (filters.ville) conditions.push(`city = '${this.sanitize(filters.ville)}'`);
+    return conditions;
+  }
+
+  private buildRetailsKPIFilterConditions(filters: any, baseConditions: string[] = ["TRUE"]): string[] {
+    const conditions = [...baseConditions];
+    if (filters.vendeur) conditions.push(`opportunity_owner = '${this.sanitize(filters.vendeur)}'`);
+    if (filters.plan) conditions.push(`product = '${this.sanitize(filters.plan)}'`);
+    if (filters.departement) {
+      const cities = this.getCitiesForDepartment(filters.departement);
+      if (cities.length > 0) {
+        const cityList = cities.map(c => `'${this.sanitize(c)}'`).join(', ');
+        conditions.push(`pos IN (${cityList})`);
+      } else {
+        conditions.push(`pos = '${this.sanitize(filters.departement)}'`);
+      }
+    }
+    if (filters.ville) conditions.push(`pos = '${this.sanitize(filters.ville)}'`);
     return conditions;
   }
 
@@ -1135,33 +1153,33 @@ export class BigQueryService {
     try {
       const currentMTDQuery = `
         SELECT 
-          transaction_description as product,
-          SUM(amount) as revenue,
-          COUNT(DISTINCT account_id) as account_count,
+          product,
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as revenue,
+          COUNT(DISTINCT account_name) as account_count,
           COUNT(*) as total_transactions
-        FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
-        WHERE EXTRACT(YEAR FROM TIMESTAMP(CHARGED_TIME)) = ${currentYear}
-          AND EXTRACT(MONTH FROM TIMESTAMP(CHARGED_TIME)) = ${currentMonth}
-          AND EXTRACT(DAY FROM TIMESTAMP(CHARGED_TIME)) <= ${currentDay}
-          AND transaction_description IS NOT NULL
-          AND trans_type = 'Subscription'
-        GROUP BY transaction_description
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE EXTRACT(YEAR FROM close_date) = ${currentYear}
+          AND EXTRACT(MONTH FROM close_date) = ${currentMonth}
+          AND EXTRACT(DAY FROM close_date) <= ${currentDay}
+          AND product IS NOT NULL
+          AND LOWER(product_category) = 'mrc'
+        GROUP BY product
         ORDER BY revenue DESC
       `;
 
       const previousMTDQuery = `
         SELECT 
-          transaction_description as product,
-          SUM(amount) as revenue,
-          COUNT(DISTINCT account_id) as account_count,
+          product,
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as revenue,
+          COUNT(DISTINCT account_name) as account_count,
           COUNT(*) as total_transactions
-        FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
-        WHERE EXTRACT(YEAR FROM TIMESTAMP(CHARGED_TIME)) = ${previousYear}
-          AND EXTRACT(MONTH FROM TIMESTAMP(CHARGED_TIME)) = ${previousMonth}
-          AND EXTRACT(DAY FROM TIMESTAMP(CHARGED_TIME)) <= ${currentDay}
-          AND transaction_description IS NOT NULL
-          AND trans_type = 'Subscription'
-        GROUP BY transaction_description
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE EXTRACT(YEAR FROM close_date) = ${previousYear}
+          AND EXTRACT(MONTH FROM close_date) = ${previousMonth}
+          AND EXTRACT(DAY FROM close_date) <= ${currentDay}
+          AND product IS NOT NULL
+          AND LOWER(product_category) = 'mrc'
+        GROUP BY product
         ORDER BY revenue DESC
       `;
 
@@ -1278,14 +1296,14 @@ export class BigQueryService {
       const query = `
         SELECT 
           COUNT(*) as total_services,
-          SUM(amount) as total_sales,
-          COUNT(DISTINCT account_id) as total_accounts,
-          SUM(CASE WHEN trans_type = 'Subscription' THEN amount ELSE 0 END) as total_mrc_amount,
-          SUM(CASE WHEN trans_type != 'Subscription' THEN amount ELSE 0 END) as total_otc_amount,
-          SUM(CASE WHEN trans_type = 'Subscription' THEN 1 ELSE 0 END) as mrc_services,
-          SUM(CASE WHEN trans_type != 'Subscription' THEN 1 ELSE 0 END) as otc_services
-        FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
-        WHERE EXTRACT(YEAR FROM TIMESTAMP(CHARGED_TIME)) = ${currentYear}
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as total_sales,
+          COUNT(DISTINCT account_name) as total_accounts,
+          SUM(CASE WHEN product_category = 'MRC' THEN ${BigQueryService.RETAILS_REVENUE_COL} ELSE 0 END) as total_mrc_amount,
+          SUM(CASE WHEN product_category = 'OTC' THEN ${BigQueryService.RETAILS_REVENUE_COL} ELSE 0 END) as total_otc_amount,
+          SUM(CASE WHEN product_category = 'MRC' THEN 1 ELSE 0 END) as mrc_services,
+          SUM(CASE WHEN product_category = 'OTC' THEN 1 ELSE 0 END) as otc_services
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE EXTRACT(YEAR FROM close_date) = ${currentYear}
       `;
 
       console.log(`Fetching Current Year Overview (${currentYear})...`);
@@ -1348,11 +1366,11 @@ export class BigQueryService {
     try {
       const dateRangeQuery = `
         SELECT 
-          EXTRACT(YEAR FROM TIMESTAMP(CHARGED_TIME)) as year,
-          EXTRACT(MONTH FROM TIMESTAMP(CHARGED_TIME)) as month,
+          EXTRACT(YEAR FROM close_date) as year,
+          EXTRACT(MONTH FROM close_date) as month,
           COUNT(*) as record_count
-        FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
-        WHERE CHARGED_TIME IS NOT NULL
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE close_date IS NOT NULL
         GROUP BY year, month
         ORDER BY year DESC, month DESC
         LIMIT 5
@@ -1380,16 +1398,16 @@ export class BigQueryService {
       
       const query = `
         SELECT 
-          transaction_description as product,
-          SUM(amount) as revenue,
-          COUNT(DISTINCT account_id) as account_count,
+          product,
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as revenue,
+          COUNT(DISTINCT account_name) as account_count,
           COUNT(*) as total_transactions
-        FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
-        WHERE DATE(TIMESTAMP(CHARGED_TIME)) >= '${startDate}'
-          AND DATE(TIMESTAMP(CHARGED_TIME)) < ${endDateQuery}
-          AND transaction_description IS NOT NULL
-          AND trans_type = 'Subscription'
-        GROUP BY transaction_description
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
+        WHERE DATE(close_date) >= '${startDate}'
+          AND DATE(close_date) < ${endDateQuery}
+          AND product IS NOT NULL
+          AND LOWER(product_category) = 'mrc'
+        GROUP BY product
         ORDER BY revenue DESC
       `;
 
@@ -1462,21 +1480,21 @@ export class BigQueryService {
     }
 
     try {
-      let whereConditions = this.buildRetailsFilterConditions(filters, ["CHARGED_TIME IS NOT NULL"]);
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(TIMESTAMP(CHARGED_TIME))', filters.startDate, filters.endDate);
+      let whereConditions = this.buildRetailsKPIFilterConditions(filters, ["close_date IS NOT NULL"]);
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'close_date', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
 
       const query = `
         SELECT 
-          FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as month,
-          SUM(CASE WHEN trans_type = 'Subscription' THEN 1 ELSE 0 END) as mrc_services,
-          SUM(CASE WHEN trans_type != 'Subscription' THEN 1 ELSE 0 END) as otc_services,
-          SUM(CASE WHEN trans_type = 'Subscription' THEN amount ELSE 0 END) as mrc_revenue,
-          SUM(CASE WHEN trans_type != 'Subscription' THEN amount ELSE 0 END) as otc_revenue,
-          COUNT(DISTINCT account_id) as unique_customers
-        FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+          FORMAT_DATE('%Y-%m', close_date) as month,
+          SUM(CASE WHEN product_category = 'MRC' THEN 1 ELSE 0 END) as mrc_services,
+          SUM(CASE WHEN product_category = 'OTC' THEN 1 ELSE 0 END) as otc_services,
+          SUM(CASE WHEN product_category = 'MRC' THEN ${BigQueryService.RETAILS_REVENUE_COL} ELSE 0 END) as mrc_revenue,
+          SUM(CASE WHEN product_category = 'OTC' THEN ${BigQueryService.RETAILS_REVENUE_COL} ELSE 0 END) as otc_revenue,
+          COUNT(DISTINCT account_name) as unique_customers
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
         GROUP BY month
         ORDER BY month ASC
@@ -1513,23 +1531,23 @@ export class BigQueryService {
       const currentYear = now.getFullYear();
       const currentMonth = now.getMonth() + 1;
       
-      let whereConditions = this.buildRetailsFilterConditions(filters, [
-        "city IS NOT NULL AND city != ''",
-        `EXTRACT(YEAR FROM TIMESTAMP(CHARGED_TIME)) = ${currentYear}`,
-        `EXTRACT(MONTH FROM TIMESTAMP(CHARGED_TIME)) = ${currentMonth}`
+      let whereConditions = this.buildRetailsKPIFilterConditions(filters, [
+        "pos IS NOT NULL AND pos != ''",
+        `EXTRACT(YEAR FROM close_date) = ${currentYear}`,
+        `EXTRACT(MONTH FROM close_date) = ${currentMonth}`
       ]);
 
       const query = `
         SELECT 
-          city,
-          SUM(CASE WHEN trans_type = 'Subscription' THEN 1 ELSE 0 END) as mrc_count,
-          SUM(CASE WHEN trans_type != 'Subscription' THEN 1 ELSE 0 END) as otc_count,
-          SUM(amount) as total_revenue,
-          SUM(CASE WHEN trans_type = 'Subscription' THEN amount ELSE 0 END) as mrc_revenue,
-          SUM(CASE WHEN trans_type != 'Subscription' THEN amount ELSE 0 END) as otc_revenue
-        FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+          pos as city,
+          SUM(CASE WHEN product_category = 'MRC' THEN 1 ELSE 0 END) as mrc_count,
+          SUM(CASE WHEN product_category = 'OTC' THEN 1 ELSE 0 END) as otc_count,
+          SUM(${BigQueryService.RETAILS_REVENUE_COL}) as total_revenue,
+          SUM(CASE WHEN product_category = 'MRC' THEN ${BigQueryService.RETAILS_REVENUE_COL} ELSE 0 END) as mrc_revenue,
+          SUM(CASE WHEN product_category = 'OTC' THEN ${BigQueryService.RETAILS_REVENUE_COL} ELSE 0 END) as otc_revenue
+        FROM \`${this.projectId}.billing_data_dataset.sales_htv\`
         WHERE ${whereConditions.join(' AND ')}
-        GROUP BY city
+        GROUP BY pos
         ORDER BY total_revenue DESC
         LIMIT 20
       `;
@@ -3464,7 +3482,7 @@ export class BigQueryService {
                           'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
       const periodLabel = `${monthNames[currentMonth - 1]} ${currentYear}`;
 
-      let whereConditions = this.buildRetailsFilterConditions(filters, [
+      let whereConditions = this.buildRetailsKPIFilterConditions(filters, [
         `EXTRACT(YEAR FROM close_date) = ${currentYear}`,
         `EXTRACT(MONTH FROM close_date) = ${currentMonth}`,
         "product_category = 'MRC'"
