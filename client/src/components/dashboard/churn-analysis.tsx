@@ -21,6 +21,7 @@ interface ChurnData {
     currentActive: number;
     previousActive: number;
     lostCustomers: number;
+    newCustomers: number;
     churnRate: number;
   }>;
 }
@@ -171,6 +172,7 @@ export function ChurnAnalysis() {
                   />
                   <Legend />
                   <Line yAxisId="left" type="monotone" dataKey="currentActive" stroke="#3b82f6" name="Active Customers" strokeWidth={2} />
+                  <Line yAxisId="left" type="monotone" dataKey="newCustomers" stroke="#10b981" name="New Customers" strokeWidth={2} />
                   <Line yAxisId="left" type="monotone" dataKey="lostCustomers" stroke="#ef4444" name="Lost Customers" strokeWidth={2} />
                   <Line yAxisId="right" type="monotone" dataKey="churnRate" stroke="#f59e0b" name="Churn Rate" strokeWidth={2} />
                 </LineChart>

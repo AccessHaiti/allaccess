@@ -9,6 +9,7 @@ interface RevenueOverview {
   totalChurnRate: number;
   activeSubscriptions: number;
   totalRevenue: number;
+  period: string;
 }
 
 interface RevenueOverviewProps {
@@ -93,6 +94,13 @@ export function RevenueOverview({ entity }: RevenueOverviewProps) {
     }
   ];
 
+  const formatPeriod = (period: string | undefined): string => {
+    if (!period) return '';
+    const [year, month] = period.split('-');
+    const date = new Date(parseInt(year), parseInt(month) - 1);
+    return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  };
+
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -116,7 +124,14 @@ export function RevenueOverview({ entity }: RevenueOverviewProps) {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-semibold">Vue d'Ensemble - Facturation HTV Group</h2>
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-semibold">Vue d'Ensemble - Facturation HTV Group</h2>
+        {overview?.period && (
+          <span className="text-sm text-muted-foreground bg-muted px-3 py-1 rounded-full">
+            {formatPeriod(overview.period)}
+          </span>
+        )}
+      </div>
       <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
         {kpiCards.map((kpi) => {
           const Icon = kpi.icon;

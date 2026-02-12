@@ -26,6 +26,7 @@ import { RevenueByEntity } from "@/components/dashboard/revenue-by-entity";
 import { RevenueByService } from "@/components/dashboard/revenue-by-service";
 import { YearOverYearComparison } from "@/components/dashboard/year-over-year-comparison";
 import { ChurnAnalysis } from "@/components/dashboard/churn-analysis";
+import { BillingTrendsChart } from "@/components/dashboard/billing-trends-chart";
 import { PrepaidChurnAnalysis } from "@/components/dashboard/prepaid-churn-analysis";
 import { Projections } from "@/components/dashboard/projections";
 import { RetailsKPIDashboard } from "@/components/dashboard/retails-kpi-dashboard";
@@ -119,6 +120,9 @@ export default function Dashboard() {
           <>
             <div className="mb-8">
               <RevenueOverview entity={selectedEntity} />
+            </div>
+            <div className="mb-8">
+              <BillingTrendsChart />
             </div>
             <div className="mb-8">
               <RevenueByEntity entity={selectedEntity} />
