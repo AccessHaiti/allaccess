@@ -52,14 +52,6 @@ export class BigQueryService {
     return conditions;
   }
 
-  private buildAlezFilterConditions(filters: any, baseConditions: string[] = ["HTV_Company = 'AH'", "status = 'Active'", "trans_type = 'Subscription'"]): string[] {
-    const conditions = [...baseConditions];
-    if (filters.vendeur) conditions.push(`sales_agent = '${this.sanitize(filters.vendeur)}'`);
-    if (filters.plan) conditions.push(`transaction_description = '${this.sanitize(filters.plan)}'`);
-    if (filters.departement) conditions.push(`department = '${this.sanitize(filters.departement)}'`);
-    if (filters.ville) conditions.push(`city = '${this.sanitize(filters.ville)}'`);
-    return conditions;
-  }
   
   constructor() {
     this.projectId = 'looker-studio-htv';
@@ -112,9 +104,22 @@ export class BigQueryService {
     let params: any = {};
     
     if (entity === 'alez') {
-      let whereConditions = this.buildAlezFilterConditions(filters);
+      let whereConditions = ["status = 'Active'"];
       
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(TIMESTAMP(CHARGED_TIME))', filters.startDate, filters.endDate);
+      if (filters.vendeur) {
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`service_plan = '${filters.plan}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`department = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
@@ -122,10 +127,10 @@ export class BigQueryService {
       query = `
         SELECT 
           COUNT(*) as totalTransactions,
-          SUM(amount) as totalRevenue,
+          SUM(total) as totalRevenue,
           COUNT(DISTINCT account_id) as totalCustomers,
-          AVG(amount) as averageRevenuePerUser
-        FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+          AVG(total) as averageRevenuePerUser
+        FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
         WHERE ${whereConditions.join(' AND ')}
       `;
     } else if (entity === 'retails') {
@@ -225,20 +230,33 @@ export class BigQueryService {
     let query: string;
     
     if (entity === 'alez') {
-      let whereConditions = this.buildAlezFilterConditions(filters);
+      let whereConditions = ["status = 'Active'"];
       
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(TIMESTAMP(CHARGED_TIME))', filters.startDate, filters.endDate);
+      if (filters.vendeur) {
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`service_plan = '${filters.plan}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`department = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
       
       query = `
         SELECT 
-          FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as month,
-          SUM(amount) as revenue,
+          FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
+          SUM(total) as revenue,
           COUNT(*) as transactions,
           COUNT(DISTINCT account_id) as customers
-        FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+        FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
         WHERE ${whereConditions.join(' AND ')}
         GROUP BY month
         ORDER BY month ASC
@@ -290,39 +308,39 @@ export class BigQueryService {
     let query: string;
     
     if (entity === 'alez') {
-      let whereConditions: string[] = ["COMPANY = 'AH'"];
+      let whereConditions = ["status = 'Active'"];
       
       if (filters.vendeur) {
-        whereConditions.push(`vfullname = '${this.sanitize(filters.vendeur)}'`);
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
       }
       if (filters.plan) {
-        whereConditions.push(`service_plan = '${this.sanitize(filters.plan)}'`);
+        whereConditions.push(`service_plan = '${filters.plan}'`);
       }
       if (filters.departement) {
-        whereConditions.push(`sub_state = '${this.sanitize(filters.departement)}'`);
+        whereConditions.push(`department = '${filters.departement}'`);
       }
       if (filters.ville) {
-        whereConditions.push(`sub_city = '${this.sanitize(filters.ville)}'`);
+        whereConditions.push(`city = '${filters.ville}'`);
       }
       
-      const dateFilter = this.getDateFilterCondition(filters.periode, "PARSE_DATE('%b-%Y', install_date)", filters.startDate, filters.endDate);
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
       
       query = `
         SELECT 
-          FORMAT_DATE('%Y-%m', PARSE_DATE('%b-%Y', install_date)) as month,
-          COUNT(DISTINCT bs_account_id) as newCustomers,
+          FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
+          COUNT(DISTINCT account_id) as newCustomers,
           COUNT(*) as newTransactions,
           SUM(plan_value) as newCustomerRevenue,
-          ROUND(COUNT(DISTINCT bs_account_id) * 100.0 / (
-            SELECT COUNT(DISTINCT bs_account_id) 
-            FROM \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\` 
-            WHERE service_status = 'Active' AND COMPANY = 'AH'
+          ROUND(COUNT(DISTINCT account_id) * 100.0 / (
+            SELECT COUNT(DISTINCT account_id) 
+            FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\` 
+            WHERE status = 'Active'
           ), 1) as percentageOfTotal
-        FROM \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\`
-        WHERE install_date IS NOT NULL
+        FROM \`${this.projectId}.prepaid_alez.sales_alez\`
+        WHERE 1=1
         ${whereConditions.length > 0 ? 'AND ' + whereConditions.join(' AND ') : ''}
         GROUP BY month
         ORDER BY month ASC
@@ -381,9 +399,22 @@ export class BigQueryService {
     let query: string;
     
     if (entity === 'alez') {
-      let whereConditions = this.buildAlezFilterConditions(filters);
+      let whereConditions = ["status = 'Active'"];
       
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(TIMESTAMP(CHARGED_TIME))', filters.startDate, filters.endDate);
+      if (filters.vendeur) {
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`service_plan = '${filters.plan}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`departement = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
@@ -391,12 +422,12 @@ export class BigQueryService {
       query = `
         SELECT 
           city,
-          department,
-          SUM(amount) as revenue,
+          departement as department,
+          SUM(total) as revenue,
           COUNT(*) as transactions
-        FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+        FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
         WHERE ${whereConditions.join(' AND ')}
-        GROUP BY city, department
+        GROUP BY city, departement
         ORDER BY revenue DESC
       `;
     } else if (entity === 'retails') {
@@ -430,7 +461,7 @@ export class BigQueryService {
       const [rows] = await this.bigquery!.query(options);
       return rows.map(row => ({
         city: row.city,
-        department: row.department || this.getDepartmentForCity(row.city || ''),
+        department: this.getDepartmentForCity(row.city || ''),
         revenue: parseFloat(row.revenue),
         transactions: parseInt(row.transactions)
       }));
@@ -446,25 +477,40 @@ export class BigQueryService {
     let query: string;
     
     if (entity === 'alez') {
-      let whereConditions = this.buildAlezFilterConditions(filters);
-      whereConditions.push("transaction_description IS NOT NULL");
-      whereConditions.push("transaction_description != ''");
+      let whereConditions = [
+        "status = 'Active'",
+        "service_plan IS NOT NULL",
+        "service_plan != ''"
+      ];
       
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(TIMESTAMP(CHARGED_TIME))', filters.startDate, filters.endDate);
+      if (filters.vendeur) {
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`service_plan = '${filters.plan}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`departement = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
       
       query = `
         SELECT 
-          transaction_description as plan,
-          SUM(amount) as revenue,
+          service_plan as plan,
+          SUM(total) as revenue,
           COUNT(*) as transactions,
           COUNT(DISTINCT account_id) as customers,
-          AVG(amount) as arpu
-        FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+          AVG(total) as arpu
+        FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
         WHERE ${whereConditions.join(' AND ')}
-        GROUP BY transaction_description
+        GROUP BY service_plan
         ORDER BY revenue DESC
       `;
     } else if (entity === 'retails') {
@@ -521,15 +567,15 @@ export class BigQueryService {
     if (entity === 'alez') {
       query = `
         SELECT 
-          FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as month,
+          FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
           city,
-          department,
-          SUM(amount) as revenue,
+          departement as department,
+          SUM(total) as revenue,
           COUNT(*) as transactions,
           COUNT(DISTINCT account_id) as customers
-        FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
-        WHERE HTV_Company = 'AH' AND status = 'Active'
-        GROUP BY month, city, department
+        FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+        WHERE status = 'Active'
+        GROUP BY month, city, departement
         ORDER BY month ASC, revenue DESC
       `;
     } else if (entity === 'retails') {
@@ -559,7 +605,7 @@ export class BigQueryService {
       return rows.map(row => ({
         month: row.month,
         city: row.city,
-        department: row.department || this.getDepartmentForCity(row.city || ''),
+        department: entity === 'retails' ? this.getDepartmentForCity(row.city || '') : row.department,
         revenue: parseFloat(row.revenue),
         transactions: parseInt(row.transactions),
         customers: parseInt(row.customers)
@@ -576,23 +622,36 @@ export class BigQueryService {
     let query: string;
     
     if (entity === 'alez') {
-      let whereConditions = this.buildAlezFilterConditions(filters);
+      let whereConditions = ["status = 'Active'"];
       
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(TIMESTAMP(CHARGED_TIME))', filters.startDate, filters.endDate);
+      if (filters.vendeur) {
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`service_plan = '${filters.plan}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`departement = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
       
       query = `
         SELECT 
-          FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as month,
-          department,
-          SUM(amount) as revenue,
+          FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
+          departement as department,
+          SUM(total) as revenue,
           COUNT(*) as transactions,
           COUNT(DISTINCT account_id) as customers
-        FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+        FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
         WHERE ${whereConditions.join(' AND ')}
-        GROUP BY month, department
+        GROUP BY month, departement
         ORDER BY month ASC, revenue DESC
       `;
     } else if (entity === 'retails') {
@@ -628,7 +687,7 @@ export class BigQueryService {
       const [rows] = await this.bigquery!.query(options);
       return rows.map(row => ({
         month: row.month,
-        department: row.department || this.getDepartmentForCity(row.city || ''),
+        department: this.getDepartmentForCity(row.city || ''),
         revenue: parseFloat(row.revenue),
         transactions: parseInt(row.transactions),
         customers: parseInt(row.customers)
@@ -645,24 +704,37 @@ export class BigQueryService {
     let query: string;
     
     if (entity === 'alez') {
-      let whereConditions = this.buildAlezFilterConditions(filters);
+      let whereConditions = ["status = 'Active'"];
       
-      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(TIMESTAMP(CHARGED_TIME))', filters.startDate, filters.endDate);
+      if (filters.vendeur) {
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
+      }
+      if (filters.plan) {
+        whereConditions.push(`service_plan = '${filters.plan}'`);
+      }
+      if (filters.departement) {
+        whereConditions.push(`departement = '${filters.departement}'`);
+      }
+      if (filters.ville) {
+        whereConditions.push(`city = '${filters.ville}'`);
+      }
+      
+      const dateFilter = this.getDateFilterCondition(filters.periode, 'DATE(sold_date)', filters.startDate, filters.endDate);
       if (dateFilter) {
         whereConditions.push(dateFilter);
       }
       
       query = `
         SELECT 
-          FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as month,
+          FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
           city,
-          department,
-          SUM(amount) as revenue,
+          departement as department,
+          SUM(total) as revenue,
           COUNT(*) as transactions,
           COUNT(DISTINCT account_id) as customers
-        FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+        FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
         WHERE ${whereConditions.join(' AND ')}
-        GROUP BY month, city, department
+        GROUP BY month, city, departement
         ORDER BY month ASC, revenue DESC
       `;
     } else if (entity === 'retails') {
@@ -699,7 +771,7 @@ export class BigQueryService {
       return rows.map(row => ({
         month: row.month,
         city: row.city,
-        department: row.department || this.getDepartmentForCity(row.city || ''),
+        department: this.getDepartmentForCity(row.city || ''),
         revenue: parseFloat(row.revenue),
         transactions: parseInt(row.transactions),
         customers: parseInt(row.customers)
@@ -774,35 +846,35 @@ export class BigQueryService {
     }
 
     try {
-      let whereConditions: string[] = ["COMPANY = 'AH'"];
+      let whereConditions = ["status = 'Active'"];
       
       if (filters.vendeur) {
-        whereConditions.push(`vfullname = '${this.sanitize(filters.vendeur)}'`);
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
       }
       if (filters.plan) {
-        whereConditions.push(`service_plan = '${this.sanitize(filters.plan)}'`);
+        whereConditions.push(`service_plan = '${filters.plan}'`);
       }
       if (filters.departement) {
-        whereConditions.push(`sub_state = '${this.sanitize(filters.departement)}'`);
+        whereConditions.push(`department = '${filters.departement}'`);
       }
       if (filters.ville) {
-        whereConditions.push(`sub_city = '${this.sanitize(filters.ville)}'`);
+        whereConditions.push(`city = '${filters.ville}'`);
       }
 
       const query = `
         WITH new_sales_summary AS (
           SELECT 
-            COUNT(DISTINCT bs_account_id) as totalNewCustomers,
+            COUNT(DISTINCT account_id) as totalNewCustomers,
             SUM(plan_value) as totalNewSalesRevenue,
             COUNT(*) as totalNewTransactions
-          FROM \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\`
-          WHERE install_date IS NOT NULL
+          FROM \`${this.projectId}.prepaid_alez.sales_alez\`
+          WHERE 1=1
           ${whereConditions.length > 0 ? 'AND ' + whereConditions.join(' AND ') : ''}
         ),
         total_customers AS (
-          SELECT COUNT(DISTINCT bs_account_id) as totalCustomers
-          FROM \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\`
-          WHERE service_status = 'Active' AND COMPANY = 'AH'
+          SELECT COUNT(DISTINCT account_id) as totalCustomers
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+          WHERE status = 'Active'
         )
         SELECT 
           nss.totalNewCustomers,
@@ -889,19 +961,28 @@ export class BigQueryService {
     }
 
     try {
-      const query = `
-        SELECT DISTINCT sales_agent, transaction_description
-        FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
-        WHERE HTV_Company = 'AH'
-          AND status = 'Active'
-          AND sales_agent IS NOT NULL
+      const consolidatedQuery = `
+        SELECT vendor, service_plan
+        FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+        WHERE status = 'Active' 
+          AND vendor IS NOT NULL 
         LIMIT 3000
       `;
       
-      const [rows] = await this.bigquery!.query({ query });
+      const salesQuery = `
+        SELECT sold_by as vendor, service_plan
+        FROM \`${this.projectId}.prepaid_alez.sales_alez\`
+        WHERE status = 'Active' 
+          AND sold_by IS NOT NULL 
+        LIMIT 2000
+      `;
       
-      const vendors = Array.from(new Set(rows.map((row: any) => row.sales_agent))).filter((v: any) => v && v.trim()).sort();
-      const plans = Array.from(new Set(rows.map((row: any) => row.transaction_description || 'Plan Inconnu'))).filter((plan: any) => plan && plan.trim()).sort();
+      const [consolidatedRows] = await this.bigquery!.query({ query: consolidatedQuery });
+      const [salesRows] = await this.bigquery!.query({ query: salesQuery });
+      
+      const allRows = [...consolidatedRows, ...salesRows];
+      const vendors = Array.from(new Set(allRows.map((row: any) => row.vendor))).sort();
+      const plans = Array.from(new Set(allRows.map((row: any) => row.service_plan || 'Plan Inconnu'))).filter(plan => plan && plan.trim()).sort();
 
       return {
         vendors,
@@ -961,30 +1042,43 @@ export class BigQueryService {
     const previousYear = previousDate.getFullYear();
     const previousMonth = previousDate.getMonth() + 1;
     
-    let whereConditions = this.buildAlezFilterConditions(filters);
+    let whereConditions = ["status = 'Active'"];
+    
+    if (filters.vendeur) {
+      whereConditions.push(`sold_by = '${filters.vendeur}'`);
+    }
+    if (filters.plan) {
+      whereConditions.push(`service_plan = '${filters.plan}'`);
+    }
+    if (filters.departement) {
+      whereConditions.push(`department = '${filters.departement}'`);
+    }
+    if (filters.ville) {
+      whereConditions.push(`city = '${filters.ville}'`);
+    }
 
     const currentMTDQuery = `
       SELECT 
         COUNT(*) as transactions,
-        SUM(amount) as revenue,
+        SUM(total) as revenue,
         COUNT(DISTINCT account_id) as customers
-      FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+      FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
       WHERE ${whereConditions.join(' AND ')}
-        AND EXTRACT(YEAR FROM TIMESTAMP(CHARGED_TIME)) = ${currentYear}
-        AND EXTRACT(MONTH FROM TIMESTAMP(CHARGED_TIME)) = ${currentMonth}
-        AND EXTRACT(DAY FROM TIMESTAMP(CHARGED_TIME)) <= ${currentDay}
+        AND EXTRACT(YEAR FROM DATE(sold_date)) = ${currentYear}
+        AND EXTRACT(MONTH FROM DATE(sold_date)) = ${currentMonth}
+        AND EXTRACT(DAY FROM DATE(sold_date)) <= ${currentDay}
     `;
 
     const previousMTDQuery = `
       SELECT 
         COUNT(*) as transactions,
-        SUM(amount) as revenue,
+        SUM(total) as revenue,
         COUNT(DISTINCT account_id) as customers
-      FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+      FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
       WHERE ${whereConditions.join(' AND ')}
-        AND EXTRACT(YEAR FROM TIMESTAMP(CHARGED_TIME)) = ${previousYear}
-        AND EXTRACT(MONTH FROM TIMESTAMP(CHARGED_TIME)) = ${previousMonth}
-        AND EXTRACT(DAY FROM TIMESTAMP(CHARGED_TIME)) <= ${currentDay}
+        AND EXTRACT(YEAR FROM DATE(sold_date)) = ${previousYear}
+        AND EXTRACT(MONTH FROM DATE(sold_date)) = ${previousMonth}
+        AND EXTRACT(DAY FROM DATE(sold_date)) <= ${currentDay}
     `;
 
     try {
@@ -1917,19 +2011,19 @@ export class BigQueryService {
     this.initializeBigQuery();
 
     try {
-      let whereConditions: string[] = ["HTV_Company = 'AH'", "status = 'Active'"];
+      let whereConditions: string[] = ["status = 'Active'"];
       
       if (filters.vendeur) {
-        whereConditions.push(`sales_agent = '${this.sanitize(filters.vendeur)}'`);
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
       }
       if (filters.plan) {
-        whereConditions.push(`transaction_description = '${this.sanitize(filters.plan)}'`);
+        whereConditions.push(`service_plan = '${filters.plan}'`);
       }
       if (filters.departement) {
-        whereConditions.push(`department = '${this.sanitize(filters.departement)}'`);
+        whereConditions.push(`department = '${filters.departement}'`);
       }
       if (filters.ville) {
-        whereConditions.push(`city = '${this.sanitize(filters.ville)}'`);
+        whereConditions.push(`city = '${filters.ville}'`);
       }
       
       const filterClause = whereConditions.join(' AND ');
@@ -1945,25 +2039,29 @@ export class BigQueryService {
       const historicalQuery = `
         WITH monthly_data AS (
           SELECT 
-            FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as month,
+            FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
             COUNT(*) as transactions,
-            SUM(amount) as revenue,
+            SUM(total) as revenue,
             COUNT(DISTINCT account_id) as customers
-          FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
           WHERE ${filterClause}
-            AND DATE(TIMESTAMP(CHARGED_TIME)) >= DATE_SUB(DATE_TRUNC(CURRENT_DATE(), MONTH), INTERVAL 7 MONTH)
-            AND DATE(TIMESTAMP(CHARGED_TIME)) < DATE_TRUNC(CURRENT_DATE(), MONTH)
+            AND DATE(sold_date) >= DATE_SUB(DATE_TRUNC(CURRENT_DATE(), MONTH), INTERVAL 7 MONTH)
+            AND DATE(sold_date) < DATE_TRUNC(CURRENT_DATE(), MONTH)
           GROUP BY month
           ORDER BY month DESC
         ),
         new_customers_monthly AS (
           SELECT 
-            FORMAT_DATE('%Y-%m', PARSE_DATE('%b-%Y', install_date)) as month,
-            COUNT(DISTINCT bs_account_id) as new_customers
-          FROM \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\`
-          WHERE COMPANY = 'AH'
-            AND PARSE_DATE('%b-%Y', install_date) >= DATE_SUB(DATE_TRUNC(CURRENT_DATE(), MONTH), INTERVAL 7 MONTH)
-            AND PARSE_DATE('%b-%Y', install_date) < DATE_TRUNC(CURRENT_DATE(), MONTH)
+            FORMAT_DATE('%Y-%m', first_activity) as month,
+            COUNT(DISTINCT account_id) as new_customers
+          FROM (
+            SELECT account_id, MIN(DATE(sold_date)) as first_activity
+            FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+            WHERE ${filterClause}
+            GROUP BY account_id
+          )
+          WHERE first_activity >= DATE_SUB(DATE_TRUNC(CURRENT_DATE(), MONTH), INTERVAL 7 MONTH)
+            AND first_activity < DATE_TRUNC(CURRENT_DATE(), MONTH)
           GROUP BY month
         ),
         aggregated AS (
@@ -2009,17 +2107,21 @@ export class BigQueryService {
         WITH current_month_data AS (
           SELECT 
             COUNT(*) as transactions,
-            COALESCE(SUM(amount), 0) as revenue,
+            COALESCE(SUM(total), 0) as revenue,
             COUNT(DISTINCT account_id) as customers
-          FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
           WHERE ${filterClause}
-            AND DATE(TIMESTAMP(CHARGED_TIME)) >= DATE_TRUNC(CURRENT_DATE(), MONTH)
+            AND DATE(sold_date) >= DATE_TRUNC(CURRENT_DATE(), MONTH)
         ),
         current_month_new AS (
-          SELECT COUNT(DISTINCT bs_account_id) as new_customers
-          FROM \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\`
-          WHERE COMPANY = 'AH'
-            AND PARSE_DATE('%b-%Y', install_date) >= DATE_TRUNC(CURRENT_DATE(), MONTH)
+          SELECT COUNT(DISTINCT account_id) as new_customers
+          FROM (
+            SELECT account_id, MIN(DATE(sold_date)) as first_activity
+            FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+            WHERE ${filterClause}
+            GROUP BY account_id
+          )
+          WHERE first_activity >= DATE_TRUNC(CURRENT_DATE(), MONTH)
         )
         SELECT 
           COALESCE(cmd.transactions, 0) as transactions,
@@ -2035,11 +2137,11 @@ export class BigQueryService {
       const churnQuery = `
         WITH monthly_active AS (
           SELECT 
-            FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as month,
+            FORMAT_DATE('%Y-%m', DATE(sold_date)) as month,
             COUNT(DISTINCT account_id) as active_customers
-          FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
           WHERE ${filterClause}
-            AND DATE(TIMESTAMP(CHARGED_TIME)) >= DATE_SUB(DATE_TRUNC(CURRENT_DATE(), MONTH), INTERVAL 6 MONTH)
+            AND DATE(sold_date) >= DATE_SUB(DATE_TRUNC(CURRENT_DATE(), MONTH), INTERVAL 6 MONTH)
           GROUP BY month
           ORDER BY month DESC
         ),
@@ -2074,19 +2176,23 @@ export class BigQueryService {
       const prevQuarterQuery = `
         WITH quarter_data AS (
           SELECT 
-            SUM(amount) as revenue,
+            SUM(total) as revenue,
             COUNT(DISTINCT account_id) as customers
-          FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
           WHERE ${filterClause}
-            AND EXTRACT(YEAR FROM TIMESTAMP(CHARGED_TIME)) = ${prevQuarterYear}
-            AND EXTRACT(MONTH FROM TIMESTAMP(CHARGED_TIME)) BETWEEN ${prevQuarterStartMonth} AND ${prevQuarterEndMonth}
+            AND EXTRACT(YEAR FROM DATE(sold_date)) = ${prevQuarterYear}
+            AND EXTRACT(MONTH FROM DATE(sold_date)) BETWEEN ${prevQuarterStartMonth} AND ${prevQuarterEndMonth}
         ),
         new_customers AS (
-          SELECT COUNT(DISTINCT bs_account_id) as new_sales
-          FROM \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\`
-          WHERE COMPANY = 'AH'
-            AND EXTRACT(YEAR FROM PARSE_DATE('%b-%Y', install_date)) = ${prevQuarterYear}
-            AND EXTRACT(MONTH FROM PARSE_DATE('%b-%Y', install_date)) BETWEEN ${prevQuarterStartMonth} AND ${prevQuarterEndMonth}
+          SELECT COUNT(DISTINCT account_id) as new_sales
+          FROM (
+            SELECT account_id, MIN(DATE(sold_date)) as first_activity
+            FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+            WHERE ${filterClause}
+            GROUP BY account_id
+          )
+          WHERE EXTRACT(YEAR FROM first_activity) = ${prevQuarterYear}
+            AND EXTRACT(MONTH FROM first_activity) BETWEEN ${prevQuarterStartMonth} AND ${prevQuarterEndMonth}
         )
         SELECT 
           COALESCE(qd.revenue, 0) as revenue,
@@ -2103,17 +2209,21 @@ export class BigQueryService {
       const prevYearQuery = `
         WITH year_data AS (
           SELECT 
-            SUM(amount) as revenue,
+            SUM(total) as revenue,
             COUNT(DISTINCT account_id) as customers
-          FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
           WHERE ${filterClause}
-            AND EXTRACT(YEAR FROM TIMESTAMP(CHARGED_TIME)) = ${prevYear}
+            AND EXTRACT(YEAR FROM DATE(sold_date)) = ${prevYear}
         ),
         new_customers AS (
-          SELECT COUNT(DISTINCT bs_account_id) as new_sales
-          FROM \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\`
-          WHERE COMPANY = 'AH'
-            AND EXTRACT(YEAR FROM PARSE_DATE('%b-%Y', install_date)) = ${prevYear}
+          SELECT COUNT(DISTINCT account_id) as new_sales
+          FROM (
+            SELECT account_id, MIN(DATE(sold_date)) as first_activity
+            FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+            WHERE ${filterClause}
+            GROUP BY account_id
+          )
+          WHERE EXTRACT(YEAR FROM first_activity) = ${prevYear}
         )
         SELECT 
           COALESCE(yd.revenue, 0) as revenue,
@@ -2130,21 +2240,25 @@ export class BigQueryService {
       const currentQuarterToDateQuery = `
         WITH quarter_data AS (
           SELECT 
-            SUM(amount) as revenue,
+            SUM(total) as revenue,
             COUNT(DISTINCT account_id) as customers
-          FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
           WHERE ${filterClause}
-            AND EXTRACT(YEAR FROM TIMESTAMP(CHARGED_TIME)) = ${currentYear}
-            AND EXTRACT(MONTH FROM TIMESTAMP(CHARGED_TIME)) >= ${currentQuarterStartMonth}
-            AND EXTRACT(MONTH FROM TIMESTAMP(CHARGED_TIME)) < ${currentMonth}
+            AND EXTRACT(YEAR FROM DATE(sold_date)) = ${currentYear}
+            AND EXTRACT(MONTH FROM DATE(sold_date)) >= ${currentQuarterStartMonth}
+            AND EXTRACT(MONTH FROM DATE(sold_date)) < ${currentMonth}
         ),
         new_customers AS (
-          SELECT COUNT(DISTINCT bs_account_id) as new_sales
-          FROM \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\`
-          WHERE COMPANY = 'AH'
-            AND EXTRACT(YEAR FROM PARSE_DATE('%b-%Y', install_date)) = ${currentYear}
-            AND EXTRACT(MONTH FROM PARSE_DATE('%b-%Y', install_date)) >= ${currentQuarterStartMonth}
-            AND EXTRACT(MONTH FROM PARSE_DATE('%b-%Y', install_date)) < ${currentMonth}
+          SELECT COUNT(DISTINCT account_id) as new_sales
+          FROM (
+            SELECT account_id, MIN(DATE(sold_date)) as first_activity
+            FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+            WHERE ${filterClause}
+            GROUP BY account_id
+          )
+          WHERE EXTRACT(YEAR FROM first_activity) = ${currentYear}
+            AND EXTRACT(MONTH FROM first_activity) >= ${currentQuarterStartMonth}
+            AND EXTRACT(MONTH FROM first_activity) < ${currentMonth}
         )
         SELECT 
           COALESCE(qd.revenue, 0) as revenue,
@@ -2159,19 +2273,23 @@ export class BigQueryService {
       const currentYearToDateQuery = `
         WITH year_data AS (
           SELECT 
-            SUM(amount) as revenue,
+            SUM(total) as revenue,
             COUNT(DISTINCT account_id) as customers
-          FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
           WHERE ${filterClause}
-            AND EXTRACT(YEAR FROM TIMESTAMP(CHARGED_TIME)) = ${currentYear}
-            AND EXTRACT(MONTH FROM TIMESTAMP(CHARGED_TIME)) < ${currentMonth}
+            AND EXTRACT(YEAR FROM DATE(sold_date)) = ${currentYear}
+            AND EXTRACT(MONTH FROM DATE(sold_date)) < ${currentMonth}
         ),
         new_customers AS (
-          SELECT COUNT(DISTINCT bs_account_id) as new_sales
-          FROM \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\`
-          WHERE COMPANY = 'AH'
-            AND EXTRACT(YEAR FROM PARSE_DATE('%b-%Y', install_date)) = ${currentYear}
-            AND EXTRACT(MONTH FROM PARSE_DATE('%b-%Y', install_date)) < ${currentMonth}
+          SELECT COUNT(DISTINCT account_id) as new_sales
+          FROM (
+            SELECT account_id, MIN(DATE(sold_date)) as first_activity
+            FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+            WHERE ${filterClause}
+            GROUP BY account_id
+          )
+          WHERE EXTRACT(YEAR FROM first_activity) = ${currentYear}
+            AND EXTRACT(MONTH FROM first_activity) < ${currentMonth}
         )
         SELECT 
           COALESCE(yd.revenue, 0) as revenue,
@@ -2313,83 +2431,139 @@ export class BigQueryService {
     this.initializeBigQuery();
 
     try {
-      let whereConditions: string[] = ["COMPANY = 'AH'"];
+      let whereConditions: string[] = [];
       
       if (filters.vendeur) {
-        whereConditions.push(`vfullname = '${this.sanitize(filters.vendeur)}'`);
+        whereConditions.push(`sold_by = '${filters.vendeur}'`);
       }
       if (filters.plan) {
-        whereConditions.push(`service_plan = '${this.sanitize(filters.plan)}'`);
+        whereConditions.push(`service_plan = '${filters.plan}'`);
       }
       if (filters.departement) {
-        whereConditions.push(`sub_state = '${this.sanitize(filters.departement)}'`);
+        whereConditions.push(`department = '${filters.departement}'`);
       }
       if (filters.ville) {
-        whereConditions.push(`sub_city = '${this.sanitize(filters.ville)}'`);
+        whereConditions.push(`city = '${filters.ville}'`);
       }
       
       const filterClause = whereConditions.length > 0 ? 'AND ' + whereConditions.join(' AND ') : '';
 
       const monthlyChurnQuery = `
-        WITH monthly_stats AS (
+        WITH monthly_activity AS (
           SELECT 
-            FORMAT_DATE('%Y-%m', status_cancel_date) as month,
-            COUNT(DISTINCT CASE WHEN service_status = 'Cancelled' THEN bs_account_id END) as churned
-          FROM \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\`
-          WHERE status_cancel_date IS NOT NULL
-            AND status_cancel_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 18 MONTH)
+            account_id,
+            DATE(sold_date) as activity_date,
+            FORMAT_DATE('%Y-%m', DATE(sold_date)) as month
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+          WHERE status = 'Active'
+            AND DATE(sold_date) >= DATE_SUB(CURRENT_DATE(), INTERVAL 24 MONTH)
             ${filterClause}
-          GROUP BY month
         ),
-        active_base AS (
-          SELECT COUNT(DISTINCT bs_account_id) as active_count
-          FROM \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\`
-          WHERE service_status = 'Active'
-            ${filterClause}
+        last_activity_per_customer AS (
+          SELECT
+            account_id,
+            MAX(activity_date) as last_activity_date
+          FROM monthly_activity
+          GROUP BY account_id
+        ),
+        months AS (
+          SELECT DISTINCT month, 
+            DATE_TRUNC(PARSE_DATE('%Y-%m', month), MONTH) as month_start,
+            LAST_DAY(PARSE_DATE('%Y-%m', month)) as month_end
+          FROM monthly_activity
+          WHERE month >= FORMAT_DATE('%Y-%m', DATE_SUB(CURRENT_DATE(), INTERVAL 18 MONTH))
+        ),
+        active_base_per_month AS (
+          SELECT 
+            m.month,
+            m.month_start,
+            m.month_end,
+            COUNT(DISTINCT l.account_id) as active_base
+          FROM months m
+          CROSS JOIN last_activity_per_customer l
+          JOIN monthly_activity ma ON l.account_id = ma.account_id
+          WHERE ma.activity_date >= DATE_SUB(m.month_start, INTERVAL 90 DAY)
+            AND ma.activity_date < m.month_start
+          GROUP BY m.month, m.month_start, m.month_end
+        ),
+        churned_per_month AS (
+          SELECT 
+            m.month,
+            COUNT(DISTINCT CASE 
+              WHEN DATE_DIFF(LEAST(m.month_end, CURRENT_DATE()), l.last_activity_date, DAY) > 90 
+              THEN l.account_id 
+            END) as churned_count
+          FROM months m
+          CROSS JOIN last_activity_per_customer l
+          JOIN monthly_activity ma ON l.account_id = ma.account_id
+          WHERE ma.activity_date >= DATE_SUB(m.month_start, INTERVAL 90 DAY)
+            AND ma.activity_date < m.month_start
+          GROUP BY m.month
         )
         SELECT 
-          ms.month,
-          ab.active_count as active_base,
-          ms.churned,
-          CASE WHEN ab.active_count > 0
-            THEN ROUND((ms.churned * 100.0 / ab.active_count), 2)
-            ELSE 0 END as churn_rate
-        FROM monthly_stats ms
-        CROSS JOIN active_base ab
-        ORDER BY ms.month DESC
+          ab.month,
+          ab.active_base,
+          COALESCE(c.churned_count, 0) as churned,
+          CASE 
+            WHEN ab.active_base > 0 
+            THEN ROUND((COALESCE(c.churned_count, 0) / ab.active_base) * 100, 2)
+            ELSE 0 
+          END as churn_rate
+        FROM active_base_per_month ab
+        LEFT JOIN churned_per_month c ON ab.month = c.month
+        ORDER BY ab.month DESC
         LIMIT 12
       `;
 
       const [monthlyRows] = await this.bigquery!.query({ query: monthlyChurnQuery });
 
       const currentMonthQuery = `
-        WITH active_base AS (
-          SELECT COUNT(DISTINCT bs_account_id) as count
-          FROM \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\`
-          WHERE service_status = 'Active'
+        WITH last_activity AS (
+          SELECT
+            account_id,
+            MAX(DATE(sold_date)) as last_activity_date
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+          WHERE status = 'Active'
             ${filterClause}
+          GROUP BY account_id
+        ),
+        active_base AS (
+          SELECT COUNT(DISTINCT account_id) as count
+          FROM last_activity
+          WHERE last_activity_date >= DATE_SUB(DATE_TRUNC(CURRENT_DATE(), MONTH), INTERVAL 90 DAY)
+            AND last_activity_date < DATE_TRUNC(CURRENT_DATE(), MONTH)
+        ),
+        currently_active AS (
+          SELECT COUNT(DISTINCT account_id) as count
+          FROM last_activity
+          WHERE last_activity_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 90 DAY)
         ),
         churned_customers AS (
-          SELECT COUNT(DISTINCT bs_account_id) as count
-          FROM \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\`
-          WHERE service_status = 'Cancelled'
-            AND status_cancel_date >= DATE_TRUNC(CURRENT_DATE(), MONTH)
-            ${filterClause}
+          SELECT COUNT(DISTINCT account_id) as count
+          FROM last_activity
+          WHERE DATE_DIFF(CURRENT_DATE(), last_activity_date, DAY) > 90
+            AND last_activity_date >= DATE_SUB(DATE_TRUNC(CURRENT_DATE(), MONTH), INTERVAL 90 DAY)
+            AND last_activity_date < DATE_TRUNC(CURRENT_DATE(), MONTH)
         ),
         new_customers AS (
-          SELECT COUNT(DISTINCT bs_account_id) as count
-          FROM \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\`
-          WHERE PARSE_DATE('%b-%Y', install_date) >= DATE_TRUNC(CURRENT_DATE(), MONTH)
-            ${filterClause}
+          SELECT COUNT(DISTINCT account_id) as count
+          FROM (
+            SELECT account_id, MIN(DATE(sold_date)) as first_activity
+            FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+            WHERE status = 'Active'
+              ${filterClause}
+            GROUP BY account_id
+          )
+          WHERE first_activity >= DATE_TRUNC(CURRENT_DATE(), MONTH)
         )
         SELECT 
           (SELECT count FROM active_base) as active_base_start,
-          (SELECT count FROM active_base) as currently_active,
+          (SELECT count FROM currently_active) as currently_active,
           (SELECT count FROM churned_customers) as churned,
           (SELECT count FROM new_customers) as new_customers,
           CASE 
             WHEN (SELECT count FROM active_base) > 0 
-            THEN ROUND(((SELECT count FROM churned_customers) * 100.0 / (SELECT count FROM active_base)), 2)
+            THEN ROUND(((SELECT count FROM churned_customers) / (SELECT count FROM active_base)) * 100, 2)
             ELSE 0 
           END as churn_rate
       `;
@@ -2398,21 +2572,34 @@ export class BigQueryService {
       const summary = summaryRows.length > 0 ? summaryRows[0] : null;
 
       const departmentChurnQuery = `
-        WITH department_stats AS (
-          SELECT 
-            sub_state as departement,
-            COUNT(DISTINCT bs_account_id) as total_customers,
-            COUNT(DISTINCT CASE WHEN service_status = 'Cancelled' THEN bs_account_id END) as churned_customers
-          FROM \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\`
-          WHERE sub_state IS NOT NULL
+        WITH last_activity AS (
+          SELECT
+            account_id,
+            departement,
+            MAX(DATE(sold_date)) as last_activity_date
+          FROM \`${this.projectId}.prepaid_alez.prepaid_consolidated\`
+          WHERE status = 'Active'
+            AND departement IS NOT NULL
             ${filterClause}
-          GROUP BY sub_state
+          GROUP BY account_id, departement
+        ),
+        department_stats AS (
+          SELECT 
+            departement,
+            COUNT(DISTINCT account_id) as total_customers,
+            COUNT(DISTINCT CASE 
+              WHEN DATE_DIFF(CURRENT_DATE(), last_activity_date, DAY) > 90 
+              THEN account_id 
+            END) as churned_customers
+          FROM last_activity
+          WHERE last_activity_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 6 MONTH)
+          GROUP BY departement
         )
         SELECT 
           departement,
           total_customers,
           churned_customers,
-          ROUND((churned_customers * 100.0 / total_customers), 2) as churn_rate
+          ROUND((churned_customers / total_customers) * 100, 2) as churn_rate
         FROM department_stats
         WHERE total_customers >= 100
         ORDER BY churn_rate DESC
