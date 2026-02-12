@@ -3755,7 +3755,6 @@ export class BigQueryService {
         LEFT JOIN fx_rates fx ON EXTRACT(YEAR FROM TIMESTAMP(b.CHARGED_TIME)) = fx.year
         WHERE TIMESTAMP(b.CHARGED_TIME) >= TIMESTAMP('2024-06-01')
           AND b.trans_type = 'Subscription'
-          AND b.status = 'Active'
         GROUP BY month
         ORDER BY month ASC
       `;
