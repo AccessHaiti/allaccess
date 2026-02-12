@@ -35,7 +35,7 @@ export class BigQueryService {
     return value.replace(/'/g, "\\'").replace(/;/g, '').replace(/--/g, '');
   }
 
-  private buildRetailsFilterConditions(filters: any, baseConditions: string[] = ["TRUE"]): string[] {
+  private buildRetailsFilterConditions(filters: any, baseConditions: string[] = ["trans_type = 'Subscription'"]): string[] {
     const conditions = [...baseConditions];
     if (filters.vendeur) conditions.push(`sales_agent = '${this.sanitize(filters.vendeur)}'`);
     if (filters.plan) conditions.push(`transaction_description = '${this.sanitize(filters.plan)}'`);
@@ -52,7 +52,7 @@ export class BigQueryService {
     return conditions;
   }
 
-  private buildAlezFilterConditions(filters: any, baseConditions: string[] = ["HTV_Company = 'AH'", "status = 'Active'"]): string[] {
+  private buildAlezFilterConditions(filters: any, baseConditions: string[] = ["HTV_Company = 'AH'", "status = 'Active'", "trans_type = 'Subscription'"]): string[] {
     const conditions = [...baseConditions];
     if (filters.vendeur) conditions.push(`sales_agent = '${this.sanitize(filters.vendeur)}'`);
     if (filters.plan) conditions.push(`transaction_description = '${this.sanitize(filters.plan)}'`);

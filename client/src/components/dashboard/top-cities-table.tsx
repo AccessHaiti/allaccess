@@ -110,7 +110,7 @@ export default function TopCitiesTable({ entity, filters }: TopCitiesTableProps)
               <tbody>
                 {displayedCities.map((city, index) => (
                   <tr 
-                    key={city.city} 
+                    key={`${city.city}-${city.department}-${index}`} 
                     className="border-b border-border hover:bg-muted/50 transition-colors"
                     data-testid={`row-city-${index}`}
                   >
