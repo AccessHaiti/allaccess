@@ -1050,21 +1050,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const filters = extractOutageFilters(req.query);
       const monthlyOutages = outageService.getMonthlyOutageStats(filters);
 
-      const [prepaidChurn, monthlyRevenue] = await Promise.all([
-        bigQueryService.getPrepaidChurn({}),
-        bigQueryService.getMonthlyRevenueForCorrelation(),
-      ]);
+      subscriberService.loadData();
+      const prepaidChurn = await bigQueryService.getPrepaidChurn({});
       const monthlyChurnTrend = prepaidChurn.monthlyTrend || [];
       const churnByDept = prepaidChurn.churnByDepartment || [];
+
+      const excelRevenue = subscriberService.getAllExcelRevenue();
 
       const churnMap = new Map<string, { churnRate: number; churned: number; activeBase: number }>();
       for (const c of monthlyChurnTrend) {
         churnMap.set(c.month, { churnRate: c.churnRate, churned: c.churned, activeBase: c.activeBase });
       }
 
-      const revenueMap = new Map<string, { totalMRR: number; subscribers: number; ah: number; hn: number; th: number }>();
-      for (const r of monthlyRevenue) {
-        revenueMap.set(r.month, { totalMRR: r.totalMRR, subscribers: r.subscribers, ah: r.ah, hn: r.hn, th: r.th });
+      const revenueMap = new Map<string, { totalMRR: number; ah: number; hn: number; th: number }>();
+      for (const r of excelRevenue) {
+        if (r.month >= '2024-06') {
+          revenueMap.set(r.month, { totalMRR: r.totalRevenue, ah: r.ahRevenue, hn: r.hnRevenue, th: r.thRevenue });
+        }
       }
 
       const correlation = monthlyOutages.map(o => {
@@ -1083,7 +1085,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           churnRateLag1: churnLag1?.churnRate ?? null,
           totalMRR: rev?.totalMRR ?? null,
           mrrLag1: revLag1?.totalMRR ?? null,
-          subscribers: rev?.subscribers ?? null,
+          subscribers: null,
           revenueAH: rev?.ah ?? null,
           revenueHN: rev?.hn ?? null,
           revenueTH: rev?.th ?? null,
@@ -1107,7 +1109,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({
         monthlyCorrelation: correlation,
-        monthlyRevenue,
+        monthlyRevenue: excelRevenue.filter(r => r.month >= '2024-06'),
         departmentCorrelation,
         departmentOutages: deptOutages,
         churnTrend: monthlyChurnTrend,
