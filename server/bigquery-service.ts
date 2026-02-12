@@ -1581,7 +1581,8 @@ export class BigQueryService {
         overallARPU: 0,
         totalChurnRate: 0,
         activeSubscriptions: 0,
-        totalRevenue: 0
+        totalRevenue: 0,
+        period: ''
       };
     }
 
@@ -1600,6 +1601,7 @@ export class BigQueryService {
           SELECT FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as period
           FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
           WHERE trans_type = 'Subscription' AND CHARGED_TIME IS NOT NULL
+            AND FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) < FORMAT_TIMESTAMP('%Y-%m', CURRENT_TIMESTAMP())
           ORDER BY TIMESTAMP(CHARGED_TIME) DESC
           LIMIT 1
         )
@@ -1625,20 +1627,33 @@ export class BigQueryService {
           overallARPU: 0,
           totalChurnRate: 0,
           activeSubscriptions: 0,
-          totalRevenue: 0
+          totalRevenue: 0,
+          period: ''
         };
       }
 
       const data = rows[0];
       const totalRevenue = parseFloat(data.total_revenue) || 0;
       const totalSubscribers = parseInt(data.total_subscribers) || 0;
+
+      const [periodRows] = await this.bigquery!.query({
+        query: `SELECT FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as period
+                FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+                WHERE trans_type = 'Subscription' AND CHARGED_TIME IS NOT NULL
+                  AND FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) < FORMAT_TIMESTAMP('%Y-%m', CURRENT_TIMESTAMP())
+                ORDER BY TIMESTAMP(CHARGED_TIME) DESC
+                LIMIT 1`
+      });
+      const period = periodRows.length > 0 ? periodRows[0].period : '';
+
       return {
         totalMRR: totalRevenue,
         totalSubscribers: totalSubscribers,
         overallARPU: totalSubscribers > 0 ? totalRevenue / totalSubscribers : 0,
         totalChurnRate: 0,
         activeSubscriptions: totalSubscribers,
-        totalRevenue: totalRevenue
+        totalRevenue: totalRevenue,
+        period: period
       };
     } catch (error) {
       console.error('BigQuery Revenue Overview query failed:', error);
@@ -1648,7 +1663,8 @@ export class BigQueryService {
         overallARPU: 0,
         totalChurnRate: 0,
         activeSubscriptions: 0,
-        totalRevenue: 0
+        totalRevenue: 0,
+        period: ''
       };
     }
   }
@@ -1734,7 +1750,14 @@ export class BigQueryService {
         FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\` b
         LEFT JOIN fx_rates fx ON EXTRACT(YEAR FROM TIMESTAMP(b.CHARGED_TIME)) = fx.year
         WHERE b.trans_type = 'Subscription'
-          AND TIMESTAMP(b.CHARGED_TIME) >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 180 DAY)
+          AND FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(b.CHARGED_TIME)) = (
+            SELECT FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as period
+            FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+            WHERE trans_type = 'Subscription' AND CHARGED_TIME IS NOT NULL
+              AND FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) < FORMAT_TIMESTAMP('%Y-%m', CURRENT_TIMESTAMP())
+            ORDER BY TIMESTAMP(CHARGED_TIME) DESC
+            LIMIT 1
+          )
         GROUP BY Brand, payment_type, tariff
         ORDER BY revenue DESC
       `;
@@ -1786,7 +1809,14 @@ export class BigQueryService {
         FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\` b
         LEFT JOIN fx_rates fx ON EXTRACT(YEAR FROM TIMESTAMP(b.CHARGED_TIME)) = fx.year
         WHERE b.trans_type = 'Subscription'
-          AND TIMESTAMP(b.CHARGED_TIME) >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 180 DAY)
+          AND FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(b.CHARGED_TIME)) = (
+            SELECT FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as period
+            FROM \`${this.projectId}.${BigQueryService.VW_BILLING}\`
+            WHERE trans_type = 'Subscription' AND CHARGED_TIME IS NOT NULL
+              AND FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) < FORMAT_TIMESTAMP('%Y-%m', CURRENT_TIMESTAMP())
+            ORDER BY TIMESTAMP(CHARGED_TIME) DESC
+            LIMIT 1
+          )
           AND b.transaction_description IS NOT NULL
         GROUP BY service, Brand
         ORDER BY revenue DESC
@@ -1958,34 +1988,46 @@ export class BigQueryService {
       const [brandRows] = await this.bigquery!.query({ query: brandChurnQuery });
 
       const trendQuery = `
-        WITH monthly_churn AS (
-          SELECT 
-            FORMAT_DATE('%Y-%m', status_cancel_date) as month,
-            COUNT(DISTINCT bs_account_id) as lost_customers
-          FROM \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\`
-          WHERE service_status = 'Cancelled'
-            AND status_cancel_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 12 MONTH)
-          GROUP BY month
+        WITH months AS (
+          SELECT FORMAT_DATE('%Y-%m', DATE_SUB(CURRENT_DATE(), INTERVAL n MONTH)) as month,
+                 DATE_TRUNC(DATE_SUB(CURRENT_DATE(), INTERVAL n MONTH), MONTH) as month_start,
+                 DATE_SUB(DATE_TRUNC(DATE_SUB(CURRENT_DATE(), INTERVAL (n-1) MONTH), MONTH), INTERVAL 1 DAY) as month_end
+          FROM UNNEST(GENERATE_ARRAY(1, 12)) as n
         ),
-        monthly_active AS (
+        monthly_stats AS (
           SELECT 
-            FORMAT_DATE('%Y-%m', DATE_TRUNC(CURRENT_DATE(), MONTH)) as month,
-            COUNT(DISTINCT bs_account_id) as current_active
-          FROM \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\`
-          WHERE service_status = 'Active'
+            m.month,
+            COUNT(DISTINCT CASE 
+              WHEN PARSE_DATE('%b-%Y', a.install_date) <= m.month_end
+                AND (a.service_status = 'Active' OR a.status_cancel_date > m.month_end)
+              THEN a.bs_account_id 
+            END) as active_at_end,
+            COUNT(DISTINCT CASE 
+              WHEN a.service_status = 'Cancelled' 
+                AND a.status_cancel_date >= m.month_start
+                AND a.status_cancel_date <= m.month_end
+              THEN a.bs_account_id 
+            END) as lost_customers,
+            COUNT(DISTINCT CASE 
+              WHEN PARSE_DATE('%b-%Y', a.install_date) >= m.month_start
+                AND PARSE_DATE('%b-%Y', a.install_date) <= m.month_end
+              THEN a.bs_account_id 
+            END) as new_customers
+          FROM months m
+          CROSS JOIN \`${this.projectId}.${BigQueryService.VW_ACCOUNT}\` a
+          GROUP BY m.month
         )
         SELECT 
-          mc.month,
-          COALESCE(ma.current_active, 0) as current_active,
-          COALESCE(ma.current_active, 0) + mc.lost_customers as prev_active,
-          mc.lost_customers,
-          CASE WHEN COALESCE(ma.current_active, 0) + mc.lost_customers > 0
-            THEN ROUND(mc.lost_customers * 100.0 / (COALESCE(ma.current_active, 0) + mc.lost_customers), 2)
+          month,
+          active_at_end as current_active,
+          active_at_end + lost_customers as prev_active,
+          lost_customers,
+          new_customers,
+          CASE WHEN active_at_end + lost_customers > 0
+            THEN ROUND(lost_customers * 100.0 / (active_at_end + lost_customers), 2)
             ELSE 0 END as churn_rate
-        FROM monthly_churn mc
-        LEFT JOIN monthly_active ma ON TRUE
-        ORDER BY mc.month ASC
-        LIMIT 12
+        FROM monthly_stats
+        ORDER BY month ASC
       `;
 
       const [trendRows] = await this.bigquery!.query({ query: trendQuery });
@@ -2008,6 +2050,7 @@ export class BigQueryService {
           currentActive: parseInt(row.current_active) || 0,
           previousActive: parseInt(row.prev_active) || 0,
           lostCustomers: parseInt(row.lost_customers) || 0,
+          newCustomers: parseInt(row.new_customers) || 0,
           churnRate: parseFloat(row.churn_rate) || 0
         }))
       };
