@@ -33,6 +33,10 @@ import { RetailsKPIDashboard } from "@/components/dashboard/retails-kpi-dashboar
 import { SalesByCity } from "@/components/dashboard/sales-by-city";
 import type { Entity, Filters } from "@shared/schema";
 import { formatActiveFilters } from "@/lib/utils";
+import { generateBillingReport } from "@/lib/pdf-report";
+import { FileDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Dashboard() {
   const [location] = useLocation();
@@ -50,6 +54,8 @@ export default function Dashboard() {
   }, [location]);
   const [dateRange, setDateRange] = useState("Last 30 Days");
   const [filters, setFilters] = useState<Filters>({});
+  const [isExporting, setIsExporting] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     setFilters({});
@@ -118,6 +124,34 @@ export default function Dashboard() {
         {/* Revenue Page Components - Only show for revenue */}
         {selectedEntity === "revenue" ? (
           <>
+            <div className="mb-6 flex justify-end">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isExporting}
+                onClick={async () => {
+                  setIsExporting(true);
+                  try {
+                    await generateBillingReport();
+                    toast({
+                      title: "Report Downloaded",
+                      description: "Your billing report PDF has been saved.",
+                    });
+                  } catch (err) {
+                    toast({
+                      title: "Export Failed",
+                      description: "Could not generate the report. Please try again.",
+                      variant: "destructive",
+                    });
+                  } finally {
+                    setIsExporting(false);
+                  }
+                }}
+              >
+                <FileDown className="h-4 w-4 mr-2" />
+                {isExporting ? "Generating..." : "Export PDF Report"}
+              </Button>
+            </div>
             <div className="mb-8">
               <RevenueOverview entity={selectedEntity} />
             </div>
