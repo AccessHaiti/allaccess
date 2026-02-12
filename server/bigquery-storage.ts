@@ -119,115 +119,133 @@ export class BigQueryStorage implements IStorage {
   }
 
   private async getVendorCount(entity: string): Promise<number> {
-    if (entity === 'alez') {
-      try {
-        const query = `SELECT COUNT(DISTINCT vendor) as count FROM \`looker-studio-htv.prepaid_alez.prepaid_consolidated\` WHERE status = 'Active'`;
-        const [rows] = await bigQueryService.query({ query, params: {} });
-        return parseInt(rows[0]?.count) || 0;
-      } catch (error) {
-        console.error('Failed to get vendor count:', error);
+    try {
+      let query: string;
+      if (entity === 'alez') {
+        query = `SELECT COUNT(DISTINCT vendor) as count FROM \`looker-studio-htv.prepaid_alez.prepaid_consolidated\` WHERE status = 'Active'`;
+      } else if (entity === 'retails') {
+        query = `SELECT COUNT(DISTINCT sales_agent) as count FROM \`looker-studio-htv.IH_HTV_JPC.vw_Billing_Consolidated\` WHERE trans_type = 'Subscription' AND sales_agent IS NOT NULL AND sales_agent != ''`;
+      } else {
         return 0;
       }
+      const [rows] = await bigQueryService.query({ query, params: {} });
+      return parseInt(rows[0]?.count) || 0;
+    } catch (error) {
+      console.error('Failed to get vendor count:', error);
+      return 0;
     }
-    return 0;
   }
 
   private async getServicePlanCount(entity: string): Promise<number> {
-    if (entity === 'alez') {
-      try {
-        const query = `SELECT COUNT(DISTINCT service_plan) as count FROM \`looker-studio-htv.prepaid_alez.prepaid_consolidated\` WHERE status = 'Active'`;
-        const [rows] = await bigQueryService.query({ query, params: {} });
-        return parseInt(rows[0]?.count) || 0;
-      } catch (error) {
-        console.error('Failed to get service plan count:', error);
+    try {
+      let query: string;
+      if (entity === 'alez') {
+        query = `SELECT COUNT(DISTINCT service_plan) as count FROM \`looker-studio-htv.prepaid_alez.prepaid_consolidated\` WHERE status = 'Active'`;
+      } else if (entity === 'retails') {
+        query = `SELECT COUNT(DISTINCT transaction_description) as count FROM \`looker-studio-htv.IH_HTV_JPC.vw_Billing_Consolidated\` WHERE trans_type = 'Subscription' AND transaction_description IS NOT NULL`;
+      } else {
         return 0;
       }
+      const [rows] = await bigQueryService.query({ query, params: {} });
+      return parseInt(rows[0]?.count) || 0;
+    } catch (error) {
+      console.error('Failed to get service plan count:', error);
+      return 0;
     }
-    return 0;
   }
 
   private async getCityCount(entity: string): Promise<number> {
-    if (entity === 'alez') {
-      try {
-        const query = `SELECT COUNT(DISTINCT city) as count FROM \`looker-studio-htv.prepaid_alez.prepaid_consolidated\` WHERE status = 'Active'`;
-        const [rows] = await bigQueryService.query({ query, params: {} });
-        return parseInt(rows[0]?.count) || 0;
-      } catch (error) {
-        console.error('Failed to get city count:', error);
+    try {
+      let query: string;
+      if (entity === 'alez') {
+        query = `SELECT COUNT(DISTINCT city) as count FROM \`looker-studio-htv.prepaid_alez.prepaid_consolidated\` WHERE status = 'Active'`;
+      } else if (entity === 'retails') {
+        query = `SELECT COUNT(DISTINCT city) as count FROM \`looker-studio-htv.IH_HTV_JPC.vw_Billing_Consolidated\` WHERE trans_type = 'Subscription' AND city IS NOT NULL AND city != ''`;
+      } else {
         return 0;
       }
+      const [rows] = await bigQueryService.query({ query, params: {} });
+      return parseInt(rows[0]?.count) || 0;
+    } catch (error) {
+      console.error('Failed to get city count:', error);
+      return 0;
     }
-    return 0;
   }
 
   private async getDepartmentCount(entity: string): Promise<number> {
-    if (entity === 'alez') {
-      try {
-        const query = `SELECT COUNT(DISTINCT departement) as count FROM \`looker-studio-htv.prepaid_alez.prepaid_consolidated\` WHERE status = 'Active'`;
-        const [rows] = await bigQueryService.query({ query, params: {} });
-        return parseInt(rows[0]?.count) || 0;
-      } catch (error) {
-        console.error('Failed to get department count:', error);
+    try {
+      let query: string;
+      if (entity === 'alez') {
+        query = `SELECT COUNT(DISTINCT departement) as count FROM \`looker-studio-htv.prepaid_alez.prepaid_consolidated\` WHERE status = 'Active'`;
+      } else if (entity === 'retails') {
+        query = `SELECT COUNT(DISTINCT department) as count FROM \`looker-studio-htv.IH_HTV_JPC.vw_Billing_Consolidated\` WHERE trans_type = 'Subscription' AND department IS NOT NULL AND department != ''`;
+      } else {
         return 0;
       }
+      const [rows] = await bigQueryService.query({ query, params: {} });
+      return parseInt(rows[0]?.count) || 0;
+    } catch (error) {
+      console.error('Failed to get department count:', error);
+      return 0;
     }
-    return 0;
   }
 
   private async getUniqueCustomersForMonth(entity: string, month: string): Promise<number> {
-    if (entity === 'alez') {
-      try {
-        // Calculer les clients uniques pour ce mois spécifique
-        // On compte seulement la première transaction de chaque client dans le mois
-        const query = `
+    try {
+      let query: string;
+      if (entity === 'alez') {
+        query = `
           SELECT COUNT(DISTINCT account_id) as count
-          FROM (
-            SELECT 
-              account_id,
-              ROW_NUMBER() OVER (
-                PARTITION BY account_id, FORMAT_DATE('%Y-%m', DATE(sold_date))
-                ORDER BY sold_date ASC
-              ) as rn
-            FROM \`looker-studio-htv.prepaid_alez.prepaid_consolidated\`
-            WHERE status = 'Active' 
-              AND FORMAT_DATE('%Y-%m', DATE(sold_date)) = @month
-          ) first_transactions
-          WHERE rn = 1
+          FROM \`looker-studio-htv.prepaid_alez.prepaid_consolidated\`
+          WHERE status = 'Active' 
+            AND FORMAT_DATE('%Y-%m', DATE(sold_date)) = @month
         `;
-        const [rows] = await bigQueryService.query({ 
-          query, 
-          params: { month } 
-        });
-        return parseInt(rows[0]?.count) || 0;
-      } catch (error) {
-        console.error('Failed to get unique customers for month:', error);
+      } else if (entity === 'retails') {
+        query = `
+          SELECT COUNT(DISTINCT account_id) as count
+          FROM \`looker-studio-htv.IH_HTV_JPC.vw_Billing_Consolidated\`
+          WHERE trans_type = 'Subscription'
+            AND FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) = @month
+        `;
+      } else {
         return 0;
       }
+      const [rows] = await bigQueryService.query({ query, params: { month } });
+      return parseInt(rows[0]?.count) || 0;
+    } catch (error) {
+      console.error('Failed to get unique customers for month:', error);
+      return 0;
     }
-    return 0;
   }
 
   private async getUniqueCustomersForLocation(entity: string, city: string, department: string): Promise<number> {
-    if (entity === 'alez') {
-      try {
-        const query = `
+    try {
+      let query: string;
+      if (entity === 'alez') {
+        query = `
           SELECT COUNT(DISTINCT account_id) as count
           FROM \`looker-studio-htv.prepaid_alez.prepaid_consolidated\`
           WHERE status = 'Active' 
             AND city = @city 
             AND departement = @department
         `;
-        const [rows] = await bigQueryService.query({ 
-          query, 
-          params: { city, department } 
-        });
-        return parseInt(rows[0]?.count) || 0;
-      } catch (error) {
-        console.error('Failed to get unique customers for location:', error);
+      } else if (entity === 'retails') {
+        query = `
+          SELECT COUNT(DISTINCT account_id) as count
+          FROM \`looker-studio-htv.IH_HTV_JPC.vw_Billing_Consolidated\`
+          WHERE trans_type = 'Subscription'
+            AND city = @city 
+            AND department = @department
+        `;
+      } else {
         return 0;
       }
+      const [rows] = await bigQueryService.query({ query, params: { city, department } });
+      return parseInt(rows[0]?.count) || 0;
+    } catch (error) {
+      console.error('Failed to get unique customers for location:', error);
+      return 0;
     }
-    return 0;
   }
 
   async getCityTrends(entity: Entity): Promise<any[]> {

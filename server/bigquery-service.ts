@@ -479,7 +479,7 @@ export class BigQueryService {
       const [rows] = await this.bigquery!.query(options);
       return rows.map(row => ({
         city: row.city,
-        department: this.getDepartmentForCity(row.city || ''),
+        department: (entity === 'retails' && row.department) ? row.department : this.getDepartmentForCity(row.city || ''),
         revenue: parseFloat(row.revenue),
         transactions: parseInt(row.transactions)
       }));
