@@ -5,6 +5,11 @@ import { setupVite, serveStatic, log } from "./vite";
 import { switchToBigQuery } from "./storage";
 
 const app = express();
+
+app.get("/_health", (_req, res) => {
+  res.json({ status: "ok", env: process.env.NODE_ENV, pid: process.pid });
+});
+
 app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
@@ -82,7 +87,16 @@ async function initializeBigQuery() {
   if (app.get("env") === "development") {
     await setupVite(app, server);
   } else {
-    serveStatic(app);
+    log(`Production mode - serving static files`);
+    try {
+      serveStatic(app);
+      log(`Static file serving configured successfully`);
+    } catch (err: any) {
+      log(`ERROR setting up static serving: ${err.message}`);
+      app.use("*", (_req: Request, res: Response) => {
+        res.status(500).send("Server error: " + err.message);
+      });
+    }
   }
 
   // ALWAYS serve the app on the port specified in the environment variable PORT
