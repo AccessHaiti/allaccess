@@ -73,16 +73,18 @@ async function seedAdminUser() {
   const adminPassword = process.env.DASHBOARD_PASSWORD;
   if (!adminUsername || !adminPassword) return;
 
-  const existing = await db.select().from(dashboardUsers).where(eq(dashboardUsers.username, adminUsername));
+  const existing = await db.select().from(dashboardUsers).where(eq(dashboardUsers.username, adminUsername.toLowerCase()));
   if (existing.length === 0) {
     const hash = await bcrypt.hash(adminPassword, 10);
     await db.insert(dashboardUsers).values({
-      username: adminUsername,
+      username: adminUsername.toLowerCase(),
       passwordHash: hash,
       displayName: "Administrator",
       role: "admin",
       allowedPages: AVAILABLE_PAGES.map(p => p.id),
       isActive: true,
+      emailConfirmed: true,
+      mustChangePassword: false,
     });
     console.log(`✅ Admin user "${adminUsername}" created`);
   }
