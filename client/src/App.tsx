@@ -3,28 +3,95 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import BigQueryProtected from "@/components/bigquery-protected";
+import BigQueryProtected, { useAuth } from "@/components/bigquery-protected";
 import CEODashboard from "@/pages/ceo";
 import Dashboard from "@/pages/dashboard";
 import BigQueryExplorerPage from "@/pages/bigquery-explorer";
 import QueryCenter from "@/pages/query-center";
 import KPITrackerDashboard from "@/pages/kpi-tracker";
 import NetworkImpactPage from "@/pages/network-impact";
+import AdminPage from "@/pages/admin";
 import NotFound from "@/pages/not-found";
+import { Card, CardContent } from "@/components/ui/card";
+import { ShieldAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Link } from "wouter";
+
+function AccessDenied({ page }: { page: string }) {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
+      <Card className="w-full max-w-md text-center">
+        <CardContent className="p-8 space-y-4">
+          <ShieldAlert className="w-12 h-12 text-red-500 mx-auto" />
+          <h2 className="text-xl font-bold">Access Denied</h2>
+          <p className="text-gray-500">You do not have permission to access this page. Contact your administrator to request access.</p>
+          <Link href="/">
+            <Button>Go to Home</Button>
+          </Link>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function ProtectedRoute({ page, children }: { page: string; children: React.ReactNode }) {
+  const { canAccess } = useAuth();
+  if (!canAccess(page)) {
+    return <AccessDenied page={page} />;
+  }
+  return <>{children}</>;
+}
 
 function Router() {
+  const { canAccess } = useAuth();
+
+  const defaultPage = canAccess("ceo") ? "/" :
+    canAccess("kpi-tracker") ? "/kpi-tracker" :
+    canAccess("billing") ? "/billing" :
+    canAccess("retails") ? "/retails" :
+    canAccess("alez") ? "/alez" :
+    canAccess("network-impact") ? "/network-impact" :
+    canAccess("admin") ? "/admin" : "/";
+
   return (
     <Switch>
-      <Route path="/" component={CEODashboard} />
-      <Route path="/ceo" component={CEODashboard} />
-      <Route path="/kpi-tracker" component={KPITrackerDashboard} />
-      <Route path="/network-impact" component={NetworkImpactPage} />
-      <Route path="/dashboard" component={Dashboard} />
-      <Route path="/alez" component={Dashboard} />
-      <Route path="/billing" component={Dashboard} />
-      <Route path="/retails" component={Dashboard} />
-      <Route path="/bigquery" component={BigQueryExplorerPage} />
-      <Route path="/query-center" component={QueryCenter} />
+      <Route path="/">
+        {canAccess("ceo") ? <CEODashboard /> : (
+          defaultPage !== "/" ? (
+            (() => { window.location.href = defaultPage; return null; })()
+          ) : <AccessDenied page="ceo" />
+        )}
+      </Route>
+      <Route path="/ceo">
+        <ProtectedRoute page="ceo"><CEODashboard /></ProtectedRoute>
+      </Route>
+      <Route path="/kpi-tracker">
+        <ProtectedRoute page="kpi-tracker"><KPITrackerDashboard /></ProtectedRoute>
+      </Route>
+      <Route path="/network-impact">
+        <ProtectedRoute page="network-impact"><NetworkImpactPage /></ProtectedRoute>
+      </Route>
+      <Route path="/dashboard">
+        <ProtectedRoute page="retails"><Dashboard /></ProtectedRoute>
+      </Route>
+      <Route path="/alez">
+        <ProtectedRoute page="alez"><Dashboard /></ProtectedRoute>
+      </Route>
+      <Route path="/billing">
+        <ProtectedRoute page="billing"><Dashboard /></ProtectedRoute>
+      </Route>
+      <Route path="/retails">
+        <ProtectedRoute page="retails"><Dashboard /></ProtectedRoute>
+      </Route>
+      <Route path="/bigquery">
+        <ProtectedRoute page="bigquery"><BigQueryExplorerPage /></ProtectedRoute>
+      </Route>
+      <Route path="/query-center">
+        <ProtectedRoute page="query-center"><QueryCenter /></ProtectedRoute>
+      </Route>
+      <Route path="/admin">
+        <ProtectedRoute page="admin"><AdminPage /></ProtectedRoute>
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );

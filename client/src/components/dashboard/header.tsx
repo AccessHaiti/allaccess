@@ -1,5 +1,6 @@
-import { Download, RefreshCw, MessageSquare, LogOut } from "lucide-react";
+import { Download, RefreshCw, MessageSquare, LogOut, Users } from "lucide-react";
 import { useBigQueryAuth } from "@/hooks/useBigQueryAuth";
+import { useAuth } from "@/components/bigquery-protected";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
@@ -28,6 +29,7 @@ export default function DashboardHeader({
 }: DashboardHeaderProps) {
   const { toast } = useToast();
   const { logout } = useBigQueryAuth();
+  const { isAdmin, user: authUser } = useAuth();
 
   const handleExport = () => {
     toast({
@@ -115,6 +117,17 @@ export default function DashboardHeader({
             >
               <RefreshCw className="w-4 h-4" />
             </Button>
+
+            {isAdmin && (
+              <Link href="/admin">
+                <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white">
+                  <Users className="w-4 h-4 mr-1" />
+                  <span className="hidden sm:inline">Admin</span>
+                </Button>
+              </Link>
+            )}
+
+            <span className="text-xs text-blue-200 hidden lg:inline">{authUser?.displayName}</span>
 
             <Button variant="ghost" size="sm" className="bg-red-500/20 hover:bg-red-500/40 text-red-300 hover:text-white p-2" onClick={() => logout().then(() => window.location.reload())} title="Sign Out">
               <LogOut className="w-4 h-4" />

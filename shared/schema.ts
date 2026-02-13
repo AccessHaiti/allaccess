@@ -1,14 +1,13 @@
 import { z } from "zod";
-import { pgTable, text, serial, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, jsonb, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 
-// Saved Queries Table - for storing user reports and queries
 export const savedQueries = pgTable("saved_queries", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   description: text("description"),
-  queryType: text("query_type").notNull(), // 'report_builder' | 'ai_chat'
-  queryConfig: jsonb("query_config").notNull(), // stores metrics, dimensions, filters, etc.
+  queryType: text("query_type").notNull(),
+  queryConfig: jsonb("query_config").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -22,7 +21,54 @@ export const insertSavedQuerySchema = createInsertSchema(savedQueries).omit({
 export type InsertSavedQuery = z.infer<typeof insertSavedQuerySchema>;
 export type SavedQuery = typeof savedQueries.$inferSelect;
 
-// Analytics Data Types
+export const dashboardUsers = pgTable("dashboard_users", {
+  id: serial("id").primaryKey(),
+  username: text("username").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  displayName: text("display_name").notNull(),
+  role: text("role").notNull().default("viewer"),
+  allowedPages: text("allowed_pages").array().notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertDashboardUserSchema = createInsertSchema(dashboardUsers).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertDashboardUser = z.infer<typeof insertDashboardUserSchema>;
+export type DashboardUser = typeof dashboardUsers.$inferSelect;
+
+export const AVAILABLE_PAGES = [
+  { id: "ceo", label: "CEO Dashboard" },
+  { id: "kpi-tracker", label: "KPI Tracker" },
+  { id: "network-impact", label: "Network Impact" },
+  { id: "alez", label: "Alez" },
+  { id: "retails", label: "Retails" },
+  { id: "billing", label: "Billing" },
+  { id: "query-center", label: "Query Center" },
+  { id: "bigquery", label: "BigQuery Explorer" },
+  { id: "admin", label: "User Management" },
+] as const;
+
+export const createUserSchema = z.object({
+  username: z.string().min(3).max(50),
+  password: z.string().min(6),
+  displayName: z.string().min(1).max(100),
+  role: z.enum(["admin", "viewer"]),
+  allowedPages: z.array(z.string()).min(1),
+  isActive: z.boolean().default(true),
+});
+
+export const updateUserSchema = z.object({
+  displayName: z.string().min(1).max(100).optional(),
+  role: z.enum(["admin", "viewer"]).optional(),
+  allowedPages: z.array(z.string()).min(1).optional(),
+  isActive: z.boolean().optional(),
+  password: z.string().min(6).optional(),
+});
+
 export const analyticsMetricsSchema = z.object({
   totalTransactions: z.number(),
   totalRevenue: z.number(),
@@ -70,8 +116,7 @@ export type GeographicalData = z.infer<typeof geographicalDataSchema>;
 export type Entity = z.infer<typeof entitySchema>;
 export type Filters = z.infer<typeof filtersSchema>;
 
-// Original user types (keeping for compatibility)
-export const users = null as any; // Placeholder since we're not using database
+export const users = null as any;
 export const insertUserSchema = z.object({
   username: z.string(),
   password: z.string(),
@@ -84,7 +129,6 @@ export type User = {
   password: string;
 };
 
-// BigQuery Admin Authentication
 export const bigQueryAdminSchema = z.object({
   username: z.string(),
   password: z.string(),

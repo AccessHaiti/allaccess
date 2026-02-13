@@ -10,6 +10,7 @@ import {
   BarChart3, Building, RefreshCw, MessageSquare, Target, FileSpreadsheet, WifiOff, Download, LogOut
 } from "lucide-react";
 import { useBigQueryAuth } from "@/hooks/useBigQueryAuth";
+import { useAuth } from "@/components/bigquery-protected";
 import { formatNumber, formatCurrency } from "@/lib/utils";
 import { exportMultipleSheets } from "@/lib/export-utils";
 import { Link } from "wouter";
@@ -1320,6 +1321,7 @@ export default function CEODashboard() {
 
 function Header({ onEntityChange, onRefresh, onExport }: { onEntityChange: (entity: string) => void; onRefresh?: () => void; onExport?: () => void }) {
   const { logout } = useBigQueryAuth();
+  const { isAdmin, user } = useAuth();
   return (
     <header className="bg-gradient-to-r from-slate-800 to-slate-900 text-white shadow-lg">
       <div className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8">
@@ -1379,6 +1381,17 @@ function Header({ onEntityChange, onRefresh, onExport }: { onEntityChange: (enti
                 <RefreshCw className="w-4 h-4" />
               </Button>
             )}
+
+            {isAdmin && (
+              <Link href="/admin">
+                <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white">
+                  <Users className="w-4 h-4 mr-1" />
+                  <span className="hidden sm:inline">Admin</span>
+                </Button>
+              </Link>
+            )}
+
+            <span className="text-xs text-slate-400 hidden lg:inline">{user?.displayName}</span>
 
             <Button variant="ghost" size="sm" className="bg-red-500/20 hover:bg-red-500/40 text-red-300 hover:text-white p-2" onClick={() => logout().then(() => window.location.reload())} title="Sign Out">
               <LogOut className="w-4 h-4" />
