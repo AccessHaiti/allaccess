@@ -1210,20 +1210,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       const chatResponse = await aiChatService.chat(messages);
       
-      let responseText = "";
-      if (chatResponse.understanding) {
-        responseText += chatResponse.understanding + "\n\n";
-      }
-      if (chatResponse.analysis) {
-        responseText += chatResponse.analysis;
-      }
-      if (chatResponse.follow_up_questions && chatResponse.follow_up_questions.length > 0) {
-        responseText += "\n\n**Suggested questions:**\n" + chatResponse.follow_up_questions.map(q => `• ${q}`).join("\n");
-      }
-      
       res.json({ 
-        response: responseText.trim() || chatResponse.raw_response || "Response unavailable",
-        result: chatResponse.executed_result || null,
+        response: chatResponse.response || "Response unavailable",
+        result: chatResponse.result || null,
       });
     } catch (error: any) {
       console.error('AI Chat error:', error);
@@ -1233,17 +1222,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Generate query from natural language prompt
   app.post("/api/query-center/generate-query", requireAuth, requirePage("query-center"), async (req, res) => {
-    try {
-      const { prompt } = req.body;
-      if (!prompt) {
-        return res.status(400).json({ error: "Prompt required" });
-      }
-      const queryConfig = await aiChatService.generateQueryFromPrompt(prompt);
-      res.json(queryConfig);
-    } catch (error: any) {
-      console.error('Generate query error:', error);
-      res.status(500).json({ error: error.message || "Failed to generate query" });
-    }
+    res.status(501).json({ error: "Use AI Chat instead" });
   });
 
   // Execute a custom report query
