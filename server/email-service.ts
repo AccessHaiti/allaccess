@@ -12,6 +12,12 @@ const FROM_NAME = "HTV Group Analytics";
 const FROM_EMAIL = process.env.SMTP_EMAIL || "noreply@accesshaiti.net";
 
 function getBaseUrl(): string {
+  if (process.env.APP_BASE_URL) {
+    return process.env.APP_BASE_URL.replace(/\/$/, '');
+  }
+  if (process.env.REPLIT_DEPLOYMENT_URL) {
+    return `https://${process.env.REPLIT_DEPLOYMENT_URL}`;
+  }
   if (process.env.REPLIT_DEV_DOMAIN) {
     return `https://${process.env.REPLIT_DEV_DOMAIN}`;
   }
