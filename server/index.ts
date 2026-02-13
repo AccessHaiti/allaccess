@@ -53,7 +53,7 @@ async function initializeBigQuery() {
         log('⚠️  BigQuery initialization failed, using mock data');
       }
     } catch (error) {
-      log(`⚠️  BigQuery error, using mock data: ${error.message}`);
+      log(`⚠️  BigQuery error, using mock data: ${(error as any).message}`);
     }
   } else {
     log('ℹ️  Using mock data (BigQuery credentials not configured)');
