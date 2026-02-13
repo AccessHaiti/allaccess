@@ -55,23 +55,28 @@ export default function AdminPage() {
   });
 
   const [resendInfo, setResendInfo] = useState<{ link: string; tempPassword: string; userEmail: string } | null>(null);
+  const [resendingUserId, setResendingUserId] = useState<number | null>(null);
 
   const resendMutation = useMutation({
     mutationFn: async (userId: number) => {
+      setResendingUserId(userId);
       const response = await apiRequest("POST", `/api/admin/users/${userId}/resend-invitation`);
       return response.json();
     },
     onSuccess: (data, userId) => {
+      setResendingUserId(null);
+      const targetUser = users.find(u => u.id === userId);
       if (data.emailSent) {
         toast({ title: "Invitation email resent" });
-        setResendInfo(null);
-      } else if (data.confirmationLink) {
-        const targetUser = users.find(u => u.id === userId);
-        setResendInfo({ link: data.confirmationLink, tempPassword: data.tempPassword, userEmail: targetUser?.username || '' });
+      } else {
         toast({ title: "Email delivery failed", description: "Copy the link below and share it manually.", variant: "destructive" });
+      }
+      if (data.confirmationLink) {
+        setResendInfo({ link: data.confirmationLink, tempPassword: data.tempPassword, userEmail: targetUser?.username || '' });
       }
     },
     onError: (error: any) => {
+      setResendingUserId(null);
       toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
@@ -137,7 +142,7 @@ export default function AdminPage() {
         {resendInfo && (
           <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg space-y-3">
             <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold text-amber-800">Email delivery failed for {resendInfo.userEmail}. Share these details manually:</p>
+              <p className="text-sm font-semibold text-amber-800">Invitation details for {resendInfo.userEmail}. You can share these manually:</p>
               <Button variant="ghost" size="sm" onClick={() => setResendInfo(null)}><X className="w-4 h-4" /></Button>
             </div>
             <div className="grid sm:grid-cols-2 gap-3">
@@ -208,11 +213,11 @@ export default function AdminPage() {
                           variant="outline"
                           size="sm"
                           className="text-blue-600 hover:bg-blue-50"
-                          disabled={resendMutation.isPending}
+                          disabled={resendingUserId !== null}
                           onClick={() => resendMutation.mutate(u.id)}
                           title="Resend invitation email"
                         >
-                          <RefreshCw className={`w-4 h-4 ${resendMutation.isPending ? 'animate-spin' : ''}`} />
+                          <RefreshCw className={`w-4 h-4 ${resendingUserId === u.id ? 'animate-spin' : ''}`} />
                         </Button>
                       )}
                       <Dialog open={editUser?.id === u.id} onOpenChange={(open) => { if (!open) setEditUser(null); }}>

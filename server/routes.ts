@@ -187,9 +187,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .where(eq(dashboardUsers.id, userId));
 
       const emailSent = await sendConfirmationEmail(user.username, user.displayName, tempPassword, newToken);
-      const confirmationLink = !emailSent ? getConfirmationUrl(newToken) : undefined;
-      const tempPasswordForAdmin = !emailSent ? tempPassword : undefined;
-      res.json({ success: true, emailSent, confirmationLink, tempPassword: tempPasswordForAdmin });
+      const confirmationLink = getConfirmationUrl(newToken);
+      res.json({ success: true, emailSent, confirmationLink, tempPassword });
     } catch (error) {
       console.error('Error resending invitation:', error);
       res.status(500).json({ error: 'Failed to resend invitation' });
