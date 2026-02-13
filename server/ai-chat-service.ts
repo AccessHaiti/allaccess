@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { bigQueryService } from "./bigquery-service";
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY || 'dummy-key' });
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 const SYSTEM_PROMPT = `You are an expert analytics assistant for the HTV Group Analytics Dashboard.
 You help users query and analyze business data for the HTV Group (Access Haiti, Hainet, Tele Haiti).
