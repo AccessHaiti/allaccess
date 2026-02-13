@@ -1210,7 +1210,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       const chatResponse = await aiChatService.chat(messages);
       
-      // Format the response for the frontend
       let responseText = "";
       if (chatResponse.understanding) {
         responseText += chatResponse.understanding + "\n\n";
@@ -1219,18 +1218,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         responseText += chatResponse.analysis;
       }
       if (chatResponse.follow_up_questions && chatResponse.follow_up_questions.length > 0) {
-        responseText += "\n\n**Questions suggérées:**\n" + chatResponse.follow_up_questions.map(q => `• ${q}`).join("\n");
+        responseText += "\n\n**Suggested questions:**\n" + chatResponse.follow_up_questions.map(q => `• ${q}`).join("\n");
       }
       
       res.json({ 
-        response: responseText.trim() || chatResponse.raw_response || "Réponse non disponible",
-        result: chatResponse.query_suggestion ? { 
-          metrics: { 
-            entity: chatResponse.query_suggestion.entity,
-            requestedMetrics: chatResponse.query_suggestion.metrics,
-            requestedDimensions: chatResponse.query_suggestion.dimensions
-          }
-        } : null
+        response: responseText.trim() || chatResponse.raw_response || "Response unavailable",
+        result: chatResponse.executed_result || null,
       });
     } catch (error: any) {
       console.error('AI Chat error:', error);
@@ -1258,38 +1251,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { entity, metrics, dimensions, filters, period } = req.body;
       
-      // Build the query based on config
       const queryFilters: any = { ...filters };
-      if (period) {
+      if (period && period !== 'all') {
         queryFilters.periode = period;
       }
 
-      // Execute based on entity and requested data
       let result: any = {};
 
-      if (entity === 'alez') {
-        if (metrics.includes('revenue') || metrics.includes('transactions') || metrics.includes('customers')) {
+      const hasMetrics = metrics.some((m: string) => ['billing', 'revenue', 'transactions', 'customers', 'arpu'].includes(m));
+      const hasTrends = dimensions.some((d: string) => ['month', 'quarter', 'year'].includes(d));
+      const hasGeo = dimensions.some((d: string) => ['department', 'city'].includes(d));
+
+      if (entity === 'all') {
+        if (hasMetrics) {
+          result.metrics = await bigQueryService.getAnalyticsMetrics('revenue', queryFilters);
+        }
+        if (hasTrends) {
+          result.trends = await bigQueryService.getRevenueTrends('revenue');
+        }
+        result.byEntity = await bigQueryService.getRevenueByEntity('revenue');
+        if (hasGeo) {
+          result.geographical = await bigQueryService.getGeographicalData('alez', queryFilters);
+        }
+      } else if (entity === 'alez') {
+        if (hasMetrics) {
           result.metrics = await bigQueryService.getAnalyticsMetrics('alez', queryFilters);
         }
-        if (dimensions.includes('month') || dimensions.includes('quarter') || dimensions.includes('year')) {
+        if (hasTrends) {
           result.trends = await bigQueryService.getAnalyticsTrends('alez', queryFilters);
         }
-        if (dimensions.includes('department') || dimensions.includes('city')) {
+        if (hasGeo) {
           result.geographical = await bigQueryService.getGeographicalData('alez', queryFilters);
         }
       } else if (entity === 'retails') {
-        if (metrics.includes('revenue') || metrics.includes('transactions') || metrics.includes('customers')) {
+        if (hasMetrics) {
           result.metrics = await bigQueryService.getAnalyticsMetrics('retails', queryFilters);
         }
-        if (dimensions.includes('month') || dimensions.includes('quarter') || dimensions.includes('year')) {
+        if (hasTrends) {
           result.trends = await bigQueryService.getAnalyticsTrends('retails', queryFilters);
         }
-        if (dimensions.includes('department') || dimensions.includes('city')) {
+        if (hasGeo) {
           result.geographical = await bigQueryService.getGeographicalData('retails', queryFilters);
         }
       } else if (entity === 'revenue' || entity === 'billing') {
-        result.metrics = await bigQueryService.getAnalyticsMetrics('revenue', queryFilters);
-        result.trends = await bigQueryService.getRevenueTrends('revenue');
+        if (hasMetrics) {
+          result.metrics = await bigQueryService.getAnalyticsMetrics('revenue', queryFilters);
+        }
+        if (hasTrends) {
+          result.trends = await bigQueryService.getRevenueTrends('revenue');
+        }
         result.byEntity = await bigQueryService.getRevenueByEntity('revenue');
       }
 

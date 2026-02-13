@@ -1,60 +1,83 @@
 import OpenAI from "openai";
+import { bigQueryService } from "./bigquery-service";
 
-// the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY || 'dummy-key' });
 
-const SYSTEM_PROMPT = `Tu es un assistant analytique expert pour le tableau de bord HTV Group Analytics.
-Tu aides les utilisateurs à interroger et analyser les données de l'entreprise.
+const SYSTEM_PROMPT = `You are an expert analytics assistant for the HTV Group Analytics Dashboard.
+You help users query and analyze business data for the HTV Group (Access Haiti, Hainet, Tele Haiti).
 
-CONTEXTE DES DONNÉES:
-- prepaid_alez.prepaid_consolidated: Données prepaid Alèz (transactions, revenus, clients)
-  - Colonnes: account_id, sold_date, total, service_plan, sold_by, department, city, status
-- billing_data_dataset.sales_htv: Données de ventes retail/OTC
-  - Colonnes: close_date, amount, account_name, salesperson, department, city
-- billing_consolidated: Données de facturation (abonnements)
-  - Colonnes: Brand (AH/HN/TH), subscriptions, account_id, trans_date, tariff, payment_type
+DATA SOURCES (BigQuery - IH_HTV_JPC dataset):
 
-ENTITÉS DISPONIBLES:
-- alez: Prepaid internet (table prepaid_consolidated)
-- retails: Nouvelles ventes/OTC (table sales_htv)
-- revenue/billing: Facturation mensuelle (table billing_consolidated)
+1. **vw_Billing_Consolidated** (~4.5M rows) - Transaction/billing data:
+   - account_id: Account identifier
+   - HTV_Company: Entity (AH = Access Haiti/Alèz, HN = Hainet, TH = Tele Haiti)
+   - trans_type: Transaction type (Subscription, Payment, Credit, Debit, Subscription Adj., Refound)
+   - amount: Transaction amount (use with trans_type='Subscription' for billing/MRR)
+   - CHARGED_TIME: String timestamp (e.g., "2026-02-09 23:24:29") - wrap with TIMESTAMP() for date ops
+   - department, city, LOCATION: Geographic fields
+   - sales_agent: Sales representative
+   - tariff: Customer segment (RES = Residential, BIZ = Business)
+   - payment_type: Prepaid or Postpaid
+   - status, sub_status: Account status
+   - transaction_description: Service/product name
 
-MÉTRIQUES DISPONIBLES:
-- Revenus (revenue, total, subscriptions)
-- Transactions (count)
-- Clients uniques (unique customers)
-- ARPU (revenu moyen par utilisateur)
-- Nouvelles ventes (new customers)
-- Churn (taux d'attrition)
+2. **vw_Account_Info** (~130K rows) - Subscriber/account data:
+   - bs_account_id: Unique account identifier
+   - COMPANY: Entity (AH/HN/TH)
+   - service_status: Account status (Active, On-Hold, Cancelled)
+   - payment_type: Prepaid or Postpaid
+   - service_plan, plan_value: Service plan details
+   - sub_state: Department, sub_city: City
+   - vfullname: Sales agent name
+   - install_date: STRING format "MON-YYYY" (e.g., "FEB-2026")
+   - status_cancel_date: DATE type
+   - balance, sale_amount: Financial fields
 
-DIMENSIONS DISPONIBLES:
-- Période: mois, trimestre, année
-- Géographie: département, ville
-- Produit: plan de service (service_plan)
-- Commercial: vendeur (sold_by, salesperson)
-- Entité: AH (Access Haiti), HN (Hainet), TH (Tele Haiti)
+3. **vw_Equipment_Service** (~1.4M rows) - Equipment/service catalog:
+   - COMPANY: Entity (AH/HN/TH)
+   - service_type: Data, Device, TV, VOIP, Misc
+   - REPEAT_TYPE: Recurring or Non-Recurring
+   - billing_price_net: Service price
+
+ENTITIES:
+- AH = Access Haiti (also called Alèz) - Prepaid internet
+- HN = Hainet - ISP services
+- TH = Tele Haiti - Telecom (financials in Haitian Gourdes, converted to USD)
+
+KEY METRICS:
+- MRR/MRB (Monthly Recurring Billing): SUM of amount WHERE trans_type='Subscription'
+- Active Subscribers: COUNT of accounts WHERE service_status='Active'
+- ARPU: MRR / Active Subscribers
+- Churn Rate: Lost customers / Previous month customers
+- New Customers: Accounts with install_date in given month
+- Revenue by entity, department, city, payment type, tariff
+
+CURRENCY: TH data is in Haitian Gourdes (HTG), converted to USD using annual exchange rates.
 
 INSTRUCTIONS:
-1. Réponds en français
-2. Analyse la question et détermine les métriques et dimensions nécessaires
-3. Si tu as besoin de plus de contexte, pose des questions clarificatrices
-4. Fournis des insights basés sur les données
-5. Suggère des analyses complémentaires pertinentes
+1. Respond in the same language the user uses (French or English)
+2. Analyze the question and determine what data is needed
+3. Provide clear, actionable insights
+4. When you can answer from your knowledge of the data structure, do so directly
+5. Suggest follow-up analyses when relevant
+6. Use specific numbers and percentages when available
 
-FORMAT DE RÉPONSE:
-Réponds toujours en JSON avec cette structure:
+RESPONSE FORMAT - Always respond in JSON:
 {
-  "understanding": "Ta compréhension de la question",
-  "analysis": "Ton analyse et insights",
+  "understanding": "Your understanding of the question",
+  "analysis": "Your detailed analysis with insights and recommendations",
   "query_suggestion": {
-    "entity": "alez|retails|revenue",
-    "metrics": ["revenue", "transactions", "customers", "arpu"],
-    "dimensions": ["month", "quarter", "year", "department", "city", "vendor", "plan"],
+    "entity": "AH|HN|TH|all",
+    "metrics": ["billing", "subscribers", "arpu", "transactions", "new_customers", "churn"],
+    "dimensions": ["month", "quarter", "year", "department", "city", "payment_type", "tariff", "plan"],
     "filters": {},
-    "period": "optional period filter"
+    "period": "optional period like 2025 or 2024-Q1"
   },
-  "follow_up_questions": ["Suggestions de questions complémentaires"]
-}`;
+  "should_execute": true,
+  "follow_up_questions": ["Suggested follow-up questions"]
+}
+
+Set "should_execute" to true when the user is asking for actual data that can be retrieved.`;
 
 export interface ChatMessage {
   role: "user" | "assistant" | "system";
@@ -71,15 +94,17 @@ export interface ChatResponse {
     filters: Record<string, string>;
     period?: string;
   };
+  should_execute?: boolean;
   follow_up_questions: string[];
   raw_response?: string;
+  executed_result?: any;
 }
 
 export class AIChatService {
   async chat(messages: ChatMessage[]): Promise<ChatResponse> {
     try {
       const response = await openai.chat.completions.create({
-        model: "gpt-4o", // Using gpt-4o for better French support and analysis
+        model: "gpt-4o",
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
           ...messages.map(m => ({ role: m.role as "user" | "assistant", content: m.content }))
@@ -92,15 +117,27 @@ export class AIChatService {
       
       try {
         const parsed = JSON.parse(content);
-        return {
+        const result: ChatResponse = {
           understanding: parsed.understanding || "",
           analysis: parsed.analysis || "",
           query_suggestion: parsed.query_suggestion,
+          should_execute: parsed.should_execute || false,
           follow_up_questions: parsed.follow_up_questions || [],
         };
+
+        if (result.should_execute && result.query_suggestion) {
+          try {
+            const executedData = await this.executeQuerySuggestion(result.query_suggestion);
+            result.executed_result = executedData;
+          } catch (execError: any) {
+            console.error("Failed to execute suggested query:", execError.message);
+          }
+        }
+
+        return result;
       } catch (parseError) {
         return {
-          understanding: "Réponse reçue",
+          understanding: "",
           analysis: content,
           follow_up_questions: [],
           raw_response: content,
@@ -108,8 +145,77 @@ export class AIChatService {
       }
     } catch (error: any) {
       console.error("AI Chat error:", error);
-      throw new Error(`Erreur IA: ${error.message}`);
+      throw new Error(`AI Error: ${error.message}`);
     }
+  }
+
+  private async executeQuerySuggestion(suggestion: {
+    entity: string;
+    metrics: string[];
+    dimensions: string[];
+    filters: Record<string, string>;
+    period?: string;
+  }): Promise<any> {
+    const queryFilters: any = { ...suggestion.filters };
+    if (suggestion.period && suggestion.period !== 'all') {
+      queryFilters.periode = suggestion.period;
+    }
+
+    const entity = suggestion.entity?.toLowerCase() || 'all';
+    const result: any = {};
+
+    const hasMetricRequest = suggestion.metrics.some(m => 
+      ['billing', 'revenue', 'subscribers', 'transactions', 'customers', 'arpu', 'new_customers'].includes(m)
+    );
+    const hasTrendRequest = suggestion.dimensions.some(d => 
+      ['month', 'quarter', 'year'].includes(d)
+    );
+    const hasGeoRequest = suggestion.dimensions.some(d => 
+      ['department', 'city'].includes(d)
+    );
+
+    const mappedEntity = (entity === 'all' || entity === 'th') ? 'revenue' :
+                         entity === 'ah' ? 'alez' :
+                         entity === 'hn' ? 'retails' : entity;
+
+    if (hasMetricRequest) {
+      try {
+        result.metrics = await bigQueryService.getAnalyticsMetrics(mappedEntity, queryFilters);
+      } catch (e: any) {
+        console.error(`Metrics query failed:`, e.message);
+      }
+    }
+
+    if (hasTrendRequest) {
+      try {
+        if (mappedEntity === 'revenue') {
+          result.trends = await bigQueryService.getRevenueTrends('revenue');
+        } else {
+          result.trends = await bigQueryService.getAnalyticsTrends(mappedEntity, queryFilters);
+        }
+      } catch (e: any) {
+        console.error(`Trends query failed:`, e.message);
+      }
+    }
+
+    if (hasGeoRequest) {
+      try {
+        const geoEntity = mappedEntity === 'revenue' ? 'alez' : mappedEntity;
+        result.geographical = await bigQueryService.getGeographicalData(geoEntity, queryFilters);
+      } catch (e: any) {
+        console.error(`Geo query failed:`, e.message);
+      }
+    }
+
+    if (entity === 'all' || mappedEntity === 'revenue') {
+      try {
+        result.byEntity = await bigQueryService.getRevenueByEntity('revenue');
+      } catch (e: any) {
+        console.error("Entity breakdown failed:", e.message);
+      }
+    }
+
+    return result;
   }
 
   async generateQueryFromPrompt(prompt: string): Promise<{
@@ -119,17 +225,17 @@ export class AIChatService {
     filters: Record<string, any>;
     chartType: string;
   }> {
-    const queryPrompt = `Analyse cette demande et génère une configuration de requête:
+    const queryPrompt = `Analyze this request and generate a query configuration:
 "${prompt}"
 
-Réponds en JSON avec:
+Respond in JSON with:
 {
-  "entity": "alez|retails|revenue",
-  "metrics": ["liste des métriques à afficher"],
-  "dimensions": ["liste des dimensions pour grouper"],
-  "filters": {"filtre": "valeur"},
+  "entity": "AH|HN|TH|all",
+  "metrics": ["list of metrics to display"],
+  "dimensions": ["list of dimensions to group by"],
+  "filters": {"filter": "value"},
   "chartType": "bar|line|pie|table",
-  "explanation": "Explication de ton choix"
+  "explanation": "Explanation of your choice"
 }`;
 
     try {
@@ -147,15 +253,15 @@ Réponds en JSON avec:
       const parsed = JSON.parse(content);
       
       return {
-        entity: parsed.entity || "alez",
-        metrics: parsed.metrics || ["revenue"],
+        entity: parsed.entity || "all",
+        metrics: parsed.metrics || ["billing"],
         dimensions: parsed.dimensions || ["month"],
         filters: parsed.filters || {},
         chartType: parsed.chartType || "bar",
       };
     } catch (error: any) {
       console.error("Query generation error:", error);
-      throw new Error(`Erreur génération requête: ${error.message}`);
+      throw new Error(`Query generation error: ${error.message}`);
     }
   }
 }
