@@ -47,3 +47,4 @@ integrations = ["javascript_log_in_with_replit:1.0.0", "javascript_database:1.0.
 [userenv.shared]
 DASHBOARD_USERNAME = "thierry.bijou@telehaiti.net"
 DASHBOARD_PASSWORD = "accesshaiti44"
+APP_BASE_URL = "https://workspace-accesshaiti44.replit.app"
