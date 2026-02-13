@@ -205,17 +205,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: 'Invalid credentials' });
       }
 
-      if (!user.emailConfirmed) {
-        return res.status(403).json({ error: 'Please confirm your email before logging in. Check your inbox for the confirmation link.' });
-      }
-      
       const validPassword = await bcrypt.compare(password, user.passwordHash);
       if (!validPassword) {
         return res.status(401).json({ error: 'Invalid credentials' });
       }
 
-      if (user.mustChangePassword) {
-        return res.status(403).json({ error: 'You must change your password before continuing. Check your email for the setup link.' });
+      if (user.mustChangePassword || !user.emailConfirmed) {
+        return res.status(200).json({ 
+          success: false,
+          mustChangePassword: true,
+          userId: user.id,
+          message: 'Please set a new password to activate your account.'
+        });
       }
       
       const sessionToken = generateSessionToken();
@@ -252,6 +253,75 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Login error:', error);
       res.status(400).json({ error: 'Invalid login data' });
+    }
+  });
+
+  app.post("/api/auth/set-password", async (req, res) => {
+    try {
+      const { userId, currentPassword, newPassword } = req.body;
+      if (!userId || !currentPassword || !newPassword || newPassword.length < 6) {
+        return res.status(400).json({ error: 'Current password, and new password (min 6 characters) are required' });
+      }
+
+      const [user] = await db.select().from(dashboardUsers).where(eq(dashboardUsers.id, userId));
+      if (!user || !user.isActive) {
+        return res.status(401).json({ error: 'Invalid request' });
+      }
+
+      if (user.emailConfirmed && !user.mustChangePassword) {
+        return res.status(403).json({ error: 'Password change not required. Use your existing credentials to log in.' });
+      }
+
+      const validPassword = await bcrypt.compare(currentPassword, user.passwordHash);
+      if (!validPassword) {
+        return res.status(401).json({ error: 'Current password is incorrect' });
+      }
+
+      const hash = await bcrypt.hash(newPassword, 10);
+      await db.update(dashboardUsers)
+        .set({
+          passwordHash: hash,
+          emailConfirmed: true,
+          mustChangePassword: false,
+          confirmationToken: null,
+          confirmationTokenExpiresAt: null,
+        })
+        .where(eq(dashboardUsers.id, user.id));
+
+      const sessionToken = generateSessionToken();
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+      sessions.set(sessionToken, {
+        userId: user.id,
+        username: user.username,
+        displayName: user.displayName,
+        role: user.role,
+        allowedPages: user.allowedPages,
+        expiresAt,
+      });
+
+      res.cookie('dashboardSession', sessionToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 24 * 60 * 60 * 1000,
+      });
+
+      res.json({
+        success: true,
+        sessionToken,
+        user: {
+          id: user.id,
+          username: user.username,
+          displayName: user.displayName,
+          role: user.role,
+          allowedPages: user.allowedPages,
+        },
+        expiresAt: expiresAt.toISOString(),
+      });
+    } catch (error) {
+      console.error('Set password error:', error);
+      res.status(500).json({ error: 'Failed to set password' });
     }
   });
 
