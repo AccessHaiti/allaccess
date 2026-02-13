@@ -54,13 +54,22 @@ export default function AdminPage() {
     },
   });
 
+  const [resendInfo, setResendInfo] = useState<{ link: string; tempPassword: string; userEmail: string } | null>(null);
+
   const resendMutation = useMutation({
     mutationFn: async (userId: number) => {
       const response = await apiRequest("POST", `/api/admin/users/${userId}/resend-invitation`);
       return response.json();
     },
-    onSuccess: (data) => {
-      toast({ title: data.emailSent ? "Invitation email resent" : "Invitation reset (email delivery may have failed)" });
+    onSuccess: (data, userId) => {
+      if (data.emailSent) {
+        toast({ title: "Invitation email resent" });
+        setResendInfo(null);
+      } else if (data.confirmationLink) {
+        const targetUser = users.find(u => u.id === userId);
+        setResendInfo({ link: data.confirmationLink, tempPassword: data.tempPassword, userEmail: targetUser?.username || '' });
+        toast({ title: "Email delivery failed", description: "Copy the link below and share it manually.", variant: "destructive" });
+      }
     },
     onError: (error: any) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -124,6 +133,31 @@ export default function AdminPage() {
             </DialogContent>
           </Dialog>
         </div>
+
+        {resendInfo && (
+          <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold text-amber-800">Email delivery failed for {resendInfo.userEmail}. Share these details manually:</p>
+              <Button variant="ghost" size="sm" onClick={() => setResendInfo(null)}><X className="w-4 h-4" /></Button>
+            </div>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <p className="text-xs text-amber-700 font-medium mb-1">Temporary Password:</p>
+                <div className="flex items-center gap-2">
+                  <code className="text-sm bg-white px-2 py-1 rounded border flex-1 break-all">{resendInfo.tempPassword}</code>
+                  <Button variant="outline" size="sm" onClick={() => { navigator.clipboard.writeText(resendInfo.tempPassword); toast({ title: "Password copied" }); }}>Copy</Button>
+                </div>
+              </div>
+              <div>
+                <p className="text-xs text-amber-700 font-medium mb-1">Confirmation Link:</p>
+                <div className="flex items-center gap-2">
+                  <code className="text-xs bg-white px-2 py-1 rounded border flex-1 break-all">{resendInfo.link}</code>
+                  <Button variant="outline" size="sm" onClick={() => { navigator.clipboard.writeText(resendInfo.link); toast({ title: "Link copied" }); }}>Copy</Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="grid gap-4">
           {isLoading ? (
@@ -235,14 +269,24 @@ function UserForm({ onSuccess }: { onSuccess: () => void }) {
   const [error, setError] = useState("");
   const { toast } = useToast();
 
+  const [confirmationInfo, setConfirmationInfo] = useState<{ link: string; tempPassword: string } | null>(null);
+
   const createMutation = useMutation({
     mutationFn: async (data: any) => {
       const response = await apiRequest("POST", "/api/admin/users", data);
       return response.json();
     },
-    onSuccess: () => {
-      toast({ title: "User created successfully" });
-      onSuccess();
+    onSuccess: (data) => {
+      if (data.emailSent) {
+        toast({ title: "User created and invitation email sent" });
+        onSuccess();
+      } else if (data.confirmationLink) {
+        setConfirmationInfo({ link: data.confirmationLink, tempPassword: password });
+        toast({ title: "User created but email could not be sent", description: "Copy the confirmation link below and share it manually.", variant: "destructive" });
+      } else {
+        toast({ title: "User created" });
+        onSuccess();
+      }
     },
     onError: (error: any) => {
       setError(error.message || "Failed to create user");
@@ -345,6 +389,29 @@ function UserForm({ onSuccess }: { onSuccess: () => void }) {
       <Button type="submit" className="w-full" disabled={createMutation.isPending}>
         {createMutation.isPending ? "Creating..." : "Create User"}
       </Button>
+
+      {confirmationInfo && (
+        <div className="mt-4 p-4 bg-amber-50 border border-amber-200 rounded-lg space-y-3">
+          <p className="text-sm font-semibold text-amber-800">Email delivery failed. Share these details manually with the user:</p>
+          <div className="space-y-2">
+            <div>
+              <p className="text-xs text-amber-700 font-medium">Temporary Password:</p>
+              <div className="flex items-center gap-2">
+                <code className="text-sm bg-white px-2 py-1 rounded border flex-1 break-all">{confirmationInfo.tempPassword}</code>
+                <Button type="button" variant="outline" size="sm" onClick={() => { navigator.clipboard.writeText(confirmationInfo.tempPassword); toast({ title: "Password copied" }); }}>Copy</Button>
+              </div>
+            </div>
+            <div>
+              <p className="text-xs text-amber-700 font-medium">Confirmation Link:</p>
+              <div className="flex items-center gap-2">
+                <code className="text-xs bg-white px-2 py-1 rounded border flex-1 break-all">{confirmationInfo.link}</code>
+                <Button type="button" variant="outline" size="sm" onClick={() => { navigator.clipboard.writeText(confirmationInfo.link); toast({ title: "Link copied" }); }}>Copy</Button>
+              </div>
+            </div>
+          </div>
+          <p className="text-xs text-amber-600">Send this link and password to the user so they can confirm their account and set a new password.</p>
+        </div>
+      )}
     </form>
   );
 }

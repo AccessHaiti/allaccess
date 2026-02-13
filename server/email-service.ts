@@ -21,14 +21,18 @@ function getBaseUrl(): string {
   return `http://localhost:${process.env.PORT || 5000}`;
 }
 
+export function getConfirmationUrl(confirmationToken: string): string {
+  const baseUrl = getBaseUrl();
+  return `${baseUrl}/confirm?token=${confirmationToken}`;
+}
+
 export async function sendConfirmationEmail(
   toEmail: string,
   displayName: string,
   temporaryPassword: string,
   confirmationToken: string,
 ): Promise<boolean> {
-  const baseUrl = getBaseUrl();
-  const confirmUrl = `${baseUrl}/confirm?token=${confirmationToken}`;
+  const confirmUrl = getConfirmationUrl(confirmationToken);
 
   const html = `
     <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 0;">

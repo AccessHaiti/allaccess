@@ -2,7 +2,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage, switchToBigQuery } from "./storage";
 import { entitySchema, bigQueryAdminSchema, insertSavedQuerySchema, dashboardUsers, createUserSchema, updateUserSchema, AVAILABLE_PAGES, ALLOWED_EMAIL_DOMAINS } from "@shared/schema";
-import { sendConfirmationEmail } from "./email-service";
+import { sendConfirmationEmail, getConfirmationUrl } from "./email-service";
 import { bigQueryService } from "./bigquery-service";
 import { aiChatService } from "./ai-chat-service";
 import { OutageService, OutageFilters } from "./outage-service";
@@ -187,7 +187,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .where(eq(dashboardUsers.id, userId));
 
       const emailSent = await sendConfirmationEmail(user.username, user.displayName, tempPassword, newToken);
-      res.json({ success: true, emailSent });
+      const confirmationLink = !emailSent ? getConfirmationUrl(newToken) : undefined;
+      const tempPasswordForAdmin = !emailSent ? tempPassword : undefined;
+      res.json({ success: true, emailSent, confirmationLink, tempPassword: tempPasswordForAdmin });
     } catch (error) {
       console.error('Error resending invitation:', error);
       res.status(500).json({ error: 'Failed to resend invitation' });
@@ -437,7 +439,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         confirmationToken,
       );
       
-      res.json({ ...newUser, emailSent });
+      const confirmationLink = !emailSent ? getConfirmationUrl(confirmationToken) : undefined;
+      res.json({ ...newUser, emailSent, confirmationLink });
     } catch (error: any) {
       if (error.code === '23505') {
         return res.status(400).json({ error: 'An account with this email already exists' });
