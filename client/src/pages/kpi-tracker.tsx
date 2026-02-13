@@ -9,8 +9,9 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { 
   Target, Users, TrendingUp, TrendingDown, Activity, 
-  BarChart3, RefreshCw, MessageSquare, AlertTriangle, CheckCircle, XCircle, Download
+  BarChart3, RefreshCw, MessageSquare, AlertTriangle, CheckCircle, XCircle, Download, LogOut
 } from "lucide-react";
+import { useBigQueryAuth } from "@/hooks/useBigQueryAuth";
 import { formatNumber } from "@/lib/utils";
 import { exportMultipleSheets } from "@/lib/export-utils";
 import { 
@@ -787,6 +788,7 @@ export default function KPITrackerDashboard() {
 }
 
 function Header({ onEntityChange, onRefresh, onExport }: { onEntityChange: (entity: string) => void; onRefresh?: () => void; onExport?: () => void }) {
+  const { logout } = useBigQueryAuth();
   return (
     <header className="bg-gradient-to-r from-slate-800 to-slate-900 text-white shadow-lg">
       <div className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8">
@@ -833,6 +835,10 @@ function Header({ onEntityChange, onRefresh, onExport }: { onEntityChange: (enti
                 <RefreshCw className="w-4 h-4" />
               </Button>
             )}
+
+            <Button variant="ghost" size="sm" className="bg-red-500/20 hover:bg-red-500/40 text-red-300 hover:text-white p-2" onClick={() => logout().then(() => window.location.reload())} title="Sign Out">
+              <LogOut className="w-4 h-4" />
+            </Button>
           </div>
         </div>
       </div>

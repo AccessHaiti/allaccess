@@ -1,4 +1,5 @@
-import { Download, RefreshCw, MessageSquare } from "lucide-react";
+import { Download, RefreshCw, MessageSquare, LogOut } from "lucide-react";
+import { useBigQueryAuth } from "@/hooks/useBigQueryAuth";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
@@ -26,6 +27,7 @@ export default function DashboardHeader({
   onDateRangeChange 
 }: DashboardHeaderProps) {
   const { toast } = useToast();
+  const { logout } = useBigQueryAuth();
 
   const handleExport = () => {
     toast({
@@ -112,6 +114,10 @@ export default function DashboardHeader({
               data-testid="button-refresh"
             >
               <RefreshCw className="w-4 h-4" />
+            </Button>
+
+            <Button variant="ghost" size="sm" className="bg-red-500/20 hover:bg-red-500/40 text-red-300 hover:text-white p-2" onClick={() => logout().then(() => window.location.reload())} title="Sign Out">
+              <LogOut className="w-4 h-4" />
             </Button>
           </div>
         </div>

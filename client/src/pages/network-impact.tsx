@@ -8,8 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Wifi, WifiOff, AlertTriangle, TrendingUp, TrendingDown,
-  Activity, MapPin, Clock, Zap, BarChart3, Target, DollarSign, Filter, X, Calendar, Download
+  Activity, MapPin, Clock, Zap, BarChart3, Target, DollarSign, Filter, X, Calendar, Download, LogOut
 } from "lucide-react";
+import { useBigQueryAuth } from "@/hooks/useBigQueryAuth";
 import { formatNumber } from "@/lib/utils";
 import { exportMultipleSheets } from "@/lib/export-utils";
 import {
@@ -45,6 +46,7 @@ function formatMonth(m: string) {
 }
 
 export default function NetworkImpactPage() {
+  const { logout } = useBigQueryAuth();
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [department, setDepartment] = useState('');
@@ -263,6 +265,9 @@ export default function NetworkImpactPage() {
                   <span className="hidden sm:inline">KPI</span>
                 </Button>
               </Link>
+              <Button variant="ghost" size="sm" className="bg-red-500/20 hover:bg-red-500/40 text-red-300 hover:text-white p-2" onClick={() => logout().then(() => window.location.reload())} title="Sign Out">
+                <LogOut className="w-4 h-4" />
+              </Button>
             </div>
           </div>
         </div>

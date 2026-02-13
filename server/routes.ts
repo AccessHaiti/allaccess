@@ -40,7 +40,14 @@ function generateSessionToken(): string {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // BigQuery Authentication Routes
+  app.use("/api/analytics", requireBigQueryAuth);
+  app.use("/api/bigquery/datasets", requireBigQueryAuth);
+  app.use("/api/bigquery/debug", requireBigQueryAuth);
+  app.use("/api/bigquery/initialize", requireBigQueryAuth);
+  app.use("/api/bigquery/status", requireBigQueryAuth);
+  app.use("/api/query-center", requireBigQueryAuth);
+  app.use("/api/saved-queries", requireBigQueryAuth);
+
   app.post("/api/bigquery/login", async (req, res) => {
     try {
       console.log('BigQuery login attempt:', req.body);
@@ -645,7 +652,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // List BigQuery datasets
-  app.get('/api/bigquery/datasets', requireBigQueryAuth, async (req, res) => {
+  app.get('/api/bigquery/datasets', async (req, res) => {
     try {
       const datasets = await bigQueryService.listDatasets();
       res.json({ datasets });
@@ -656,7 +663,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // List tables in a dataset
-  app.get('/api/bigquery/datasets/:datasetId/tables', requireBigQueryAuth, async (req, res) => {
+  app.get('/api/bigquery/datasets/:datasetId/tables', async (req, res) => {
     try {
       const { datasetId } = req.params;
       const tables = await bigQueryService.listTables(datasetId);
@@ -668,7 +675,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get table schema
-  app.get('/api/bigquery/datasets/:datasetId/tables/:tableId/schema', requireBigQueryAuth, async (req, res) => {
+  app.get('/api/bigquery/datasets/:datasetId/tables/:tableId/schema', async (req, res) => {
     try {
       const { datasetId, tableId } = req.params;
       const schema = await bigQueryService.getTableSchema(datasetId, tableId);
@@ -680,7 +687,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Preview table data
-  app.get('/api/bigquery/datasets/:datasetId/tables/:tableId/preview', requireBigQueryAuth, async (req, res) => {
+  app.get('/api/bigquery/datasets/:datasetId/tables/:tableId/preview', async (req, res) => {
     try {
       const { datasetId, tableId } = req.params;
       const limit = parseInt(req.query.limit as string) || 10;
@@ -693,7 +700,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Debug credentials endpoint
-  app.get('/api/bigquery/debug', requireBigQueryAuth, async (req, res) => {
+  app.get('/api/bigquery/debug', async (req, res) => {
     try {
       const credentials = process.env.GOOGLE_APPLICATION_CREDENTIALS || process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
       const projectId = process.env.GOOGLE_CLOUD_PROJECT_ID;

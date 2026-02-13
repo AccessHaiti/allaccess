@@ -283,10 +283,14 @@ export class BigQueryStorage implements IStorage {
   }
 
   async validateBigQueryAdmin(username: string, password: string): Promise<boolean> {
-    // Hardcoded BigQuery admin credentials
-    const BIGQUERY_ADMIN_USERNAME = "Admin";
-    const BIGQUERY_ADMIN_PASSWORD = "accesshaiti44";
+    const DASHBOARD_USERNAME = process.env.DASHBOARD_USERNAME;
+    const DASHBOARD_PASSWORD = process.env.DASHBOARD_PASSWORD;
     
-    return username === BIGQUERY_ADMIN_USERNAME && password === BIGQUERY_ADMIN_PASSWORD;
+    if (!DASHBOARD_USERNAME || !DASHBOARD_PASSWORD) {
+      console.error('DASHBOARD_USERNAME and DASHBOARD_PASSWORD must be set');
+      return false;
+    }
+    
+    return username === DASHBOARD_USERNAME && password === DASHBOARD_PASSWORD;
   }
 }
