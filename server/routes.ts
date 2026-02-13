@@ -1,7 +1,8 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage, switchToBigQuery } from "./storage";
-import { entitySchema, bigQueryAdminSchema, insertSavedQuerySchema, dashboardUsers, createUserSchema, updateUserSchema, AVAILABLE_PAGES } from "@shared/schema";
+import { entitySchema, bigQueryAdminSchema, insertSavedQuerySchema, dashboardUsers, createUserSchema, updateUserSchema, AVAILABLE_PAGES, ALLOWED_EMAIL_DOMAINS } from "@shared/schema";
+import { sendConfirmationEmail } from "./email-service";
 import { bigQueryService } from "./bigquery-service";
 import { aiChatService } from "./ai-chat-service";
 import { OutageService, OutageFilters } from "./outage-service";
@@ -99,19 +100,119 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use("/api/saved-queries", requireAuth);
   app.use("/api/admin", requireAuth, requireAdmin);
 
+  app.get("/api/auth/confirm", async (req, res) => {
+    try {
+      const token = req.query.token as string;
+      if (!token) {
+        return res.status(400).json({ error: 'Confirmation token is required' });
+      }
+
+      const [user] = await db.select().from(dashboardUsers).where(eq(dashboardUsers.confirmationToken, token));
+      if (!user) {
+        return res.status(400).json({ error: 'Invalid or expired confirmation token' });
+      }
+      if (user.confirmationTokenExpiresAt && new Date() > user.confirmationTokenExpiresAt) {
+        return res.status(400).json({ error: 'Confirmation token has expired. Contact your administrator.' });
+      }
+
+      res.json({
+        valid: true,
+        email: user.username,
+        displayName: user.displayName,
+        alreadyConfirmed: user.emailConfirmed,
+      });
+    } catch (error) {
+      console.error('Error validating confirmation token:', error);
+      res.status(500).json({ error: 'Failed to validate token' });
+    }
+  });
+
+  app.post("/api/auth/confirm", async (req, res) => {
+    try {
+      const { token, newPassword } = req.body;
+      if (!token || !newPassword || newPassword.length < 6) {
+        return res.status(400).json({ error: 'Token and a new password (min 6 characters) are required' });
+      }
+
+      const [user] = await db.select().from(dashboardUsers).where(eq(dashboardUsers.confirmationToken, token));
+      if (!user) {
+        return res.status(400).json({ error: 'Invalid or expired confirmation token' });
+      }
+      if (user.confirmationTokenExpiresAt && new Date() > user.confirmationTokenExpiresAt) {
+        return res.status(400).json({ error: 'Confirmation token has expired. Contact your administrator.' });
+      }
+
+      const hash = await bcrypt.hash(newPassword, 10);
+      await db.update(dashboardUsers)
+        .set({
+          passwordHash: hash,
+          emailConfirmed: true,
+          mustChangePassword: false,
+          confirmationToken: null,
+          confirmationTokenExpiresAt: null,
+        })
+        .where(eq(dashboardUsers.id, user.id));
+
+      res.json({ success: true, message: 'Email confirmed and password set. You can now log in.' });
+    } catch (error) {
+      console.error('Error confirming account:', error);
+      res.status(500).json({ error: 'Failed to confirm account' });
+    }
+  });
+
+  app.post("/api/admin/users/:id/resend-invitation", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      const [user] = await db.select().from(dashboardUsers).where(eq(dashboardUsers.id, userId));
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      if (user.emailConfirmed) {
+        return res.status(400).json({ error: 'User has already confirmed their email' });
+      }
+
+      const newToken = crypto.randomBytes(32).toString('hex');
+      const tokenExpiry = new Date(Date.now() + 48 * 60 * 60 * 1000);
+      const tempPassword = crypto.randomBytes(6).toString('base64url');
+      const hash = await bcrypt.hash(tempPassword, 10);
+
+      await db.update(dashboardUsers)
+        .set({
+          confirmationToken: newToken,
+          confirmationTokenExpiresAt: tokenExpiry,
+          passwordHash: hash,
+        })
+        .where(eq(dashboardUsers.id, userId));
+
+      const emailSent = await sendConfirmationEmail(user.username, user.displayName, tempPassword, newToken);
+      res.json({ success: true, emailSent });
+    } catch (error) {
+      console.error('Error resending invitation:', error);
+      res.status(500).json({ error: 'Failed to resend invitation' });
+    }
+  });
+
   app.post("/api/auth/login", async (req, res) => {
     try {
       const { username, password } = bigQueryAdminSchema.parse(req.body);
       
-      const [user] = await db.select().from(dashboardUsers).where(eq(dashboardUsers.username, username));
+      const [user] = await db.select().from(dashboardUsers).where(eq(dashboardUsers.username, username.toLowerCase()));
       
       if (!user || !user.isActive) {
         return res.status(401).json({ error: 'Invalid credentials' });
+      }
+
+      if (!user.emailConfirmed) {
+        return res.status(403).json({ error: 'Please confirm your email before logging in. Check your inbox for the confirmation link.' });
       }
       
       const validPassword = await bcrypt.compare(password, user.passwordHash);
       if (!validPassword) {
         return res.status(401).json({ error: 'Invalid credentials' });
+      }
+
+      if (user.mustChangePassword) {
+        return res.status(403).json({ error: 'You must change your password before continuing. Check your email for the setup link.' });
       }
       
       const sessionToken = generateSessionToken();
@@ -155,10 +256,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { username, password } = bigQueryAdminSchema.parse(req.body);
       
-      const [user] = await db.select().from(dashboardUsers).where(eq(dashboardUsers.username, username));
+      const [user] = await db.select().from(dashboardUsers).where(eq(dashboardUsers.username, username.toLowerCase()));
       
       if (!user || !user.isActive) {
         return res.status(401).json({ error: 'Invalid credentials' });
+      }
+
+      if (!user.emailConfirmed) {
+        return res.status(403).json({ error: 'Please confirm your email first.' });
       }
       
       const validPassword = await bcrypt.compare(password, user.passwordHash);
@@ -284,6 +389,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         role: dashboardUsers.role,
         allowedPages: dashboardUsers.allowedPages,
         isActive: dashboardUsers.isActive,
+        emailConfirmed: dashboardUsers.emailConfirmed,
         createdAt: dashboardUsers.createdAt,
       }).from(dashboardUsers);
       res.json(allUsers);
@@ -297,14 +403,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const data = createUserSchema.parse(req.body);
       const hash = await bcrypt.hash(data.password, 10);
+      const confirmationToken = crypto.randomBytes(32).toString('hex');
+      const tokenExpiry = new Date(Date.now() + 48 * 60 * 60 * 1000);
       
       const [newUser] = await db.insert(dashboardUsers).values({
-        username: data.username,
+        username: data.username.toLowerCase(),
         passwordHash: hash,
         displayName: data.displayName,
         role: data.role,
         allowedPages: data.allowedPages,
         isActive: data.isActive,
+        emailConfirmed: false,
+        mustChangePassword: true,
+        confirmationToken,
+        confirmationTokenExpiresAt: tokenExpiry,
       }).returning({
         id: dashboardUsers.id,
         username: dashboardUsers.username,
@@ -312,13 +424,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         role: dashboardUsers.role,
         allowedPages: dashboardUsers.allowedPages,
         isActive: dashboardUsers.isActive,
+        emailConfirmed: dashboardUsers.emailConfirmed,
         createdAt: dashboardUsers.createdAt,
       });
+
+      const emailSent = await sendConfirmationEmail(
+        data.username.toLowerCase(),
+        data.displayName,
+        data.password,
+        confirmationToken,
+      );
       
-      res.json(newUser);
+      res.json({ ...newUser, emailSent });
     } catch (error: any) {
       if (error.code === '23505') {
-        return res.status(400).json({ error: 'Username already exists' });
+        return res.status(400).json({ error: 'An account with this email already exists' });
       }
       console.error('Error creating user:', error);
       res.status(400).json({ error: error.message || 'Failed to create user' });

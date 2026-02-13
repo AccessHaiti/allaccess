@@ -11,6 +11,7 @@ import QueryCenter from "@/pages/query-center";
 import KPITrackerDashboard from "@/pages/kpi-tracker";
 import NetworkImpactPage from "@/pages/network-impact";
 import AdminPage from "@/pages/admin";
+import ConfirmPage from "@/pages/confirm";
 import NotFound from "@/pages/not-found";
 import { Card, CardContent } from "@/components/ui/card";
 import { ShieldAlert } from "lucide-react";
@@ -102,9 +103,16 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
-        <BigQueryProtected>
-          <Router />
-        </BigQueryProtected>
+        <Switch>
+          <Route path="/confirm">
+            <ConfirmPage />
+          </Route>
+          <Route>
+            <BigQueryProtected>
+              <Router />
+            </BigQueryProtected>
+          </Route>
+        </Switch>
       </TooltipProvider>
     </QueryClientProvider>
   );

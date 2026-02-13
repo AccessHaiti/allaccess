@@ -14,9 +14,9 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/components/bigquery-protected";
 import { apiRequest } from "@/lib/queryClient";
 import {
-  Users, UserPlus, Shield, ShieldCheck, Pencil, Trash2, LogOut, BarChart3, Eye, EyeOff, Check, X
+  Users, UserPlus, Shield, ShieldCheck, Pencil, Trash2, LogOut, BarChart3, Eye, EyeOff, Check, X, Mail, MailCheck, RefreshCw
 } from "lucide-react";
-import { AVAILABLE_PAGES } from "@shared/schema";
+import { AVAILABLE_PAGES, ALLOWED_EMAIL_DOMAINS } from "@shared/schema";
 
 interface DashboardUserInfo {
   id: number;
@@ -25,6 +25,7 @@ interface DashboardUserInfo {
   role: string;
   allowedPages: string[];
   isActive: boolean;
+  emailConfirmed: boolean;
   createdAt: string;
 }
 
@@ -47,6 +48,19 @@ export default function AdminPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/users'] });
       toast({ title: "User deleted" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const resendMutation = useMutation({
+    mutationFn: async (userId: number) => {
+      const response = await apiRequest("POST", `/api/admin/users/${userId}/resend-invitation`);
+      return response.json();
+    },
+    onSuccess: (data) => {
+      toast({ title: data.emailSent ? "Invitation email resent" : "Invitation reset (email delivery may have failed)" });
     },
     onError: (error: any) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -138,7 +152,14 @@ export default function AdminPage() {
                           <Badge variant="destructive">Disabled</Badge>
                         )}
                       </div>
-                      <p className="text-sm text-gray-500">Username: <span className="font-mono">{u.username}</span></p>
+                      <p className="text-sm text-gray-500">
+                        <span className="font-mono">{u.username}</span>
+                        {u.emailConfirmed ? (
+                          <span className="inline-flex items-center ml-2 text-green-600"><MailCheck className="w-3.5 h-3.5 mr-1" />Confirmed</span>
+                        ) : (
+                          <span className="inline-flex items-center ml-2 text-amber-600"><Mail className="w-3.5 h-3.5 mr-1" />Pending confirmation</span>
+                        )}
+                      </p>
                       <div className="flex flex-wrap gap-1.5 mt-2">
                         {u.allowedPages.map(page => (
                           <Badge key={page} variant="outline" className="text-xs">
@@ -148,6 +169,18 @@ export default function AdminPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2 ml-4">
+                      {!u.emailConfirmed && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-blue-600 hover:bg-blue-50"
+                          disabled={resendMutation.isPending}
+                          onClick={() => resendMutation.mutate(u.id)}
+                          title="Resend invitation email"
+                        >
+                          <RefreshCw className={`w-4 h-4 ${resendMutation.isPending ? 'animate-spin' : ''}`} />
+                        </Button>
+                      )}
                       <Dialog open={editUser?.id === u.id} onOpenChange={(open) => { if (!open) setEditUser(null); }}>
                         <DialogTrigger asChild>
                           <Button variant="outline" size="sm" onClick={() => setEditUser(u)}>
@@ -264,11 +297,12 @@ function UserForm({ onSuccess }: { onSuccess: () => void }) {
         </div>
       </div>
       <div className="space-y-2">
-        <Label>Username</Label>
-        <Input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="johndoe" required minLength={3} />
+        <Label>Email</Label>
+        <Input type="email" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="user@accesshaiti.net" required />
+        <p className="text-xs text-gray-400">Allowed: {ALLOWED_EMAIL_DOMAINS.join(', ')}</p>
       </div>
       <div className="space-y-2">
-        <Label>Password</Label>
+        <Label>Temporary Password</Label>
         <div className="relative">
           <Input
             type={showPassword ? "text" : "password"}
@@ -282,6 +316,7 @@ function UserForm({ onSuccess }: { onSuccess: () => void }) {
             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
         </div>
+        <p className="text-xs text-gray-400">User will be asked to change this after confirming their email</p>
       </div>
       <div className="space-y-2">
         <div className="flex items-center justify-between">

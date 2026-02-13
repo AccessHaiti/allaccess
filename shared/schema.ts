@@ -21,6 +21,15 @@ export const insertSavedQuerySchema = createInsertSchema(savedQueries).omit({
 export type InsertSavedQuery = z.infer<typeof insertSavedQuerySchema>;
 export type SavedQuery = typeof savedQueries.$inferSelect;
 
+export const ALLOWED_EMAIL_DOMAINS = [
+  "@accesshaiti.net",
+  "@accesshaiti.com",
+  "@hainet.ht",
+  "@telehaiti.ht",
+  "@hainet.net",
+  "@telehaiti.net",
+] as const;
+
 export const dashboardUsers = pgTable("dashboard_users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
@@ -29,6 +38,10 @@ export const dashboardUsers = pgTable("dashboard_users", {
   role: text("role").notNull().default("viewer"),
   allowedPages: text("allowed_pages").array().notNull(),
   isActive: boolean("is_active").notNull().default(true),
+  emailConfirmed: boolean("email_confirmed").notNull().default(false),
+  mustChangePassword: boolean("must_change_password").notNull().default(true),
+  confirmationToken: text("confirmation_token"),
+  confirmationTokenExpiresAt: timestamp("confirmation_token_expires_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -52,8 +65,13 @@ export const AVAILABLE_PAGES = [
   { id: "admin", label: "User Management" },
 ] as const;
 
+export const emailDomainValidator = z.string().email().refine(
+  (email) => ALLOWED_EMAIL_DOMAINS.some(domain => email.toLowerCase().endsWith(domain)),
+  { message: `Email must use one of: ${ALLOWED_EMAIL_DOMAINS.join(', ')}` }
+);
+
 export const createUserSchema = z.object({
-  username: z.string().min(3).max(50),
+  username: emailDomainValidator,
   password: z.string().min(6),
   displayName: z.string().min(1).max(100),
   role: z.enum(["admin", "viewer"]),
