@@ -39,7 +39,7 @@ export default function BigQueryProtected({ children }: BigQueryProtectedProps) 
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="min-h-screen flex items-center justify-center page-gradient">
         <Card className="w-full max-w-md">
           <CardContent className="flex items-center justify-center p-8">
             <Loader2 className="w-6 h-6 animate-spin mr-2" />

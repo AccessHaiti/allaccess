@@ -82,11 +82,11 @@ export default function ConfirmPage() {
 
   if (status === "loading") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 px-4">
-        <Card className="w-full max-w-md border-slate-700 bg-slate-800/80 backdrop-blur shadow-2xl">
+      <div className="min-h-screen flex items-center justify-center page-gradient px-4">
+        <Card className="w-full max-w-md glass-card border-0 shadow-xl">
           <CardContent className="flex items-center justify-center p-12">
-            <Loader2 className="w-8 h-8 animate-spin text-blue-400 mr-3" />
-            <span className="text-slate-300 text-lg">Verifying your link...</span>
+            <Loader2 className="w-8 h-8 animate-spin text-primary mr-3" />
+            <span className="text-muted-foreground text-lg">Verifying your link...</span>
           </CardContent>
         </Card>
       </div>
@@ -95,13 +95,13 @@ export default function ConfirmPage() {
 
   if (status === "invalid") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 px-4">
-        <Card className="w-full max-w-md border-slate-700 bg-slate-800/80 backdrop-blur shadow-2xl">
+      <div className="min-h-screen flex items-center justify-center page-gradient px-4">
+        <Card className="w-full max-w-md glass-card border-0 shadow-xl">
           <CardContent className="p-8 text-center space-y-4">
-            <AlertTriangle className="w-12 h-12 text-amber-400 mx-auto" />
-            <h2 className="text-xl font-bold text-white">Invalid or Expired Link</h2>
-            <p className="text-slate-400">{invalidMessage}</p>
-            <Button onClick={() => window.location.href = "/"} className="bg-blue-600 hover:bg-blue-700">
+            <AlertTriangle className="w-12 h-12 text-amber-500 mx-auto" />
+            <h2 className="text-xl font-bold text-foreground">Invalid or Expired Link</h2>
+            <p className="text-muted-foreground">{invalidMessage}</p>
+            <Button onClick={() => window.location.href = "/"} className="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white">
               Go to Login
             </Button>
           </CardContent>
@@ -112,13 +112,13 @@ export default function ConfirmPage() {
 
   if (status === "success") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 px-4">
-        <Card className="w-full max-w-md border-slate-700 bg-slate-800/80 backdrop-blur shadow-2xl">
+      <div className="min-h-screen flex items-center justify-center page-gradient px-4">
+        <Card className="w-full max-w-md glass-card border-0 shadow-xl">
           <CardContent className="p-8 text-center space-y-4">
-            <CheckCircle className="w-12 h-12 text-green-400 mx-auto" />
-            <h2 className="text-xl font-bold text-white">Account Confirmed!</h2>
-            <p className="text-slate-400">Your email has been verified and your password has been set. You can now log in to the dashboard.</p>
-            <Button onClick={() => window.location.href = "/"} className="bg-blue-600 hover:bg-blue-700 w-full">
+            <CheckCircle className="w-12 h-12 text-emerald-500 mx-auto" />
+            <h2 className="text-xl font-bold text-foreground">Account Confirmed!</h2>
+            <p className="text-muted-foreground">Your email has been verified and your password has been set. You can now log in to the dashboard.</p>
+            <Button onClick={() => window.location.href = "/"} className="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white w-full">
               Go to Login
             </Button>
           </CardContent>
@@ -128,25 +128,25 @@ export default function ConfirmPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 px-4">
-      <Card className="w-full max-w-md border-slate-700 bg-slate-800/80 backdrop-blur shadow-2xl">
+    <div className="min-h-screen flex items-center justify-center page-gradient px-4">
+      <Card className="w-full max-w-md glass-card border-0 shadow-xl">
         <CardHeader className="text-center pb-2">
           <div className="flex justify-center mb-4">
-            <div className="bg-blue-600/20 p-4 rounded-full">
-              <Lock className="w-8 h-8 text-blue-400" />
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center shadow-lg glow-primary">
+              <Lock className="w-7 h-7 text-white" />
             </div>
           </div>
-          <CardTitle className="text-2xl font-bold text-white">Set Your Password</CardTitle>
-          <CardDescription className="text-slate-400 mt-1">
-            Welcome, <span className="text-blue-300 font-medium">{tokenInfo?.displayName}</span>!
+          <CardTitle className="text-2xl font-bold text-foreground">Set Your Password</CardTitle>
+          <CardDescription className="text-muted-foreground mt-1">
+            Welcome, <span className="text-primary font-medium">{tokenInfo?.displayName}</span>!
             <br />
-            Choose a password for <span className="text-slate-300">{tokenInfo?.email}</span>
+            Choose a password for <span className="text-foreground">{tokenInfo?.email}</span>
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="newPassword" className="text-slate-300">New Password</Label>
+              <Label htmlFor="newPassword" className="text-foreground/80">New Password</Label>
               <div className="relative">
                 <Input
                   id="newPassword"
@@ -156,11 +156,11 @@ export default function ConfirmPage() {
                   placeholder="Minimum 6 characters"
                   required
                   minLength={6}
-                  className="bg-slate-700/50 border-slate-600 text-white placeholder:text-slate-500 focus:border-blue-500 pr-10"
+                  className="bg-background/60 border-border/50 pr-10"
                 />
                 <button
                   type="button"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-300"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                   onClick={() => setShowPassword(!showPassword)}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -168,7 +168,7 @@ export default function ConfirmPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword" className="text-slate-300">Confirm Password</Label>
+              <Label htmlFor="confirmPassword" className="text-foreground/80">Confirm Password</Label>
               <Input
                 id="confirmPassword"
                 type={showPassword ? "text" : "password"}
@@ -177,17 +177,17 @@ export default function ConfirmPage() {
                 placeholder="Re-enter your password"
                 required
                 minLength={6}
-                className="bg-slate-700/50 border-slate-600 text-white placeholder:text-slate-500 focus:border-blue-500"
+                className="bg-background/60 border-border/50"
               />
             </div>
 
             {error && (
-              <Alert variant="destructive" className="bg-red-900/30 border-red-700">
+              <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
 
-            <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white" disabled={submitting}>
+            <Button type="submit" className="w-full bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white" disabled={submitting}>
               {submitting ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />

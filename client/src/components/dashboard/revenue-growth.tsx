@@ -134,7 +134,7 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
               </div>
             </div>
             <div className="flex items-center space-x-4">
-              <span className="text-xs bg-gray-100 px-2 py-1 rounded">{retailsChartData.length} months</span>
+              <span className="text-xs bg-muted px-2 py-1 rounded">{retailsChartData.length} months</span>
               <span className={`text-xs px-2 py-1 rounded font-medium ${totalGrowth >= 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
                 {totalGrowth >= 0 ? '+' : ''}{totalGrowth.toFixed(1)}% total growth
               </span>
@@ -295,7 +295,7 @@ export default function RevenueGrowth({ entity, filters }: RevenueGrowthProps) {
             </div>
           </div>
           <div className="flex items-center space-x-4">
-            <span className="text-xs bg-gray-100 px-2 py-1 rounded">{trendsArray.length} months</span>
+            <span className="text-xs bg-muted px-2 py-1 rounded">{trendsArray.length} months</span>
             <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded font-medium">
               +{totalGrowth.toFixed(1)}% total growth
             </span>

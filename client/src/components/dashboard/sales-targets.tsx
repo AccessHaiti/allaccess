@@ -159,7 +159,7 @@ export default function SalesTargets({ entity }: SalesTargetsProps) {
                   <span>0</span>
                   <span>{item.target > 1000 ? `${item.target/1000}K` : item.target}</span>
                 </div>
-                <div className="w-full bg-gray-200 rounded-full h-2">
+                <div className="w-full bg-muted rounded-full h-2">
                   <div 
                     className={`h-2 rounded-full transition-all duration-300 ${
                       item.percentage >= 100 ? 'bg-green-500' : 

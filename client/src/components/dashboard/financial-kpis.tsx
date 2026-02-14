@@ -321,7 +321,7 @@ export default function FinancialKPIs({ entity, filters, activeFiltersLabel }: F
   ];
 
   return (
-    <Card data-testid="card-financial-kpis">
+    <Card data-testid="card-financial-kpis" className="glass-card border-0">
       <CardContent className="p-6">
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
@@ -374,7 +374,7 @@ export default function FinancialKPIs({ entity, filters, activeFiltersLabel }: F
                       const IconComponent = kpi.icon;
                       
                       return (
-                        <Card key={kpi.id} className="border-l-4 border-l-gray-200 hover:border-l-blue-400 transition-colors" data-testid={`kpi-${kpi.id}`}>
+                        <Card key={kpi.id} className="kpi-card border-0 border-l-4 border-l-border/40 hover:border-l-primary/60 transition-colors" data-testid={`kpi-${kpi.id}`}>
                           <CardContent className="p-4">
                             <div className="flex items-start justify-between mb-2">
                               <div className="flex items-center space-x-2">
@@ -425,8 +425,8 @@ export default function FinancialKPIs({ entity, filters, activeFiltersLabel }: F
               key={index}
               className={`w-3 h-3 rounded-full transition-all duration-200 touch-manipulation ${
                 index === selectedIndex 
-                  ? 'bg-blue-600 scale-110' 
-                  : 'bg-gray-300 hover:bg-gray-400 active:bg-gray-500'
+                  ? 'bg-primary scale-110' 
+                  : 'bg-muted-foreground/30 hover:bg-muted-foreground/50 active:bg-muted-foreground/70'
               }`}
               onClick={() => scrollTo(index)}
               aria-label={`Aller au slide ${index + 1}`}

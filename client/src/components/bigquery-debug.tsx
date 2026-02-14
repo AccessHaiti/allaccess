@@ -103,7 +103,7 @@ export default function BigQueryDebug() {
                 </Button>
 
                 {showCredentials && debugData.credentialsStart && (
-                  <div className="bg-gray-100 p-3 rounded text-xs font-mono break-all">
+                  <div className="bg-muted p-3 rounded text-xs font-mono break-all">
                     {debugData.credentialsStart}...
                   </div>
                 )}

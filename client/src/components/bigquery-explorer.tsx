@@ -193,7 +193,7 @@ export default function BigQueryExplorer() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm border-collapse border border-gray-200">
                     <thead>
-                      <tr className="bg-gray-50">
+                      <tr className="bg-muted/30">
                         <th className="border border-gray-200 px-4 py-2 text-left">Colonne</th>
                         <th className="border border-gray-200 px-4 py-2 text-left">Type</th>
                         <th className="border border-gray-200 px-4 py-2 text-left">Mode</th>
@@ -201,7 +201,7 @@ export default function BigQueryExplorer() {
                     </thead>
                     <tbody>
                       {schema.schema?.fields?.map((field, index) => (
-                        <tr key={index} className={index % 2 === 0 ? "bg-white" : "bg-gray-50"}>
+                        <tr key={index} className={index % 2 === 0 ? "bg-background" : "bg-muted/30"}>
                           <td className="border border-gray-200 px-4 py-2 font-medium">{field.name}</td>
                           <td className="border border-gray-200 px-4 py-2">{field.type}</td>
                           <td className="border border-gray-200 px-4 py-2">{field.mode || "NULLABLE"}</td>
@@ -222,7 +222,7 @@ export default function BigQueryExplorer() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm border-collapse border border-gray-200">
                       <thead>
-                        <tr className="bg-gray-50">
+                        <tr className="bg-muted/30">
                           {Object.keys(preview[0]).map((key) => (
                             <th key={key} className="border border-gray-200 px-4 py-2 text-left">{key}</th>
                           ))}
@@ -230,7 +230,7 @@ export default function BigQueryExplorer() {
                       </thead>
                       <tbody>
                         {preview.slice(0, 5).map((row, index) => (
-                          <tr key={index} className={index % 2 === 0 ? "bg-white" : "bg-gray-50"}>
+                          <tr key={index} className={index % 2 === 0 ? "bg-background" : "bg-muted/30"}>
                             {Object.values(row).map((value, colIndex) => (
                               <td key={colIndex} className="border border-gray-200 px-4 py-2">
                                 {typeof value === 'object' ? JSON.stringify(value) : String(value).substring(0, 50)}

@@ -177,7 +177,7 @@ export default function AnnualComparison({ entity, filters }: AnnualComparisonPr
               </div>
             </div>
             <div className="flex items-center space-x-2">
-              <span className="text-xs bg-gray-100 px-2 py-1 rounded">{retailsYearlyData.length} années</span>
+              <span className="text-xs bg-muted px-2 py-1 rounded">{retailsYearlyData.length} années</span>
             </div>
           </div>
 
@@ -189,7 +189,7 @@ export default function AnnualComparison({ entity, filters }: AnnualComparisonPr
             
             <div className="overflow-hidden rounded-lg border" data-testid="annual-table">
               <table className="w-full">
-                <thead className="bg-gray-50">
+                <thead className="bg-muted/50">
                   <tr>
                     <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                       Année
@@ -216,7 +216,7 @@ export default function AnnualComparison({ entity, filters }: AnnualComparisonPr
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
                   {retailsYearlyData.map((yearData) => (
-                    <tr key={yearData.year} className="hover:bg-gray-50">
+                    <tr key={yearData.year} className="hover:bg-muted/30">
                       <td className="px-4 py-4 whitespace-nowrap">
                         <span className="text-sm font-medium text-foreground">{yearData.year}</span>
                       </td>
@@ -393,7 +393,7 @@ export default function AnnualComparison({ entity, filters }: AnnualComparisonPr
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            <span className="text-xs bg-gray-100 px-2 py-1 rounded">{yearlyData.length} années</span>
+            <span className="text-xs bg-muted px-2 py-1 rounded">{yearlyData.length} années</span>
             <span className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded font-medium">
               2023-2025
             </span>
@@ -409,7 +409,7 @@ export default function AnnualComparison({ entity, filters }: AnnualComparisonPr
           
           <div className="overflow-hidden rounded-lg border" data-testid="annual-table">
             <table className="w-full">
-              <thead className="bg-gray-50">
+              <thead className="bg-muted/50">
                 <tr>
                   <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                     <div className="flex items-center space-x-1">
@@ -436,7 +436,7 @@ export default function AnnualComparison({ entity, filters }: AnnualComparisonPr
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {yearlyData.map((yearData) => (
-                  <tr key={yearData.year} className="hover:bg-gray-50" data-testid={`row-${yearData.year}`}>
+                  <tr key={yearData.year} className="hover:bg-muted/30" data-testid={`row-${yearData.year}`}>
                     <td className="px-4 py-4 whitespace-nowrap">
                       <div className="flex items-center space-x-2">
                         <div className="w-3 h-3 bg-purple-500 rounded"></div>

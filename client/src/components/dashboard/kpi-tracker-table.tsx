@@ -114,7 +114,7 @@ export function KPITrackerTable() {
 
   return (
     <Card className="w-full">
-      <CardHeader className="bg-blue-900 text-white">
+      <CardHeader className="bg-primary text-primary-foreground">
         <CardTitle className="text-lg font-bold">TABLEAU DE BORD KPI - HTV DÉCEMBRE 2025</CardTitle>
         <p className="text-sm text-blue-100">
           Objectif: 1 200 Activations | Ratio Client/Services: 1/2 | Période: Décembre 2025
@@ -194,7 +194,7 @@ export function KPITrackerTable() {
 
                   {/* Progress Bar */}
                   <div className="mt-3">
-                    <div className="w-full bg-gray-200 rounded-full h-2">
+                    <div className="w-full bg-muted rounded-full h-2">
                       <div
                         className="h-2 rounded-full transition-all"
                         style={{
@@ -258,7 +258,7 @@ export function KPITrackerTable() {
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead>
-                <tr className="bg-blue-900 text-white">
+                <tr className="bg-primary text-primary-foreground">
                   <th className="border border-blue-800 px-3 py-2 text-left">Type</th>
                   <th className="border border-blue-800 px-3 py-2 text-right">Cible %</th>
                   <th className="border border-blue-800 px-3 py-2 text-right">Réalisé</th>
@@ -269,7 +269,7 @@ export function KPITrackerTable() {
               </thead>
               <tbody>
                 {data.mixTracking.map((mix, idx) => (
-                  <tr key={idx} className={idx % 2 === 0 ? "bg-gray-50" : "bg-white"}>
+                  <tr key={idx} className={idx % 2 === 0 ? "bg-muted/30" : "bg-background"}>
                     <td className="border border-gray-300 px-3 py-2 font-medium">{mix.type}</td>
                     <td className="border border-gray-300 px-3 py-2 text-right">
                       {formatPercent(mix.targetPercent)}
@@ -306,7 +306,7 @@ export function KPITrackerTable() {
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead>
-                <tr className="bg-blue-900 text-white">
+                <tr className="bg-primary text-primary-foreground">
                   <th className="border border-blue-800 px-3 py-2 text-left">Semaine</th>
                   <th className="border border-blue-800 px-3 py-2 text-left">Dates</th>
                   <th className="border border-blue-800 px-3 py-2 text-right">Objectif</th>
@@ -319,7 +319,7 @@ export function KPITrackerTable() {
               </thead>
               <tbody>
                 {data.weeklyProgression.map((week, idx) => (
-                  <tr key={idx} className={idx % 2 === 0 ? "bg-gray-50" : "bg-white"}>
+                  <tr key={idx} className={idx % 2 === 0 ? "bg-muted/30" : "bg-background"}>
                     <td className="border border-gray-300 px-3 py-2 font-semibold">{week.week}</td>
                     <td className="border border-gray-300 px-3 py-2">{week.dates}</td>
                     <td className="border border-gray-300 px-3 py-2 text-right">

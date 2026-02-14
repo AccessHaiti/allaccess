@@ -86,27 +86,27 @@ export default function AdminPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-gradient-to-r from-slate-800 to-slate-900 text-white shadow-lg">
+    <div className="min-h-screen page-gradient">
+      <header className="glass-nav sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center space-x-4">
               <Link href="/">
-                <span className="text-lg sm:text-xl font-bold tracking-tight cursor-pointer hover:text-blue-300">
+                <span className="text-lg sm:text-xl font-bold tracking-tight cursor-pointer text-foreground hover:text-primary">
                   HTV Group Analytics
                 </span>
               </Link>
-              <span className="text-slate-400 text-sm hidden md:inline">/ User Management</span>
+              <span className="text-muted-foreground text-sm hidden md:inline">/ User Management</span>
             </div>
             <div className="flex items-center space-x-2">
-              <span className="text-sm text-slate-300 hidden sm:inline">{user?.displayName}</span>
+              <span className="text-sm text-muted-foreground hidden sm:inline">{user?.displayName}</span>
               <Link href="/">
-                <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white">
+                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent">
                   <BarChart3 className="w-4 h-4 mr-2" />
                   <span className="hidden sm:inline">Dashboard</span>
                 </Button>
               </Link>
-              <Button variant="ghost" size="sm" className="bg-red-500/20 hover:bg-red-500/40 text-red-300 hover:text-white p-2" onClick={() => logout().then(() => window.location.reload())} title="Sign Out">
+              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 p-2" onClick={() => logout().then(() => window.location.reload())} title="Sign Out">
                 <LogOut className="w-4 h-4" />
               </Button>
             </div>
@@ -117,11 +117,11 @@ export default function AdminPage() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+            <h2 className="text-2xl font-bold text-foreground flex items-center gap-2">
               <Users className="w-6 h-6" />
               User Management
             </h2>
-            <p className="text-sm text-gray-500 mt-1">Create accounts and manage page access for team members</p>
+            <p className="text-sm text-muted-foreground mt-1">Create accounts and manage page access for team members</p>
           </div>
           <Dialog open={createOpen} onOpenChange={setCreateOpen}>
             <DialogTrigger asChild>
@@ -374,7 +374,7 @@ function UserForm({ onSuccess }: { onSuccess: () => void }) {
             Select All
           </Button>
         </div>
-        <div className="grid grid-cols-2 gap-2 p-3 border rounded-md bg-gray-50">
+        <div className="grid grid-cols-2 gap-2 p-3 border rounded-md bg-muted/30">
           {AVAILABLE_PAGES.map(page => (
             <label key={page.id} className="flex items-center space-x-2 cursor-pointer p-1.5 rounded hover:bg-white">
               <Checkbox
@@ -518,7 +518,7 @@ function EditUserForm({ user, onSuccess }: { user: DashboardUserInfo; onSuccess:
             Select All
           </Button>
         </div>
-        <div className="grid grid-cols-2 gap-2 p-3 border rounded-md bg-gray-50">
+        <div className="grid grid-cols-2 gap-2 p-3 border rounded-md bg-muted/30">
           {AVAILABLE_PAGES.map(page => (
             <label key={page.id} className="flex items-center space-x-2 cursor-pointer p-1.5 rounded hover:bg-white">
               <Checkbox

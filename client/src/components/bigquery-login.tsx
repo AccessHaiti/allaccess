@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Shield, Lock, Loader2, Eye, EyeOff, KeyRound } from "lucide-react";
+import { Shield, Lock, Loader2, Eye, EyeOff, KeyRound, BarChart3 } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -93,23 +93,23 @@ export default function BigQueryLogin({ onLoginSuccess }: BigQueryLoginProps) {
 
   if (changePasswordMode) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 px-4">
-        <Card className="w-full max-w-md border-slate-700 bg-slate-800/80 backdrop-blur shadow-2xl">
+      <div className="min-h-screen flex items-center justify-center page-gradient px-4">
+        <Card className="w-full max-w-md glass-card border-0 shadow-xl">
           <CardHeader className="text-center pb-2">
             <div className="flex justify-center mb-4">
-              <div className="bg-amber-600/20 p-4 rounded-full">
-                <KeyRound className="w-8 h-8 text-amber-400" />
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg glow-warning">
+                <KeyRound className="w-7 h-7 text-white" />
               </div>
             </div>
-            <CardTitle className="text-2xl font-bold text-white">Set Your Password</CardTitle>
-            <CardDescription className="text-slate-400 mt-1">
+            <CardTitle className="text-2xl font-bold text-foreground">Set Your Password</CardTitle>
+            <CardDescription className="text-muted-foreground mt-1">
               Choose a new password to activate your account
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSetPassword} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="newPassword" className="text-slate-300">New Password</Label>
+                <Label htmlFor="newPassword" className="text-foreground/80">New Password</Label>
                 <div className="relative">
                   <Input
                     id="newPassword"
@@ -119,11 +119,11 @@ export default function BigQueryLogin({ onLoginSuccess }: BigQueryLoginProps) {
                     placeholder="Minimum 6 characters"
                     required
                     minLength={6}
-                    className="bg-slate-700/50 border-slate-600 text-white placeholder:text-slate-500 focus:border-blue-500 pr-10"
+                    className="bg-background/60 border-border/50 pr-10"
                   />
                   <button
                     type="button"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-300"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                     onClick={() => setShowNewPassword(!showNewPassword)}
                   >
                     {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -131,7 +131,7 @@ export default function BigQueryLogin({ onLoginSuccess }: BigQueryLoginProps) {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="confirmNewPassword" className="text-slate-300">Confirm Password</Label>
+                <Label htmlFor="confirmNewPassword" className="text-foreground/80">Confirm Password</Label>
                 <Input
                   id="confirmNewPassword"
                   type={showNewPassword ? "text" : "password"}
@@ -140,19 +140,19 @@ export default function BigQueryLogin({ onLoginSuccess }: BigQueryLoginProps) {
                   placeholder="Re-enter your password"
                   required
                   minLength={6}
-                  className="bg-slate-700/50 border-slate-600 text-white placeholder:text-slate-500 focus:border-blue-500"
+                  className="bg-background/60 border-border/50"
                 />
               </div>
 
               {error && (
-                <Alert variant="destructive" className="bg-red-900/30 border-red-700">
+                <Alert variant="destructive">
                   <AlertDescription>{error}</AlertDescription>
                 </Alert>
               )}
 
               <Button
                 type="submit"
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+                className="w-full bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white shadow-md"
                 disabled={setPasswordMutation.isPending}
               >
                 {setPasswordMutation.isPending ? (
@@ -178,7 +178,7 @@ export default function BigQueryLogin({ onLoginSuccess }: BigQueryLoginProps) {
                   setCurrentPassword("");
                   setError("");
                 }}
-                className="w-full text-sm text-slate-500 hover:text-slate-300 mt-2"
+                className="w-full text-sm text-muted-foreground hover:text-foreground mt-2"
               >
                 Back to login
               </button>
@@ -190,23 +190,23 @@ export default function BigQueryLogin({ onLoginSuccess }: BigQueryLoginProps) {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 px-4">
-      <Card className="w-full max-w-md border-slate-700 bg-slate-800/80 backdrop-blur shadow-2xl">
+    <div className="min-h-screen flex items-center justify-center page-gradient px-4">
+      <Card className="w-full max-w-md glass-card border-0 shadow-xl">
         <CardHeader className="text-center pb-2">
           <div className="flex justify-center mb-4">
-            <div className="bg-blue-600/20 p-4 rounded-full">
-              <Lock className="w-8 h-8 text-blue-400" />
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center shadow-lg glow-primary">
+              <BarChart3 className="w-7 h-7 text-white" />
             </div>
           </div>
-          <CardTitle className="text-2xl font-bold text-white">HTV Group Analytics</CardTitle>
-          <CardDescription className="text-slate-400 mt-1">
-            Restricted access - authorized personnel only
+          <CardTitle className="text-2xl font-bold text-foreground">HTV Group Analytics</CardTitle>
+          <CardDescription className="text-muted-foreground mt-1">
+            Sign in to access the dashboard
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="username" className="text-slate-300">Email</Label>
+              <Label htmlFor="username" className="text-foreground/80">Email</Label>
               <Input
                 id="username"
                 type="email"
@@ -214,13 +214,13 @@ export default function BigQueryLogin({ onLoginSuccess }: BigQueryLoginProps) {
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="you@accesshaiti.net"
                 required
-                className="bg-slate-700/50 border-slate-600 text-white placeholder:text-slate-500 focus:border-blue-500"
+                className="bg-background/60 border-border/50"
                 data-testid="input-username"
               />
             </div>
             
             <div className="space-y-2">
-              <Label htmlFor="password" className="text-slate-300">Password</Label>
+              <Label htmlFor="password" className="text-foreground/80">Password</Label>
               <Input
                 id="password"
                 type="password"
@@ -228,27 +228,27 @@ export default function BigQueryLogin({ onLoginSuccess }: BigQueryLoginProps) {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
                 required
-                className="bg-slate-700/50 border-slate-600 text-white placeholder:text-slate-500 focus:border-blue-500"
+                className="bg-background/60 border-border/50"
                 data-testid="input-password"
               />
             </div>
 
             {error && (
-              <Alert variant="destructive" className="bg-red-900/30 border-red-700">
+              <Alert variant="destructive">
                 <AlertDescription data-testid="text-error">{error}</AlertDescription>
               </Alert>
             )}
 
             <Button 
               type="submit" 
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white" 
+              className="w-full bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white shadow-md" 
               disabled={loginMutation.isPending}
               data-testid="button-login"
             >
               {loginMutation.isPending ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Authenticating...
+                  Signing in...
                 </>
               ) : (
                 <>
@@ -258,8 +258,8 @@ export default function BigQueryLogin({ onLoginSuccess }: BigQueryLoginProps) {
               )}
             </Button>
           </form>
-          <p className="text-xs text-slate-500 text-center mt-4">
-            All activity is monitored and logged
+          <p className="text-xs text-muted-foreground text-center mt-4">
+            Authorized personnel only
           </p>
         </CardContent>
       </Card>

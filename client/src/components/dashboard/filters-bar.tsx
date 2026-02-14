@@ -239,7 +239,7 @@ export default function FiltersBar({ selectedEntity, onEntityChange, filters, on
   );
 
   return (
-    <div className="bg-gray-50 border-b border-gray-200 px-4 py-3">
+    <div className="bg-muted/30 border-b border-border/50 px-4 py-3">
       <div className="max-w-7xl mx-auto">
         {/* Desktop Filters */}
         <div className="hidden lg:flex lg:items-center lg:space-x-4">

@@ -79,7 +79,7 @@ export default function KPIGrid({ entity }: KPIGridProps) {
         return (
           <Card 
             key={card.title} 
-            className="transition-all duration-200 hover:shadow-lg hover:-translate-y-1"
+            className="kpi-card border-0"
             data-testid={card.testId}
           >
             <CardContent className="p-6">
@@ -88,7 +88,7 @@ export default function KPIGrid({ entity }: KPIGridProps) {
                   <p className="text-sm font-medium text-muted-foreground">{card.title}</p>
                   <p className="text-2xl font-bold text-foreground mt-2">{card.value}</p>
                 </div>
-                <div className={`${card.iconBg} p-3 rounded-full`}>
+                <div className={`${card.iconBg} p-3 rounded-xl`}>
                   <Icon className={`w-6 h-6 ${card.iconColor}`} />
                 </div>
               </div>

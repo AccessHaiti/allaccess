@@ -64,7 +64,7 @@ export default function Dashboard() {
   const activeFiltersLabel = formatActiveFilters(filters);
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen page-gradient">
       <DashboardHeader 
         selectedEntity={selectedEntity}
         onEntityChange={setSelectedEntity}

@@ -274,7 +274,7 @@ export default function KPITrackerDashboard() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background">
+      <div className="min-h-screen page-gradient">
         <Header onEntityChange={handleEntityChange} onRefresh={refetch} />
         <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <h1 className="text-3xl font-bold text-foreground mb-2">KPI Tracker - Chargement...</h1>
@@ -296,7 +296,7 @@ export default function KPITrackerDashboard() {
 
   if (error || !data) {
     return (
-      <div className="min-h-screen bg-background">
+      <div className="min-h-screen page-gradient">
         <Header onEntityChange={handleEntityChange} onRefresh={refetch} />
         <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <Card className="border-red-200 bg-red-50">
@@ -323,7 +323,7 @@ export default function KPITrackerDashboard() {
   const totalTransactions = categoryPerformance.reduce((s, c) => s + c.salesCount, 0);
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen page-gradient">
       <Header onEntityChange={handleEntityChange} onRefresh={refetch} onExport={handleExport} />
       
       <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -448,15 +448,15 @@ export default function KPITrackerDashboard() {
               })}
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <div className="bg-slate-50 dark:bg-slate-950/30 rounded-lg p-3 text-center">
+              <div className="bg-muted/30 rounded-lg p-3 text-center">
                 <p className="text-2xl font-bold">{formatCurrency(totalSales)}</p>
                 <p className="text-sm text-muted-foreground">Total Sales</p>
               </div>
-              <div className="bg-slate-50 dark:bg-slate-950/30 rounded-lg p-3 text-center">
+              <div className="bg-muted/30 rounded-lg p-3 text-center">
                 <p className="text-2xl font-bold">{formatCurrency(categoryPerformance.reduce((s, c) => s + c.objectif, 0))}</p>
                 <p className="text-sm text-muted-foreground">Total Targets</p>
               </div>
-              <div className="bg-slate-50 dark:bg-slate-950/30 rounded-lg p-3 text-center">
+              <div className="bg-muted/30 rounded-lg p-3 text-center">
                 <p className="text-2xl font-bold">{formatNumber(totalTransactions)}</p>
                 <p className="text-sm text-muted-foreground">Total Transactions</p>
               </div>
@@ -479,7 +479,7 @@ export default function KPITrackerDashboard() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="bg-slate-800 text-white">
+                  <tr className="bg-primary text-primary-foreground">
                     <th className="text-left p-3 font-medium">Semaine</th>
                     <th className="text-left p-3 font-medium">Dates</th>
                     <th className="text-right p-3 font-medium">Objectif</th>
@@ -790,21 +790,21 @@ export default function KPITrackerDashboard() {
 function Header({ onEntityChange, onRefresh, onExport }: { onEntityChange: (entity: string) => void; onRefresh?: () => void; onExport?: () => void }) {
   const { logout } = useBigQueryAuth();
   return (
-    <header className="bg-gradient-to-r from-slate-800 to-slate-900 text-white shadow-lg">
+    <header className="glass-nav sticky top-0 z-50">
       <div className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           <div className="flex items-center space-x-4">
             <Link href="/">
-              <span className="text-lg sm:text-xl font-bold tracking-tight cursor-pointer hover:text-blue-300">
+              <span className="text-lg sm:text-xl font-bold tracking-tight cursor-pointer text-foreground hover:text-primary">
                 HTV Group Analytics
               </span>
             </Link>
-            <span className="text-slate-400 text-sm hidden md:inline">/ KPI Tracker</span>
+            <span className="text-muted-foreground text-sm hidden md:inline">/ KPI Tracker</span>
           </div>
           
           <div className="flex items-center space-x-2 sm:space-x-4">
             <Select defaultValue="kpi-tracker" onValueChange={onEntityChange}>
-              <SelectTrigger className="bg-white/10 text-white border-white/20 w-32 sm:w-40 text-sm" data-testid="select-entity-kpi">
+              <SelectTrigger className="border-border/60 bg-background/60 w-32 sm:w-40 text-sm" data-testid="select-entity-kpi">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -817,26 +817,26 @@ function Header({ onEntityChange, onRefresh, onExport }: { onEntityChange: (enti
             </Select>
 
             {onExport && (
-              <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white" onClick={onExport}>
+              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent" onClick={onExport}>
                 <Download className="w-4 h-4 mr-2" />
                 <span className="hidden sm:inline">Export</span>
               </Button>
             )}
 
             <Link href="/query-center">
-              <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white" data-testid="button-query-center-kpi">
+              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent" data-testid="button-query-center-kpi">
                 <MessageSquare className="w-4 h-4 mr-2" />
                 <span className="hidden sm:inline">Query Center</span>
               </Button>
             </Link>
             
             {onRefresh && (
-              <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white p-2" onClick={() => onRefresh()} data-testid="button-refresh-kpi">
+              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent p-2" onClick={() => onRefresh()} data-testid="button-refresh-kpi">
                 <RefreshCw className="w-4 h-4" />
               </Button>
             )}
 
-            <Button variant="ghost" size="sm" className="bg-red-500/20 hover:bg-red-500/40 text-red-300 hover:text-white p-2" onClick={() => logout().then(() => window.location.reload())} title="Sign Out">
+            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 p-2" onClick={() => logout().then(() => window.location.reload())} title="Sign Out">
               <LogOut className="w-4 h-4" />
             </Button>
           </div>

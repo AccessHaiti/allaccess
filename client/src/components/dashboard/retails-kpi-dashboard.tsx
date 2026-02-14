@@ -140,7 +140,7 @@ export function RetailsKPIDashboard({ entity, filters }: { entity: string; filte
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-[#1e3a5f] text-white p-4 rounded-t-lg">
+      <div className="bg-primary text-primary-foreground p-4 rounded-t-lg">
         <h2 className="text-xl font-bold flex items-center gap-2">
           <TrendingUp className="h-6 w-6" />
           TABLEAU DE BORD KPI - HTV {data.period.toUpperCase()}
@@ -163,7 +163,7 @@ export function RetailsKPIDashboard({ entity, filters }: { entity: string; filte
         <CardContent>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             {data.indicators.map((indicator, index) => (
-              <div key={index} className="flex flex-col items-center p-4 bg-gray-50 rounded-lg">
+              <div key={index} className="flex flex-col items-center p-4 bg-muted/30 rounded-lg">
                 <p className="text-xs text-gray-600 text-center mb-1">{indicator.label}</p>
                 <p className="text-xs text-gray-500 mb-2">Target: {formatNumber(indicator.target)}</p>
                 <CircularProgress 
@@ -215,7 +215,7 @@ export function RetailsKPIDashboard({ entity, filters }: { entity: string; filte
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-[#1e3a5f] text-white">
+                <tr className="bg-primary text-primary-foreground">
                   <th className="text-left p-3">Type</th>
                   <th className="text-right p-3">Cible %</th>
                   <th className="text-right p-3">Réalisé</th>
@@ -226,7 +226,7 @@ export function RetailsKPIDashboard({ entity, filters }: { entity: string; filte
               </thead>
               <tbody>
                 {data.mixTracking.map((row, index) => (
-                  <tr key={index} className={index % 2 === 0 ? 'bg-gray-50' : 'bg-white'}>
+                  <tr key={index} className={index % 2 === 0 ? 'bg-muted/30' : 'bg-background'}>
                     <td className="p-3 font-medium">{row.type}</td>
                     <td className="p-3 text-right">{row.ciblePercent.toFixed(1)}%</td>
                     <td className="p-3 text-right font-semibold">{formatNumber(row.realise)}</td>
@@ -258,7 +258,7 @@ export function RetailsKPIDashboard({ entity, filters }: { entity: string; filte
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-[#1e3a5f] text-white">
+                <tr className="bg-primary text-primary-foreground">
                   <th className="text-left p-3">Semaine</th>
                   <th className="text-left p-3">Dates</th>
                   <th className="text-right p-3">Objectif</th>
@@ -271,7 +271,7 @@ export function RetailsKPIDashboard({ entity, filters }: { entity: string; filte
               </thead>
               <tbody>
                 {data.weeklyProgression.map((row, index) => (
-                  <tr key={index} className={index % 2 === 0 ? 'bg-gray-50' : 'bg-white'}>
+                  <tr key={index} className={index % 2 === 0 ? 'bg-muted/30' : 'bg-background'}>
                     <td className="p-3 font-medium">{row.semaine}</td>
                     <td className="p-3">{row.dates}</td>
                     <td className="p-3 text-right">{formatNumber(row.objectif)}</td>

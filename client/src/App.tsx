@@ -20,12 +20,12 @@ import { Link } from "wouter";
 
 function AccessDenied({ page }: { page: string }) {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <Card className="w-full max-w-md text-center">
+    <div className="min-h-screen flex items-center justify-center page-gradient px-4">
+      <Card className="w-full max-w-md text-center glass-card border-0 shadow-lg">
         <CardContent className="p-8 space-y-4">
-          <ShieldAlert className="w-12 h-12 text-red-500 mx-auto" />
-          <h2 className="text-xl font-bold">Access Denied</h2>
-          <p className="text-gray-500">You do not have permission to access this page. Contact your administrator to request access.</p>
+          <ShieldAlert className="w-12 h-12 text-destructive mx-auto" />
+          <h2 className="text-xl font-bold text-foreground">Access Denied</h2>
+          <p className="text-muted-foreground">You do not have permission to access this page. Contact your administrator to request access.</p>
           <Link href="/">
             <Button>Go to Home</Button>
           </Link>

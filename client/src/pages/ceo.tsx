@@ -302,7 +302,7 @@ export default function CEODashboard() {
 
   if (summaryLoading) {
     return (
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen page-gradient">
         <Header onEntityChange={handleEntityChange} />
         <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
@@ -318,7 +318,7 @@ export default function CEODashboard() {
 
   if (summaryError || !summary) {
     return (
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen page-gradient">
         <Header onEntityChange={handleEntityChange} />
         <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <Card>
@@ -335,7 +335,7 @@ export default function CEODashboard() {
   const COLORS = ['#3b82f6', '#10b981', '#8b5cf6', '#f59e0b'];
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen page-gradient">
       <Header onEntityChange={handleEntityChange} onRefresh={() => refetch()} onExport={handleExport} />
       
       <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -353,7 +353,7 @@ export default function CEODashboard() {
         </div>
 
         {summary.aiInsight && (
-          <Card className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white mb-6">
+          <Card className="glass-card border-0 glow-primary mb-6">
             <CardContent className="p-6">
               <div className="flex items-start gap-4">
                 <BarChart3 className="h-8 w-8 flex-shrink-0 mt-1" />
@@ -367,7 +367,7 @@ export default function CEODashboard() {
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
-          <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+          <Card className="glass-card border-0">
             <CardContent className="p-5">
               <div className="flex items-center justify-between">
                 <div>
@@ -380,7 +380,7 @@ export default function CEODashboard() {
             </CardContent>
           </Card>
 
-          <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+          <Card className="glass-card border-0">
             <CardContent className="p-5">
               <div className="flex items-center justify-between">
                 <div>
@@ -393,7 +393,7 @@ export default function CEODashboard() {
             </CardContent>
           </Card>
 
-          <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200">
+          <Card className="glass-card border-0">
             <CardContent className="p-5">
               <div className="flex items-center justify-between">
                 <div>
@@ -446,7 +446,7 @@ export default function CEODashboard() {
                   {(((summary.cancelledAccounts || 0) / (summary.totalAccounts || 1)) * 100).toFixed(1)}% of total
                 </p>
               </div>
-              <div className="bg-gray-50 rounded-lg p-4 text-center border">
+              <div className="bg-muted/50 rounded-lg p-4 text-center border border-border/50">
                 <p className="text-sm text-muted-foreground">Total Accounts</p>
                 <p className="text-2xl font-bold text-gray-800">{formatNumber(summary.totalAccounts || 0)}</p>
                 <p className="text-xs text-muted-foreground mt-1">
@@ -854,7 +854,7 @@ export default function CEODashboard() {
                     </thead>
                     <tbody>
                       {summary.topRegions.map((region) => (
-                        <tr key={region.department} className="border-b border-gray-50 hover:bg-gray-50">
+                        <tr key={region.department} className="border-b border-border/50 hover:bg-muted/30">
                           <td className="py-2 pr-3 font-medium">{region.department}</td>
                           <td className="py-2 pr-3 text-right text-blue-600 font-medium">{formatCurrency(region.mrr)}</td>
                           <td className="py-2 pr-3 text-right text-red-500">{formatCurrency(region.atRiskMRR || 0)}</td>
@@ -1323,21 +1323,21 @@ function Header({ onEntityChange, onRefresh, onExport }: { onEntityChange: (enti
   const { logout } = useBigQueryAuth();
   const { isAdmin, user } = useAuth();
   return (
-    <header className="bg-gradient-to-r from-slate-800 to-slate-900 text-white shadow-lg">
+    <header className="glass-nav sticky top-0 z-50">
       <div className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           <div className="flex items-center space-x-4">
             <Link href="/">
-              <span className="text-lg sm:text-xl font-bold tracking-tight cursor-pointer hover:text-blue-300">
+              <span className="text-lg sm:text-xl font-bold tracking-tight cursor-pointer text-foreground hover:text-primary">
                 HTV Group Analytics
               </span>
             </Link>
-            <span className="text-slate-400 text-sm hidden md:inline">/ CEO Dashboard</span>
+            <span className="text-muted-foreground text-sm hidden md:inline">/ CEO Dashboard</span>
           </div>
           
           <div className="flex items-center space-x-2 sm:space-x-4">
             <Select defaultValue="ceo" onValueChange={onEntityChange}>
-              <SelectTrigger className="bg-white/10 text-white border-white/20 w-32 sm:w-40 text-sm" data-testid="select-entity-ceo">
+              <SelectTrigger className="border-border/60 bg-background/60 w-32 sm:w-40 text-sm" data-testid="select-entity-ceo">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1349,51 +1349,51 @@ function Header({ onEntityChange, onRefresh, onExport }: { onEntityChange: (enti
             </Select>
 
             {onExport && (
-              <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white" onClick={onExport}>
+              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent" onClick={onExport}>
                 <Download className="w-4 h-4 mr-2" />
                 <span className="hidden sm:inline">Export</span>
               </Button>
             )}
 
             <Link href="/kpi-tracker">
-              <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white" data-testid="button-kpi-tracker-ceo">
+              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent" data-testid="button-kpi-tracker-ceo">
                 <Target className="w-4 h-4 mr-2" />
                 <span className="hidden sm:inline">KPI Tracker</span>
               </Button>
             </Link>
 
             <Link href="/network-impact">
-              <Button variant="ghost" size="sm" className="bg-orange-500/80 hover:bg-orange-500 text-white">
+              <Button variant="ghost" size="sm" className="bg-gradient-to-r from-orange-400 to-orange-500 text-white hover:from-orange-500 hover:to-orange-600">
                 <WifiOff className="w-4 h-4 mr-1" />
                 Network
               </Button>
             </Link>
 
             <Link href="/query-center">
-              <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white" data-testid="button-query-center-ceo">
+              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent" data-testid="button-query-center-ceo">
                 <MessageSquare className="w-4 h-4 mr-2" />
                 <span className="hidden sm:inline">Query Center</span>
               </Button>
             </Link>
             
             {onRefresh && (
-              <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white p-2" onClick={onRefresh} data-testid="button-refresh-ceo">
+              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent p-2" onClick={onRefresh} data-testid="button-refresh-ceo">
                 <RefreshCw className="w-4 h-4" />
               </Button>
             )}
 
             {isAdmin && (
               <Link href="/admin">
-                <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white">
+                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent">
                   <Users className="w-4 h-4 mr-1" />
                   <span className="hidden sm:inline">Admin</span>
                 </Button>
               </Link>
             )}
 
-            <span className="text-xs text-slate-400 hidden lg:inline">{user?.displayName}</span>
+            <span className="text-xs text-muted-foreground hidden lg:inline">{user?.displayName}</span>
 
-            <Button variant="ghost" size="sm" className="bg-red-500/20 hover:bg-red-500/40 text-red-300 hover:text-white p-2" onClick={() => logout().then(() => window.location.reload())} title="Sign Out">
+            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 p-2" onClick={() => logout().then(() => window.location.reload())} title="Sign Out">
               <LogOut className="w-4 h-4" />
             </Button>
           </div>

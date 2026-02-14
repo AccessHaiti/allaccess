@@ -156,7 +156,7 @@ export default function MonthlyPerformance({ entity, filters }: MonthlyPerforman
           {performanceMetrics.map((metric, index) => (
             <div 
               key={index}
-              className="bg-gray-50 rounded-lg p-4 border border-gray-100"
+              className="bg-muted/30 rounded-lg p-4 border border-border/50"
               data-testid={`metric-${index}`}
             >
               <div className="flex items-start justify-between mb-2">

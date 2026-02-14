@@ -42,7 +42,7 @@ export default function BigQueryStatus() {
 
   if (!status) {
     return (
-      <Card className="bg-gray-50">
+      <Card className="bg-muted/30">
         <CardContent className="p-4">
           <div className="flex items-center space-x-2">
             <Database className="w-4 h-4 text-gray-500" />

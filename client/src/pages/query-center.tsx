@@ -84,21 +84,21 @@ export default function QueryCenter() {
   const [activeTab, setActiveTab] = useState("chat");
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-lg">
+    <div className="min-h-screen page-gradient">
+      <header className="glass-nav sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center space-x-4">
               <Link href="/">
-                <span className="text-lg sm:text-xl font-bold tracking-tight cursor-pointer hover:text-blue-100">
+                <span className="text-lg sm:text-xl font-bold tracking-tight cursor-pointer text-foreground hover:text-primary">
                   HTV Group Analytics
                 </span>
               </Link>
-              <span className="text-blue-100 text-sm hidden md:inline">/ Query Center</span>
+              <span className="text-muted-foreground text-sm hidden md:inline">/ Query Center</span>
             </div>
             <div className="flex items-center space-x-2">
               <Link href="/">
-                <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white">
+                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent">
                   Back to Dashboard
                 </Button>
               </Link>

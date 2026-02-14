@@ -237,35 +237,35 @@ export default function NetworkImpactPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-gradient-to-r from-red-600 to-orange-600 text-white shadow-lg">
+    <div className="min-h-screen page-gradient">
+      <header className="glass-nav sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center space-x-4">
-              <WifiOff className="w-6 h-6" />
+              <WifiOff className="w-6 h-6 text-foreground" />
               <div>
-                <h1 className="text-lg sm:text-xl font-bold tracking-tight">Network Impact Analysis</h1>
-                <p className="text-red-100 text-xs hidden sm:block">Outage vs Churn Correlation</p>
+                <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">Network Impact Analysis</h1>
+                <p className="text-muted-foreground text-xs hidden sm:block">Outage vs Churn Correlation</p>
               </div>
             </div>
             <div className="flex items-center space-x-2">
-              <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white" onClick={handleExport} disabled={isLoading}>
+              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent" onClick={handleExport} disabled={isLoading}>
                 <Download className="w-4 h-4 mr-2" />
                 <span className="hidden sm:inline">Export</span>
               </Button>
               <Link href="/">
-                <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white">
+                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent">
                   <BarChart3 className="w-4 h-4 mr-2" />
                   <span className="hidden sm:inline">CEO</span>
                 </Button>
               </Link>
               <Link href="/kpi-tracker">
-                <Button variant="ghost" size="sm" className="bg-white/10 hover:bg-white/20 text-white">
+                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent">
                   <Target className="w-4 h-4 mr-2" />
                   <span className="hidden sm:inline">KPI</span>
                 </Button>
               </Link>
-              <Button variant="ghost" size="sm" className="bg-red-500/20 hover:bg-red-500/40 text-red-300 hover:text-white p-2" onClick={() => logout().then(() => window.location.reload())} title="Sign Out">
+              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 p-2" onClick={() => logout().then(() => window.location.reload())} title="Sign Out">
                 <LogOut className="w-4 h-4" />
               </Button>
             </div>
@@ -789,7 +789,7 @@ export default function NetworkImpactPage() {
                     </thead>
                     <tbody>
                       {subRevenue.departmentCorrelation.map((row: any) => (
-                        <tr key={row.department} className="border-b border-gray-50 hover:bg-gray-50">
+                        <tr key={row.department} className="border-b border-border/50 hover:bg-muted/30">
                           <td className="py-2 pr-3 font-medium">{row.department}</td>
                           <td className="py-2 pr-3 text-right text-green-600 font-medium">${formatNumber(Math.round(row.activeMRR))}</td>
                           <td className="py-2 pr-3 text-right text-orange-600">${formatNumber(Math.round(row.atRiskMRR))}</td>
@@ -838,7 +838,7 @@ export default function NetworkImpactPage() {
                             {formatNumber(dept.totalIncidents)} incidents | {formatNumber(dept.totalDowntimeHours)}h downtime | {dept.uniqueSites}/{dept.sitesCount} sites
                           </span>
                         </div>
-                        <div className="h-4 bg-gray-100 rounded-full overflow-hidden">
+                        <div className="h-4 bg-muted rounded-full overflow-hidden">
                           <div
                             className="h-full rounded-full transition-all duration-500"
                             style={{ width: `${pct}%`, backgroundColor: DEPT_COLORS[i % DEPT_COLORS.length] }}
@@ -875,7 +875,7 @@ export default function NetworkImpactPage() {
                     </thead>
                     <tbody>
                       {topSites.slice(0, 15).map((site: any, i: number) => (
-                        <tr key={site.site} className="border-b border-gray-50 hover:bg-gray-50">
+                        <tr key={site.site} className="border-b border-border/50 hover:bg-muted/30">
                           <td className="py-1.5 pr-2 text-gray-400">{i + 1}</td>
                           <td className="py-1.5 pr-2 font-medium">{site.site.replace(/_/g, ' ')}</td>
                           <td className="py-1.5 pr-2">
@@ -918,7 +918,7 @@ export default function NetworkImpactPage() {
                   </thead>
                   <tbody>
                     {correlation.departmentCorrelation.map((row: any) => (
-                      <tr key={row.department} className="border-b border-gray-50 hover:bg-gray-50">
+                      <tr key={row.department} className="border-b border-border/50 hover:bg-muted/30">
                         <td className="py-2 pr-4 font-medium">{row.department}</td>
                         <td className="py-2 pr-4 text-right">
                           <Badge variant={row.churnRate > 30 ? "destructive" : row.churnRate > 20 ? "default" : "secondary"} className="text-xs">
