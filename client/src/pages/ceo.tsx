@@ -143,6 +143,92 @@ interface ARPUReport {
   };
 }
 
+function FuelSummarySection() {
+  const { data: fuelSummary } = useQuery<any>({
+    queryKey: ['/api/analytics/fuel/summary'],
+  });
+  const { data: fuelYearly } = useQuery<any[]>({
+    queryKey: ['/api/analytics/fuel/yearly-comparison'],
+  });
+
+  if (!fuelSummary) return null;
+
+  const currentYear = fuelYearly?.find((y: any) => y.year === 2025);
+  const prevYear = fuelYearly?.find((y: any) => y.year === 2024);
+  const yoyChange = currentYear && prevYear && prevYear.amountUSD > 0
+    ? ((currentYear.amountUSD - prevYear.amountUSD) / prevYear.amountUSD) * 100
+    : null;
+
+  return (
+    <Card className="mb-6 border-l-4 border-l-orange-500">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <Fuel className="h-5 w-5 text-orange-500" />
+            Fuel Consumption Overview
+          </span>
+          <Link href="/fuel-consumption">
+            <Button variant="outline" size="sm" className="text-xs">
+              View Details
+              <TrendingUp className="w-3 h-3 ml-1" />
+            </Button>
+          </Link>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+          <div className="bg-orange-50 rounded-lg p-3">
+            <div className="text-xs text-orange-600 font-medium mb-1">Total Gallons</div>
+            <div className="text-xl font-bold text-orange-700">{formatNumber(fuelSummary.totalGallons)}</div>
+            <div className="text-xs text-orange-500">{formatNumber(fuelSummary.totalPurchases)} purchases</div>
+          </div>
+          <div className="bg-green-50 rounded-lg p-3">
+            <div className="text-xs text-green-600 font-medium mb-1">Total Cost (USD)</div>
+            <div className="text-xl font-bold text-green-700">{formatCurrency(fuelSummary.totalUSD)}</div>
+            <div className="text-xs text-green-500">2021-2026</div>
+          </div>
+          <div className="bg-blue-50 rounded-lg p-3">
+            <div className="text-xs text-blue-600 font-medium mb-1">Avg Price/Gallon</div>
+            <div className="text-xl font-bold text-blue-700">${fuelSummary.avgPricePerGallonUSD?.toFixed(2)}</div>
+            <div className="text-xs text-blue-500">HTG {fuelSummary.avgPricePerGallonHTG?.toFixed(0)}/gal</div>
+          </div>
+          <div className="bg-purple-50 rounded-lg p-3">
+            <div className="text-xs text-purple-600 font-medium mb-1">Active Sites</div>
+            <div className="text-xl font-bold text-purple-700">{fuelSummary.uniqueSites}</div>
+            <div className="text-xs text-purple-500">with fuel data</div>
+          </div>
+          <div className="bg-yellow-50 rounded-lg p-3">
+            <div className="text-xs text-yellow-600 font-medium mb-1">2025 vs 2024</div>
+            <div className="text-xl font-bold text-yellow-700">
+              {yoyChange !== null ? `${yoyChange > 0 ? '+' : ''}${yoyChange.toFixed(1)}%` : 'N/A'}
+            </div>
+            <div className="text-xs text-yellow-500">
+              {currentYear ? formatCurrency(currentYear.amountUSD) : ''}
+            </div>
+          </div>
+        </div>
+        {fuelYearly && fuelYearly.length > 0 && (
+          <div className="mt-4 h-[160px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={fuelYearly} margin={{ left: 10, right: 10 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <XAxis dataKey="year" tick={{ fontSize: 12 }} />
+                <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => `$${(v / 1000).toFixed(0)}K`} />
+                <Tooltip formatter={(value: number) => [formatCurrency(value as number), 'Cost USD']} />
+                <Bar dataKey="amountUSD" fill="#f97316" opacity={0.85} name="Cost USD">
+                  {fuelYearly.map((_: any, i: number) => (
+                    <Cell key={i} fill={i === fuelYearly.length - 1 ? '#ef4444' : '#f97316'} opacity={i === fuelYearly.length - 1 ? 0.6 : 0.85} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function CEODashboard() {
   const [, setLocation] = useLocation();
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
@@ -762,6 +848,9 @@ export default function CEODashboard() {
                 </Card>
               )}
             </div>
+
+            {/* Fuel Consumption Summary */}
+            <FuelSummarySection />
 
             <Card className="mb-6">
               <CardHeader>
