@@ -686,6 +686,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/analytics/fuel/seasonal-patterns", requireAuth, requirePage("fuel-consumption"), async (_req: any, res) => {
+    try {
+      res.json(fuelService.getSeasonalPatterns());
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch seasonal patterns" });
+    }
+  });
+
+  app.get("/api/analytics/fuel/cost-anomalies", requireAuth, requirePage("fuel-consumption"), async (req: any, res) => {
+    try {
+      const filters = {
+        year: req.query.year ? parseInt(req.query.year as string) : undefined,
+        site: req.query.site as string || undefined,
+      };
+      res.json(fuelService.getCostAnomalies(filters));
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch cost anomalies" });
+    }
+  });
+
+  app.get("/api/analytics/fuel/site-efficiency", requireAuth, requirePage("fuel-consumption"), async (req: any, res) => {
+    try {
+      const filters = {
+        year: req.query.year ? parseInt(req.query.year as string) : undefined,
+      };
+      res.json(fuelService.getSiteEfficiency(filters));
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch site efficiency" });
+    }
+  });
+
+  app.get("/api/analytics/fuel/month-over-month", requireAuth, requirePage("fuel-consumption"), async (_req: any, res) => {
+    try {
+      res.json(fuelService.getMonthOverMonth());
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch month-over-month data" });
+    }
+  });
+
+  app.get("/api/analytics/fuel/exchange-rate-impact", requireAuth, requirePage("fuel-consumption"), async (_req: any, res) => {
+    try {
+      res.json(fuelService.getExchangeRateImpact());
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch exchange rate impact" });
+    }
+  });
+
+  app.get("/api/analytics/fuel/cost-heatmap", requireAuth, requirePage("fuel-consumption"), async (_req: any, res) => {
+    try {
+      res.json(fuelService.getCostHeatmap());
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch cost heatmap" });
+    }
+  });
+
   // Analytics API Routes
   
   // Get complete metrics for an entity
