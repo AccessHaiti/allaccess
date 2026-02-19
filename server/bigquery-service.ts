@@ -2945,6 +2945,7 @@ export class BigQueryService {
   }
   async getCEOHistoricalAnalysis() {
     try {
+      this.initializeBigQuery();
       const fs = await import('fs');
       const path = await import('path');
       const dataPath = path.join(process.cwd(), 'server', 'htv-arpu-report.json');
@@ -2961,12 +2962,43 @@ export class BigQueryService {
 
       const peakEntry = subscriberTrends.reduce((max: any, curr: any) => curr.subscribers > max.subscribers ? curr : max, subscriberTrends[0]);
 
-      const revenueTrends = rawData
-        .filter((r: any) => r.htv_total_revenue != null)
-        .map((r: any) => ({
-          period: r.period,
-          revenue: Math.round(r.htv_total_revenue * 100) / 100
-        }));
+      let revenueTrends: Array<{ period: string; revenue: number }> = [];
+      try {
+        const bqRevenueQuery = `
+          WITH fx AS (
+            SELECT 2020 as yr, 95.0 as rate UNION ALL
+            SELECT 2021, 100.0 UNION ALL SELECT 2022, 115.0 UNION ALL
+            SELECT 2023, 125.0 UNION ALL SELECT 2024, 131.0 UNION ALL
+            SELECT 2025, 131.0 UNION ALL SELECT 2026, 131.0
+          )
+          SELECT
+            FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as period,
+            SUM(CASE WHEN HTV_Company = 'TH' THEN amount / fx.rate ELSE amount END) as revenue
+          FROM \`looker-studio-htv.IH_HTV_JPC.vw_Billing_Consolidated\` b
+          JOIN fx ON EXTRACT(YEAR FROM TIMESTAMP(b.CHARGED_TIME)) = fx.yr
+          WHERE b.trans_type = 'Subscription'
+            AND b.status = 'Active'
+            AND FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) < FORMAT_DATE('%Y-%m', CURRENT_DATE())
+          GROUP BY period
+          ORDER BY period
+        `;
+        const [bqRows] = await this.bigquery!.query({ query: bqRevenueQuery });
+        if (bqRows && bqRows.length > 0) {
+          revenueTrends = bqRows.map((r: any) => ({
+            period: r.period,
+            revenue: Math.round(parseFloat(r.revenue) * 100) / 100
+          }));
+          console.log(`Revenue trends from BigQuery: ${revenueTrends.length} months`);
+        }
+      } catch (err) {
+        console.error('Failed to get BigQuery revenue trends, falling back to JSON:', err);
+        revenueTrends = rawData
+          .filter((r: any) => r.htv_total_revenue != null)
+          .map((r: any) => ({
+            period: r.period,
+            revenue: Math.round(r.htv_total_revenue * 100) / 100
+          }));
+      }
 
       const arpuTrends = rawData
         .filter((r: any) => r.htv_overall_arpu != null)
@@ -2988,6 +3020,9 @@ export class BigQueryService {
           voip: Math.round((r.voip_churn || 0) * 10000) / 100
         }));
 
+      const revenueByPeriod: Record<string, number> = {};
+      revenueTrends.forEach((r: any) => { revenueByPeriod[r.period] = r.revenue; });
+
       const yearlyData: Record<number, { months: Array<{period: string; subs: number; revenue: number}> }> = {};
       rawData.forEach((r: any) => {
         const year = parseInt(r.period.substring(0, 4));
@@ -2995,7 +3030,7 @@ export class BigQueryService {
         yearlyData[year].months.push({
           period: r.period,
           subs: r.htv_total_subs || 0,
-          revenue: r.htv_total_revenue || 0
+          revenue: revenueByPeriod[r.period] ?? r.htv_total_revenue ?? 0
         });
       });
 
@@ -3013,13 +3048,12 @@ export class BigQueryService {
       })).sort((a, b) => a.year - b.year);
 
       const quarterlyHeatmap: Record<number, Record<number, number>> = {};
-      rawData.forEach((r: any) => {
-        if (r.htv_total_revenue == null) return;
+      revenueTrends.forEach((r: any) => {
         const year = parseInt(r.period.substring(0, 4));
         const month = parseInt(r.period.substring(5, 7));
         const quarter = Math.ceil(month / 3);
         if (!quarterlyHeatmap[year]) quarterlyHeatmap[year] = {};
-        quarterlyHeatmap[year][quarter] = (quarterlyHeatmap[year][quarter] || 0) + r.htv_total_revenue;
+        quarterlyHeatmap[year][quarter] = (quarterlyHeatmap[year][quarter] || 0) + r.revenue;
       });
 
       const heatmapData = Object.entries(quarterlyHeatmap).map(([year, quarters]) => ({
