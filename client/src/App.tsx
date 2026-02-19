@@ -10,6 +10,7 @@ import BigQueryExplorerPage from "@/pages/bigquery-explorer";
 import QueryCenter from "@/pages/query-center";
 import KPITrackerDashboard from "@/pages/kpi-tracker";
 import NetworkImpactPage from "@/pages/network-impact";
+import FuelConsumptionPage from "@/pages/fuel-consumption";
 import AdminPage from "@/pages/admin";
 import ConfirmPage from "@/pages/confirm";
 import NotFound from "@/pages/not-found";
@@ -89,6 +90,9 @@ function Router() {
       </Route>
       <Route path="/query-center">
         <ProtectedRoute page="query-center"><QueryCenter /></ProtectedRoute>
+      </Route>
+      <Route path="/fuel-consumption">
+        <ProtectedRoute page="fuel-consumption"><FuelConsumptionPage /></ProtectedRoute>
       </Route>
       <Route path="/admin">
         <ProtectedRoute page="admin"><AdminPage /></ProtectedRoute>

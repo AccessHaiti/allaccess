@@ -7,6 +7,7 @@ import { bigQueryService } from "./bigquery-service";
 import { aiChatService } from "./ai-chat-service";
 import { OutageService, OutageFilters } from "./outage-service";
 import { subscriberService } from "./subscriber-service";
+import { fuelService } from "./fuel-service";
 
 const outageService = new OutageService();
 import { db } from "./db";
@@ -587,6 +588,102 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/admin/available-pages", (_req, res) => {
     res.json(AVAILABLE_PAGES);
+  });
+
+  // Fuel Consumption Analytics Routes (must be before :entity routes)
+  app.get("/api/analytics/fuel/filter-options", requireAuth, requirePage("fuel-consumption"), async (_req: any, res) => {
+    try {
+      res.json(fuelService.getFilterOptions());
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch fuel filter options" });
+    }
+  });
+
+  app.get("/api/analytics/fuel/summary", requireAuth, requirePage("fuel-consumption"), async (req: any, res) => {
+    try {
+      const filters = {
+        year: req.query.year ? parseInt(req.query.year as string) : undefined,
+        site: req.query.site as string || undefined,
+        supplier: req.query.supplier as string || undefined,
+        month: req.query.month as string || undefined,
+      };
+      res.json(fuelService.getSummary(filters));
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch fuel summary" });
+    }
+  });
+
+  app.get("/api/analytics/fuel/monthly-trend", requireAuth, requirePage("fuel-consumption"), async (req: any, res) => {
+    try {
+      const filters = {
+        year: req.query.year ? parseInt(req.query.year as string) : undefined,
+        site: req.query.site as string || undefined,
+        supplier: req.query.supplier as string || undefined,
+      };
+      res.json(fuelService.getMonthlyTrend(filters));
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch monthly trend" });
+    }
+  });
+
+  app.get("/api/analytics/fuel/yearly-comparison", requireAuth, requirePage("fuel-consumption"), async (_req: any, res) => {
+    try {
+      res.json(fuelService.getYearlyComparison());
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch yearly comparison" });
+    }
+  });
+
+  app.get("/api/analytics/fuel/top-sites", requireAuth, requirePage("fuel-consumption"), async (req: any, res) => {
+    try {
+      const filters = {
+        year: req.query.year ? parseInt(req.query.year as string) : undefined,
+        supplier: req.query.supplier as string || undefined,
+      };
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 15;
+      res.json(fuelService.getTopSites(filters, limit));
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch top sites" });
+    }
+  });
+
+  app.get("/api/analytics/fuel/supplier-breakdown", requireAuth, requirePage("fuel-consumption"), async (req: any, res) => {
+    try {
+      const filters = {
+        year: req.query.year ? parseInt(req.query.year as string) : undefined,
+        site: req.query.site as string || undefined,
+      };
+      res.json(fuelService.getSupplierBreakdown(filters));
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch supplier breakdown" });
+    }
+  });
+
+  app.get("/api/analytics/fuel/price-trend", requireAuth, requirePage("fuel-consumption"), async (req: any, res) => {
+    try {
+      const filters = {
+        site: req.query.site as string || undefined,
+      };
+      res.json(fuelService.getPriceTrend(filters));
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch price trend" });
+    }
+  });
+
+  app.get("/api/analytics/fuel/records", requireAuth, requirePage("fuel-consumption"), async (req: any, res) => {
+    try {
+      const filters = {
+        year: req.query.year ? parseInt(req.query.year as string) : undefined,
+        site: req.query.site as string || undefined,
+        supplier: req.query.supplier as string || undefined,
+        month: req.query.month as string || undefined,
+      };
+      const page = req.query.page ? parseInt(req.query.page as string) : 1;
+      const pageSize = req.query.pageSize ? parseInt(req.query.pageSize as string) : 50;
+      res.json(fuelService.getDetailedRecords(filters, page, pageSize));
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch fuel records" });
+    }
   });
 
   // Analytics API Routes
