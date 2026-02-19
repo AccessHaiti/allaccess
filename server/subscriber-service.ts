@@ -1,4 +1,6 @@
 import { BigQuery } from '@google-cloud/bigquery';
+import * as fs from 'fs';
+import * as path from 'path';
 
 interface SubscriberSummary {
   totalAccounts: number;
@@ -60,14 +62,47 @@ const PROJECT_ID = 'looker-studio-htv';
 const VW_ACCOUNT = 'IH_HTV_JPC.vw_Account_Info';
 const VW_BILLING = 'IH_HTV_JPC.vw_Billing_Consolidated';
 
+interface ArpuReportEntry {
+  period: string;
+  htv_total_revenue: number;
+  htv_total_subs: number;
+  htv_overall_arpu: number;
+  ah_total_revenue: number;
+  ah_total_subs: number;
+  hn_total_revenue: number;
+  hn_total_subs: number;
+  th_total_revenue: number;
+  th_total_subs: number;
+  htv_total_churn: number;
+  ah_total_churn: number;
+  hn_total_churn: number;
+  th_total_churn: number;
+}
+
 class SubscriberService {
   private bigquery: BigQuery | null = null;
+  private arpuReport: ArpuReportEntry[] | null = null;
   private cache: {
     summary: SubscriberSummary | null;
     byEntity: EntityRevenue[] | null;
     byDepartment: DepartmentRevenue[] | null;
     lastRefresh: number;
   } = { summary: null, byEntity: null, byDepartment: null, lastRefresh: 0 };
+
+  private loadArpuReport(): ArpuReportEntry[] {
+    if (this.arpuReport) return this.arpuReport;
+    const dataPath = path.join(process.cwd(), 'server', 'htv-arpu-report.json');
+    this.arpuReport = JSON.parse(fs.readFileSync(dataPath, 'utf-8'));
+    return this.arpuReport!;
+  }
+
+  private getLatestCompleteMonth(): ArpuReportEntry | null {
+    const report = this.loadArpuReport();
+    const now = new Date();
+    const currentPeriod = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const completedMonths = report.filter(r => r.period < currentPeriod && r.htv_total_revenue != null);
+    return completedMonths.length > 0 ? completedMonths[completedMonths.length - 1] : null;
+  }
 
   private CACHE_TTL = 4 * 60 * 60 * 1000; // 4 hours
 
@@ -259,14 +294,17 @@ class SubscriberService {
     const churnValues = Object.values(churnByEntity);
     const avgChurn = churnValues.length > 0 ? churnValues.reduce((a, b) => a + b, 0) / churnValues.length : 0;
 
-    const totalMRR = parseFloat(mrr.total_mrr) || 0;
-    const billingSubscribers = parseInt(mrr.billing_subscribers) || 0;
+    const refMonth = this.getLatestCompleteMonth();
+    const totalMRR = refMonth ? refMonth.htv_total_revenue : (parseFloat(mrr.total_mrr) || 0);
+    const refSubs = refMonth ? refMonth.htv_total_subs : (parseInt(mrr.billing_subscribers) || 0);
+    const dataMonth = refMonth ? refMonth.period : (mrr.data_month || 'unknown');
+    const refChurn = refMonth ? (refMonth.htv_total_churn * 100) : avgChurn;
 
-    console.log(`📊 BigQuery CEO data: MRR=$${totalMRR.toFixed(0)}, Subscribers=${billingSubscribers}, On-Hold MRR=$${onHoldMrr.toFixed(0)}, Month=${mrr.data_month}, Avg Churn=${avgChurn.toFixed(2)}%`);
+    console.log(`📊 CEO data (JSON ref): MRR=$${totalMRR.toFixed(0)}, Subscribers=${refSubs}, Month=${dataMonth}, Churn=${refChurn.toFixed(2)}%`);
 
     this.cache.summary = {
       totalAccounts: parseInt(acct.total_accounts) || 0,
-      activeAccounts: parseInt(acct.active_paying) || 0,
+      activeAccounts: refSubs,
       activeFreeAccounts: parseInt(acct.active_free) || 0,
       onHoldAccounts: parseInt(acct.on_hold) || 0,
       onHoldPayingAccounts: parseInt(acct.on_hold_paying) || 0,
@@ -274,8 +312,8 @@ class SubscriberService {
       totalMRR,
       onHoldMRR: onHoldMrr,
       atRiskMRR: onHoldMrr,
-      dataMonth: mrr.data_month || 'unknown',
-      averageChurn: avgChurn,
+      dataMonth,
+      averageChurn: refChurn,
     };
   }
 
@@ -379,16 +417,27 @@ class SubscriberService {
 
     const [rows] = await this.bigquery!.query({ query });
 
-    this.cache.byEntity = rows.map((row: any) => ({
-      entity: COMPANY_MAP[row.COMPANY] || row.COMPANY,
-      activeAccounts: parseInt(row.active_paying) || 0,
-      activeFreeAccounts: parseInt(row.active_free) || 0,
-      totalAccounts: parseInt(row.total_accounts) || 0,
-      activeMRR: parseFloat(row.active_mrr) || 0,
-      onHoldMRR: parseFloat(row.on_hold_mrr) || 0,
-      churnedAccounts: parseInt(row.cancelled) || 0,
-      churnRate: parseFloat(row.churn_rate) || 0,
-    }));
+    const refMonth = this.getLatestCompleteMonth();
+    const entityRefMap: Record<string, { revenue: number; subs: number; churn: number }> = {};
+    if (refMonth) {
+      entityRefMap['AH'] = { revenue: refMonth.ah_total_revenue, subs: refMonth.ah_total_subs, churn: (refMonth.ah_total_churn || 0) * 100 };
+      entityRefMap['HN'] = { revenue: refMonth.hn_total_revenue, subs: refMonth.hn_total_subs, churn: (refMonth.hn_total_churn || 0) * 100 };
+      entityRefMap['TH'] = { revenue: refMonth.th_total_revenue, subs: refMonth.th_total_subs, churn: (refMonth.th_total_churn || 0) * 100 };
+    }
+
+    this.cache.byEntity = rows.map((row: any) => {
+      const ref = entityRefMap[row.COMPANY];
+      return {
+        entity: COMPANY_MAP[row.COMPANY] || row.COMPANY,
+        activeAccounts: ref ? ref.subs : (parseInt(row.active_paying) || 0),
+        activeFreeAccounts: parseInt(row.active_free) || 0,
+        totalAccounts: parseInt(row.total_accounts) || 0,
+        activeMRR: ref ? ref.revenue : (parseFloat(row.active_mrr) || 0),
+        onHoldMRR: parseFloat(row.on_hold_mrr) || 0,
+        churnedAccounts: parseInt(row.cancelled) || 0,
+        churnRate: ref ? ref.churn : (parseFloat(row.churn_rate) || 0),
+      };
+    });
   }
 
   private async loadByDepartment() {
