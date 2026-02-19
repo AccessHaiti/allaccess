@@ -7,16 +7,14 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Wrench, AlertTriangle, Clock, TrendingUp, TrendingDown, MapPin, Activity, Users,
-  BarChart3, RefreshCw, ArrowUpRight, ArrowDownRight, Minus, Download, LogOut, Target,
-  WifiOff, Fuel, MessageSquare, FileSpreadsheet, Filter
+  BarChart3, RefreshCw, ArrowUpRight, ArrowDownRight, Minus, Download, Filter
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
   Legend, PieChart, Pie, Cell, RadialBarChart, RadialBar
 } from "recharts";
-import { useAuth } from "@/components/bigquery-protected";
 import { formatNumber } from "@/lib/utils";
-import { Link, useLocation } from "wouter";
+import AppSidebar from "@/components/app-sidebar";
 
 interface FieldOpsSummary {
   dataDate: string;
@@ -117,60 +115,7 @@ function DeltaIndicator({ delta, suffix = "%" }: { delta: number; suffix?: strin
   );
 }
 
-function NavBar({ onEntityChange }: { onEntityChange: (v: string) => void }) {
-  const { user, logout } = useAuth();
-  return (
-    <header className="glass-card border-0 border-b border-border/50 sticky top-0 z-50 mb-6">
-      <div className="max-w-[1800px] mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
-        <div className="flex items-center space-x-3">
-          <Link href="/">
-            <span className="text-lg font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent cursor-pointer">
-              HTV Analytics
-            </span>
-          </Link>
-          <span className="text-muted-foreground text-sm hidden md:inline">/ Field Operations</span>
-        </div>
-        <div className="flex items-center space-x-2 sm:space-x-4">
-          <Select defaultValue="field-ops" onValueChange={onEntityChange}>
-            <SelectTrigger className="border-border/60 bg-background/60 w-32 sm:w-40 text-sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ceo">CEO Dashboard</SelectItem>
-              <SelectItem value="field-ops">Field Operations</SelectItem>
-              <SelectItem value="alez">Alèz</SelectItem>
-              <SelectItem value="retails">Retails</SelectItem>
-              <SelectItem value="billing">Billing</SelectItem>
-            </SelectContent>
-          </Select>
-          <Link href="/kpi-tracker">
-            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent">
-              <Target className="w-4 h-4 mr-2" /><span className="hidden sm:inline">KPI</span>
-            </Button>
-          </Link>
-          <Link href="/network-impact">
-            <Button variant="ghost" size="sm" className="bg-gradient-to-r from-orange-400 to-orange-500 text-white hover:from-orange-500 hover:to-orange-600">
-              <WifiOff className="w-4 h-4 mr-1" />Network
-            </Button>
-          </Link>
-          <Link href="/query-center">
-            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent">
-              <MessageSquare className="w-4 h-4 mr-2" /><span className="hidden sm:inline">Query</span>
-            </Button>
-          </Link>
-          {user && (
-            <Button variant="ghost" size="sm" onClick={logout} className="text-muted-foreground hover:text-destructive">
-              <LogOut className="w-4 h-4" />
-            </Button>
-          )}
-        </div>
-      </div>
-    </header>
-  );
-}
-
 export default function FieldOpsPage() {
-  const [, setLocation] = useLocation();
   const [selectedWorkType, setSelectedWorkType] = useState<string>("all");
 
   const { data: summary, isLoading: summaryLoading } = useQuery<FieldOpsSummary>({
@@ -184,12 +129,6 @@ export default function FieldOpsPage() {
   const { data: territories, isLoading: territoriesLoading } = useQuery<Territory[]>({
     queryKey: ["/api/analytics/field-ops/territories"],
   });
-
-  const handleEntityChange = (entity: string) => {
-    if (entity === "field-ops") return;
-    if (entity === "ceo") setLocation("/");
-    else setLocation(`/${entity}`);
-  };
 
   const filteredTerritories = useMemo(() => {
     if (!territories) return [];
@@ -290,28 +229,29 @@ export default function FieldOpsPage() {
 
   if (summaryLoading || workTypesLoading) {
     return (
-      <div className="min-h-screen page-gradient">
-        <NavBar onEntityChange={handleEntityChange} />
-        <div className="max-w-[1800px] mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            {[1,2,3,4].map(i => <Skeleton key={i} className="h-[120px]" />)}
-          </div>
-          <Skeleton className="h-[400px] mb-6" />
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Skeleton className="h-[350px]" />
-            <Skeleton className="h-[350px]" />
+      <AppSidebar pageTitle="Field Operations">
+        <div className="page-gradient">
+          <div className="max-w-[1800px] mx-auto px-4 sm:px-6 py-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+              {[1,2,3,4].map(i => <Skeleton key={i} className="h-[120px]" />)}
+            </div>
+            <Skeleton className="h-[400px] mb-6" />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Skeleton className="h-[350px]" />
+              <Skeleton className="h-[350px]" />
+            </div>
           </div>
         </div>
-      </div>
+      </AppSidebar>
     );
   }
 
   if (!summary) return null;
 
   return (
-    <div className="min-h-screen page-gradient">
-      <NavBar onEntityChange={handleEntityChange} />
-      <div className="max-w-[1800px] mx-auto px-4 sm:px-6 pb-8">
+    <AppSidebar pageTitle="Field Operations">
+      <div className="page-gradient">
+        <div className="max-w-[1800px] mx-auto px-4 sm:px-6 pb-8">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
           <div>
             <h1 className="text-3xl font-bold text-gray-800 flex items-center gap-3">
@@ -722,7 +662,8 @@ export default function FieldOpsPage() {
             )}
           </CardContent>
         </Card>
+        </div>
       </div>
-    </div>
+    </AppSidebar>
   );
 }

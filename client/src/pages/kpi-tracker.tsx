@@ -1,19 +1,17 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation, Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { 
   Target, Users, TrendingUp, TrendingDown, Activity, 
-  BarChart3, RefreshCw, MessageSquare, AlertTriangle, CheckCircle, XCircle, Download, LogOut
+  BarChart3, RefreshCw, AlertTriangle, CheckCircle, XCircle, Download
 } from "lucide-react";
-import { useBigQueryAuth } from "@/hooks/useBigQueryAuth";
 import { formatNumber } from "@/lib/utils";
 import { exportMultipleSheets } from "@/lib/export-utils";
+import AppSidebar from "@/components/app-sidebar";
 import { 
   LineChart, Line, AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
   ComposedChart, ReferenceLine,
@@ -120,17 +118,10 @@ const formatCurrency = (value: number) => {
 };
 
 export default function KPITrackerDashboard() {
-  const [, setLocation] = useLocation();
-
   const { data, isLoading, error, refetch } = useQuery<KPITrackerData>({
     queryKey: ["/api/analytics/kpi-tracker"],
     refetchInterval: 60000,
   });
-
-  const handleEntityChange = (entity: string) => {
-    if (entity === "kpi-tracker") return;
-    setLocation(`/${entity}`);
-  };
 
   const handleExport = () => {
     if (!data) return;
@@ -272,41 +263,57 @@ export default function KPITrackerDashboard() {
     return <XCircle className="h-5 w-5 text-red-500" />;
   };
 
+  const pageActions = (
+    <>
+      {data && (
+        <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent" onClick={handleExport}>
+          <Download className="w-4 h-4 mr-2" />
+          <span className="hidden sm:inline">Export</span>
+        </Button>
+      )}
+      <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent p-2" onClick={() => refetch()}>
+        <RefreshCw className="w-4 h-4" />
+      </Button>
+    </>
+  );
+
   if (isLoading) {
     return (
-      <div className="min-h-screen page-gradient">
-        <Header onEntityChange={handleEntityChange} onRefresh={refetch} />
-        <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <h1 className="text-3xl font-bold text-foreground mb-2">KPI Tracker - Chargement...</h1>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-8">
-            {[1, 2, 3, 4].map((i) => (
-              <Card key={i} className="animate-pulse">
-                <CardContent className="p-6">
-                  <Skeleton className="h-4 w-24 mb-4" />
-                  <Skeleton className="h-8 w-32 mb-2" />
-                  <Skeleton className="h-4 w-20" />
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </main>
-      </div>
+      <AppSidebar pageTitle="KPI Tracker" pageActions={pageActions}>
+        <div className="page-gradient">
+          <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <h1 className="text-3xl font-bold text-foreground mb-2">KPI Tracker - Chargement...</h1>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-8">
+              {[1, 2, 3, 4].map((i) => (
+                <Card key={i} className="animate-pulse">
+                  <CardContent className="p-6">
+                    <Skeleton className="h-4 w-24 mb-4" />
+                    <Skeleton className="h-8 w-32 mb-2" />
+                    <Skeleton className="h-4 w-20" />
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </main>
+        </div>
+      </AppSidebar>
     );
   }
 
   if (error || !data) {
     return (
-      <div className="min-h-screen page-gradient">
-        <Header onEntityChange={handleEntityChange} onRefresh={refetch} />
-        <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <Card className="border-red-200 bg-red-50">
-            <CardContent className="p-6">
-              <p className="text-red-600">Erreur lors du chargement des données KPI</p>
-              <Button onClick={() => refetch()} className="mt-4">Réessayer</Button>
-            </CardContent>
-          </Card>
-        </main>
-      </div>
+      <AppSidebar pageTitle="KPI Tracker" pageActions={pageActions}>
+        <div className="page-gradient">
+          <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <Card className="border-red-200 bg-red-50">
+              <CardContent className="p-6">
+                <p className="text-red-600">Erreur lors du chargement des données KPI</p>
+                <Button onClick={() => refetch()} className="mt-4">Réessayer</Button>
+              </CardContent>
+            </Card>
+          </main>
+        </div>
+      </AppSidebar>
     );
   }
 
@@ -323,10 +330,9 @@ export default function KPITrackerDashboard() {
   const totalTransactions = categoryPerformance.reduce((s, c) => s + c.salesCount, 0);
 
   return (
-    <div className="min-h-screen page-gradient">
-      <Header onEntityChange={handleEntityChange} onRefresh={refetch} onExport={handleExport} />
-      
-      <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <AppSidebar pageTitle="KPI Tracker" pageActions={pageActions}>
+      <div className="page-gradient">
+        <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
           <div>
             <h1 className="text-3xl font-bold text-foreground">KPI Tracker - {data.periodLabel || 'Mois en cours'}</h1>
@@ -782,66 +788,8 @@ export default function KPITrackerDashboard() {
             </div>
           </CardContent>
         </Card>
-      </main>
-    </div>
-  );
-}
-
-function Header({ onEntityChange, onRefresh, onExport }: { onEntityChange: (entity: string) => void; onRefresh?: () => void; onExport?: () => void }) {
-  const { logout } = useBigQueryAuth();
-  return (
-    <header className="glass-nav sticky top-0 z-50">
-      <div className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          <div className="flex items-center space-x-4">
-            <Link href="/">
-              <span className="text-lg sm:text-xl font-bold tracking-tight cursor-pointer text-foreground hover:text-primary">
-                HTV Group Analytics
-              </span>
-            </Link>
-            <span className="text-muted-foreground text-sm hidden md:inline">/ KPI Tracker</span>
-          </div>
-          
-          <div className="flex items-center space-x-2 sm:space-x-4">
-            <Select defaultValue="kpi-tracker" onValueChange={onEntityChange}>
-              <SelectTrigger className="border-border/60 bg-background/60 w-32 sm:w-40 text-sm" data-testid="select-entity-kpi">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ceo">CEO Dashboard</SelectItem>
-                <SelectItem value="kpi-tracker">KPI Tracker</SelectItem>
-                <SelectItem value="alez">Alez</SelectItem>
-                <SelectItem value="retails">Retails</SelectItem>
-                <SelectItem value="billing">Billing</SelectItem>
-              </SelectContent>
-            </Select>
-
-            {onExport && (
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent" onClick={onExport}>
-                <Download className="w-4 h-4 mr-2" />
-                <span className="hidden sm:inline">Export</span>
-              </Button>
-            )}
-
-            <Link href="/query-center">
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent" data-testid="button-query-center-kpi">
-                <MessageSquare className="w-4 h-4 mr-2" />
-                <span className="hidden sm:inline">Query Center</span>
-              </Button>
-            </Link>
-            
-            {onRefresh && (
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent p-2" onClick={() => onRefresh()} data-testid="button-refresh-kpi">
-                <RefreshCw className="w-4 h-4" />
-              </Button>
-            )}
-
-            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 p-2" onClick={() => logout().then(() => window.location.reload())} title="Sign Out">
-              <LogOut className="w-4 h-4" />
-            </Button>
-          </div>
-        </div>
+        </main>
       </div>
-    </header>
+    </AppSidebar>
   );
 }

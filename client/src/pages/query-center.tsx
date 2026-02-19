@@ -16,7 +16,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { MessageSquare, BarChart3, Save, Send, Loader2, Play, Trash2, Edit2, Bot, User, Download, RefreshCw, Table, Copy } from "lucide-react";
 import { formatNumber, formatCurrency } from "@/lib/utils";
 import type { SavedQuery } from "@shared/schema";
-import { Link } from "wouter";
+import AppSidebar from "@/components/app-sidebar";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 
 interface ChatMessage {
@@ -84,30 +84,9 @@ export default function QueryCenter() {
   const [activeTab, setActiveTab] = useState("chat");
 
   return (
-    <div className="min-h-screen page-gradient">
-      <header className="glass-nav sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center space-x-4">
-              <Link href="/">
-                <span className="text-lg sm:text-xl font-bold tracking-tight cursor-pointer text-foreground hover:text-primary">
-                  HTV Group Analytics
-                </span>
-              </Link>
-              <span className="text-muted-foreground text-sm hidden md:inline">/ Query Center</span>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Link href="/">
-                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent">
-                  Back to Dashboard
-                </Button>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </header>
-      
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <AppSidebar pageTitle="Query Center">
+      <div className="page-gradient">
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-8">
           <h1 className="text-2xl font-bold text-foreground">Query Center</h1>
           <p className="text-muted-foreground mt-1">Explore your data with AI assistance, build visual reports, and save your queries</p>
@@ -141,8 +120,9 @@ export default function QueryCenter() {
             <SavedQueries />
           </TabsContent>
         </Tabs>
-      </main>
-    </div>
+        </main>
+      </div>
+    </AppSidebar>
   );
 }
 

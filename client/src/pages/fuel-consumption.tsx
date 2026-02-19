@@ -1,6 +1,5 @@
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,11 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Fuel, DollarSign, TrendingUp, TrendingDown, BarChart3, MapPin,
-  Filter, X, LogOut, ChevronLeft, ChevronRight, Truck, Gauge, Droplets,
+  Filter, X, ChevronLeft, ChevronRight, Truck, Gauge, Droplets,
   Calendar, Building2, AlertTriangle, ArrowUpDown, Thermometer, Zap, Activity
 } from "lucide-react";
-import { useBigQueryAuth } from "@/hooks/useBigQueryAuth";
 import { formatNumber } from "@/lib/utils";
+import AppSidebar from "@/components/app-sidebar";
 import {
   LineChart, Line, BarChart, Bar,
   XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, Cell,
@@ -51,7 +50,6 @@ function ChangeIndicator({ value, suffix = '%' }: { value: number | null; suffix
 }
 
 export default function FuelConsumptionPage() {
-  const { logout } = useBigQueryAuth();
   const [yearFilter, setYearFilter] = useState<string>('all');
   const [siteFilter, setSiteFilter] = useState<string>('all');
   const [supplierFilter, setSupplierFilter] = useState<string>('all');
@@ -170,54 +168,32 @@ export default function FuelConsumptionPage() {
     return last;
   }, [monthOverMonth]);
 
+  const fuelPageActions = (
+    <>
+      <Button
+        variant={filtersOpen ? "default" : "outline"}
+        size="sm"
+        onClick={() => setFiltersOpen(!filtersOpen)}
+        className="relative"
+      >
+        <Filter className="w-4 h-4 mr-1" />
+        Filters
+        {activeFilters > 0 && (
+          <Badge className="ml-1 h-5 w-5 p-0 flex items-center justify-center text-xs bg-orange-500">{activeFilters}</Badge>
+        )}
+      </Button>
+      {activeFilters > 0 && (
+        <Button variant="ghost" size="sm" onClick={clearFilters}>
+          <X className="w-4 h-4 mr-1" />
+          Clear
+        </Button>
+      )}
+    </>
+  );
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
-      <header className="glass-nav sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center space-x-3">
-              <Link href="/ceo">
-                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
-                  <ChevronLeft className="w-4 h-4 mr-1" />
-                  CEO
-                </Button>
-              </Link>
-              <div className="flex items-center space-x-2">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center shadow-sm">
-                  <Fuel className="w-4 h-4 text-white" />
-                </div>
-                <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">Fuel Consumption</h1>
-              </div>
-            </div>
-
-            <div className="flex items-center space-x-2">
-              <Button
-                variant={filtersOpen ? "default" : "outline"}
-                size="sm"
-                onClick={() => setFiltersOpen(!filtersOpen)}
-                className="relative"
-              >
-                <Filter className="w-4 h-4 mr-1" />
-                Filters
-                {activeFilters > 0 && (
-                  <Badge className="ml-1 h-5 w-5 p-0 flex items-center justify-center text-xs bg-orange-500">{activeFilters}</Badge>
-                )}
-              </Button>
-
-              {activeFilters > 0 && (
-                <Button variant="ghost" size="sm" onClick={clearFilters}>
-                  <X className="w-4 h-4 mr-1" />
-                  Clear
-                </Button>
-              )}
-
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 p-2" onClick={() => logout().then(() => window.location.reload())} title="Sign Out">
-                <LogOut className="w-4 h-4" />
-              </Button>
-            </div>
-          </div>
-        </div>
-      </header>
+    <AppSidebar pageTitle="Fuel Consumption" pageActions={fuelPageActions}>
+      <div className="bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
 
       {filtersOpen && (
         <div className="bg-white/80 backdrop-blur-sm border-b shadow-sm">
@@ -1143,6 +1119,7 @@ export default function FuelConsumptionPage() {
           </CardContent>
         </Card>
       </main>
-    </div>
+      </div>
+    </AppSidebar>
   );
 }

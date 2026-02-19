@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,8 +13,9 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/components/bigquery-protected";
 import { apiRequest } from "@/lib/queryClient";
 import {
-  Users, UserPlus, Shield, ShieldCheck, Pencil, Trash2, LogOut, BarChart3, Eye, EyeOff, Check, X, Mail, MailCheck, RefreshCw
+  Users, UserPlus, Shield, ShieldCheck, Pencil, Trash2, BarChart3, Eye, EyeOff, Check, X, Mail, MailCheck, RefreshCw
 } from "lucide-react";
+import AppSidebar from "@/components/app-sidebar";
 import { AVAILABLE_PAGES, ALLOWED_EMAIL_DOMAINS } from "@shared/schema";
 
 interface DashboardUserInfo {
@@ -30,7 +30,7 @@ interface DashboardUserInfo {
 }
 
 export default function AdminPage() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
@@ -86,35 +86,9 @@ export default function AdminPage() {
   };
 
   return (
-    <div className="min-h-screen page-gradient">
-      <header className="glass-nav sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center space-x-4">
-              <Link href="/">
-                <span className="text-lg sm:text-xl font-bold tracking-tight cursor-pointer text-foreground hover:text-primary">
-                  HTV Group Analytics
-                </span>
-              </Link>
-              <span className="text-muted-foreground text-sm hidden md:inline">/ User Management</span>
-            </div>
-            <div className="flex items-center space-x-2">
-              <span className="text-sm text-muted-foreground hidden sm:inline">{user?.displayName}</span>
-              <Link href="/">
-                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent">
-                  <BarChart3 className="w-4 h-4 mr-2" />
-                  <span className="hidden sm:inline">Dashboard</span>
-                </Button>
-              </Link>
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 p-2" onClick={() => logout().then(() => window.location.reload())} title="Sign Out">
-                <LogOut className="w-4 h-4" />
-              </Button>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <AppSidebar pageTitle="User Management">
+      <div className="page-gradient">
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-2xl font-bold text-foreground flex items-center gap-2">
@@ -259,8 +233,9 @@ export default function AdminPage() {
             ))
           )}
         </div>
-      </main>
-    </div>
+        </main>
+      </div>
+    </AppSidebar>
   );
 }
 

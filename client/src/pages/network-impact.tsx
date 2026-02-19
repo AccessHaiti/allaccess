@@ -1,6 +1,5 @@
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,11 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Wifi, WifiOff, AlertTriangle, TrendingUp, TrendingDown,
-  Activity, MapPin, Clock, Zap, BarChart3, Target, DollarSign, Filter, X, Calendar, Download, LogOut
+  Activity, MapPin, Clock, Zap, BarChart3, Target, DollarSign, Filter, X, Calendar, Download
 } from "lucide-react";
-import { useBigQueryAuth } from "@/hooks/useBigQueryAuth";
 import { formatNumber } from "@/lib/utils";
 import { exportMultipleSheets } from "@/lib/export-utils";
+import AppSidebar from "@/components/app-sidebar";
 import {
   LineChart, Line, BarChart, Bar, ComposedChart,
   XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, Cell,
@@ -46,7 +45,6 @@ function formatMonth(m: string) {
 }
 
 export default function NetworkImpactPage() {
-  const { logout } = useBigQueryAuth();
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [department, setDepartment] = useState('');
@@ -236,44 +234,17 @@ export default function NetworkImpactPage() {
     exportMultipleSheets(sheets, `HTV_Network_Impact_Report${filterLabel}`);
   };
 
-  return (
-    <div className="min-h-screen page-gradient">
-      <header className="glass-nav sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center space-x-4">
-              <WifiOff className="w-6 h-6 text-foreground" />
-              <div>
-                <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">Network Impact Analysis</h1>
-                <p className="text-muted-foreground text-xs hidden sm:block">Outage vs Churn Correlation</p>
-              </div>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent" onClick={handleExport} disabled={isLoading}>
-                <Download className="w-4 h-4 mr-2" />
-                <span className="hidden sm:inline">Export</span>
-              </Button>
-              <Link href="/">
-                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent">
-                  <BarChart3 className="w-4 h-4 mr-2" />
-                  <span className="hidden sm:inline">CEO</span>
-                </Button>
-              </Link>
-              <Link href="/kpi-tracker">
-                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent">
-                  <Target className="w-4 h-4 mr-2" />
-                  <span className="hidden sm:inline">KPI</span>
-                </Button>
-              </Link>
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 p-2" onClick={() => logout().then(() => window.location.reload())} title="Sign Out">
-                <LogOut className="w-4 h-4" />
-              </Button>
-            </div>
-          </div>
-        </div>
-      </header>
+  const exportAction = (
+    <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent" onClick={handleExport} disabled={isLoading}>
+      <Download className="w-4 h-4 mr-2" />
+      <span className="hidden sm:inline">Export</span>
+    </Button>
+  );
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+  return (
+    <AppSidebar pageTitle="Network Impact" pageActions={exportAction}>
+      <div className="page-gradient">
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         <Card className="border-gray-200">
           <CardContent className="p-4">
             <div className="flex items-center justify-between mb-3">
@@ -986,7 +957,8 @@ export default function NetworkImpactPage() {
           );
         })()}
 
-      </main>
-    </div>
+        </main>
+      </div>
+    </AppSidebar>
   );
 }

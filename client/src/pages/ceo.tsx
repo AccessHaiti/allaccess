@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,13 +7,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { 
   DollarSign, Users, Activity, AlertTriangle, TrendingUp, TrendingDown, 
-  BarChart3, Building, RefreshCw, MessageSquare, Target, FileSpreadsheet, WifiOff, Download, LogOut, Fuel, Filter, Calendar, ChevronLeft, ChevronRight, Wrench
+  BarChart3, Building, RefreshCw, FileSpreadsheet, WifiOff, Download, Fuel, Filter, Calendar, ChevronLeft, ChevronRight
 } from "lucide-react";
-import { useBigQueryAuth } from "@/hooks/useBigQueryAuth";
 import { useAuth } from "@/components/bigquery-protected";
 import { formatNumber, formatCurrency } from "@/lib/utils";
 import { exportMultipleSheets } from "@/lib/export-utils";
 import { Link } from "wouter";
+import AppSidebar from "@/components/app-sidebar";
 import { 
   BarChart, Bar, LineChart, Line, AreaChart, Area,
   XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, PieChart, Pie, Cell, ReferenceLine
@@ -374,7 +373,6 @@ function FuelSummarySection() {
 }
 
 export default function CEODashboard() {
-  const [, setLocation] = useLocation();
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [selectedEntity, setSelectedEntity] = useState<string>("all");
   const [selectedPeriod, setSelectedPeriod] = useState<string>("latest");
@@ -405,11 +403,6 @@ export default function CEODashboard() {
       setLastUpdated(new Date());
     }
   }, [summary]);
-
-  const handleEntityChange = (entity: string) => {
-    if (entity === "ceo") return;
-    setLocation(`/${entity}`);
-  };
 
   const ENTITY_LABELS: Record<string, string> = {
     all: "HTV Group",
@@ -631,42 +624,88 @@ export default function CEODashboard() {
 
   if (summaryLoading) {
     return (
-      <div className="min-h-screen page-gradient">
-        <Header onEntityChange={handleEntityChange} />
-        <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
-            {[1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} className="h-[120px]" />
-            ))}
-          </div>
-          <Skeleton className="h-[300px] mb-6" />
-        </main>
-      </div>
+      <AppSidebar pageTitle="CEO Dashboard" pageActions={
+        <Select value={selectedEntity} onValueChange={setSelectedEntity}>
+          <SelectTrigger className="border-border/60 bg-background/60 w-32 sm:w-40 text-sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Entities</SelectItem>
+            <SelectItem value="ah">Access Haiti</SelectItem>
+            <SelectItem value="hn">Hainet</SelectItem>
+            <SelectItem value="th">Tele Haiti</SelectItem>
+          </SelectContent>
+        </Select>
+      }>
+        <div className="page-gradient">
+          <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+              {[1, 2, 3, 4].map((i) => (
+                <Skeleton key={i} className="h-[120px]" />
+              ))}
+            </div>
+            <Skeleton className="h-[300px] mb-6" />
+          </main>
+        </div>
+      </AppSidebar>
     );
   }
 
   if (summaryError || !summary) {
     return (
-      <div className="min-h-screen page-gradient">
-        <Header onEntityChange={handleEntityChange} />
-        <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <Card>
-            <CardContent className="p-8 text-center">
-              <p className="text-red-500">Failed to load data. Please try again.</p>
-              <Button onClick={() => refetch()} className="mt-4">Retry</Button>
-            </CardContent>
-          </Card>
-        </main>
-      </div>
+      <AppSidebar pageTitle="CEO Dashboard" pageActions={
+        <Select value={selectedEntity} onValueChange={setSelectedEntity}>
+          <SelectTrigger className="border-border/60 bg-background/60 w-32 sm:w-40 text-sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Entities</SelectItem>
+            <SelectItem value="ah">Access Haiti</SelectItem>
+            <SelectItem value="hn">Hainet</SelectItem>
+            <SelectItem value="th">Tele Haiti</SelectItem>
+          </SelectContent>
+        </Select>
+      }>
+        <div className="page-gradient">
+          <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <Card>
+              <CardContent className="p-8 text-center">
+                <p className="text-red-500">Failed to load data. Please try again.</p>
+                <Button onClick={() => refetch()} className="mt-4">Retry</Button>
+              </CardContent>
+            </Card>
+          </main>
+        </div>
+      </AppSidebar>
     );
   }
 
   const COLORS = ['#3b82f6', '#10b981', '#8b5cf6', '#f59e0b'];
 
   return (
-    <div className="min-h-screen page-gradient">
-      <Header onEntityChange={handleEntityChange} onRefresh={() => refetch()} onExport={handleExport} />
-      
+    <AppSidebar pageTitle="CEO Dashboard" pageActions={
+      <>
+        <Select value={selectedEntity} onValueChange={setSelectedEntity}>
+          <SelectTrigger className="border-border/60 bg-background/60 w-32 sm:w-40 text-sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Entities</SelectItem>
+            <SelectItem value="ah">Access Haiti</SelectItem>
+            <SelectItem value="hn">Hainet</SelectItem>
+            <SelectItem value="th">Tele Haiti</SelectItem>
+          </SelectContent>
+        </Select>
+        <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent" onClick={handleExport}>
+          <Download className="w-4 h-4 mr-2" />
+          <span className="hidden sm:inline">Export</span>
+        </Button>
+        <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent p-2" onClick={() => refetch()}>
+          <RefreshCw className="w-4 h-4" />
+        </Button>
+      </>
+    }>
+      <div className="page-gradient">
       <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-4">
           <div>
@@ -1952,104 +1991,7 @@ export default function CEODashboard() {
           </Card>
         )}
       </main>
-    </div>
-  );
-}
-
-function Header({ onEntityChange, onRefresh, onExport }: { onEntityChange: (entity: string) => void; onRefresh?: () => void; onExport?: () => void }) {
-  const { logout } = useBigQueryAuth();
-  const { isAdmin, user } = useAuth();
-  return (
-    <header className="glass-nav sticky top-0 z-50">
-      <div className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          <div className="flex items-center space-x-4">
-            <Link href="/">
-              <span className="text-lg sm:text-xl font-bold tracking-tight cursor-pointer text-foreground hover:text-primary">
-                HTV Group Analytics
-              </span>
-            </Link>
-            <span className="text-muted-foreground text-sm hidden md:inline">/ CEO Dashboard</span>
-          </div>
-          
-          <div className="flex items-center space-x-2 sm:space-x-4">
-            <Select defaultValue="ceo" onValueChange={onEntityChange}>
-              <SelectTrigger className="border-border/60 bg-background/60 w-32 sm:w-40 text-sm" data-testid="select-entity-ceo">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ceo">CEO Dashboard</SelectItem>
-                <SelectItem value="alez">Alèz</SelectItem>
-                <SelectItem value="retails">Retails</SelectItem>
-                <SelectItem value="billing">Billing</SelectItem>
-              </SelectContent>
-            </Select>
-
-            {onExport && (
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent" onClick={onExport}>
-                <Download className="w-4 h-4 mr-2" />
-                <span className="hidden sm:inline">Export</span>
-              </Button>
-            )}
-
-            <Link href="/kpi-tracker">
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent" data-testid="button-kpi-tracker-ceo">
-                <Target className="w-4 h-4 mr-2" />
-                <span className="hidden sm:inline">KPI Tracker</span>
-              </Button>
-            </Link>
-
-            <Link href="/network-impact">
-              <Button variant="ghost" size="sm" className="bg-gradient-to-r from-orange-400 to-orange-500 text-white hover:from-orange-500 hover:to-orange-600">
-                <WifiOff className="w-4 h-4 mr-1" />
-                Network
-              </Button>
-            </Link>
-
-            <Link href="/field-ops">
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent">
-                <Wrench className="w-4 h-4 mr-1" />
-                <span className="hidden sm:inline">Field Ops</span>
-              </Button>
-            </Link>
-
-            <Link href="/fuel-consumption">
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent">
-                <Fuel className="w-4 h-4 mr-1" />
-                <span className="hidden sm:inline">Fuel</span>
-              </Button>
-            </Link>
-
-            <Link href="/query-center">
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent" data-testid="button-query-center-ceo">
-                <MessageSquare className="w-4 h-4 mr-2" />
-                <span className="hidden sm:inline">Query Center</span>
-              </Button>
-            </Link>
-            
-            {onRefresh && (
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent p-2" onClick={onRefresh} data-testid="button-refresh-ceo">
-                <RefreshCw className="w-4 h-4" />
-              </Button>
-            )}
-
-            {isAdmin && (
-              <Link href="/admin">
-                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent">
-                  <Users className="w-4 h-4 mr-1" />
-                  <span className="hidden sm:inline">Admin</span>
-                </Button>
-              </Link>
-            )}
-
-            <span className="text-xs text-muted-foreground hidden lg:inline">{user?.displayName}</span>
-
-            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 p-2" onClick={() => logout().then(() => window.location.reload())} title="Sign Out">
-              <LogOut className="w-4 h-4" />
-            </Button>
-          </div>
-        </div>
       </div>
-    </header>
+    </AppSidebar>
   );
 }

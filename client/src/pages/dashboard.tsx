@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
-import DashboardHeader from "@/components/dashboard/header";
 import FiltersBar from "@/components/dashboard/filters-bar";
+import AppSidebar from "@/components/app-sidebar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import KPIGrid from "@/components/dashboard/kpi-grid";
 import WeeklyPerformance from "@/components/dashboard/weekly-performance";
 import WeeklyChart from "@/components/dashboard/weekly-chart";
@@ -63,53 +64,60 @@ export default function Dashboard() {
   
   const activeFiltersLabel = formatActiveFilters(filters);
 
+  const entityLabels: Record<string, string> = {
+    alez: "Alèz",
+    retails: "Retails",
+    revenue: "Billing",
+  };
+
+  const pageTitle = entityLabels[selectedEntity] || "Dashboard";
+
+  const dashboardActions = (
+    <>
+      <Select value={selectedEntity} onValueChange={(v) => setSelectedEntity(v as Entity)}>
+        <SelectTrigger className="border-border/60 bg-background/60 w-32 sm:w-40 text-sm">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="alez">Alèz</SelectItem>
+          <SelectItem value="retails">Retails</SelectItem>
+          <SelectItem value="revenue">Billing</SelectItem>
+        </SelectContent>
+      </Select>
+      <select 
+        value={dateRange}
+        onChange={(e) => setDateRange(e.target.value)}
+        className="border border-border rounded-md px-3 py-2 text-sm bg-card focus:outline-none focus:ring-2 focus:ring-ring w-auto min-w-[120px]"
+        data-testid="select-date-range"
+      >
+        <option value="Last 30 Days">Last 30 Days</option>
+        <option value="Last 90 Days">Last 90 Days</option>
+        <option value="Last 6 Months">Last 6 Months</option>
+        <option value="Last Year">Last Year</option>
+        <option value="Custom Range">Custom Range</option>
+      </select>
+    </>
+  );
+
   return (
-    <div className="min-h-screen page-gradient">
-      <DashboardHeader 
-        selectedEntity={selectedEntity}
-        onEntityChange={setSelectedEntity}
-        dateRange={dateRange}
-        onDateRangeChange={setDateRange}
-      />
-      
-      {/* Filters Bar */}
-      <FiltersBar 
-        selectedEntity={selectedEntity}
-        onEntityChange={setSelectedEntity}
-        filters={filters}
-        onFiltersChange={setFilters}
-      />
-      
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Date Range Info */}
-        <div className="mb-8 flex flex-col lg:flex-row lg:items-center lg:justify-between space-y-4 lg:space-y-0">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-foreground">Dashboard Overview</h2>
-            <p className="text-muted-foreground mt-1 text-sm sm:text-base">Real-time analytics and business metrics</p>
-          </div>
-          
-          <div className="flex flex-col sm:flex-row sm:items-center space-y-2 sm:space-y-0 sm:space-x-4">
-            <div className="flex items-center space-x-2">
-              <label className="text-sm font-medium text-foreground whitespace-nowrap">Date Range:</label>
-              <select 
-                value={dateRange}
-                onChange={(e) => setDateRange(e.target.value)}
-                className="border border-border rounded-md px-3 py-2 text-sm bg-card focus:outline-none focus:ring-2 focus:ring-ring w-full sm:w-auto min-w-[120px]"
-                data-testid="select-date-range"
-              >
-                <option value="Last 30 Days">Last 30 Days</option>
-                <option value="Last 90 Days">Last 90 Days</option>
-                <option value="Last 6 Months">Last 6 Months</option>
-                <option value="Last Year">Last Year</option>
-                <option value="Custom Range">Custom Range</option>
-              </select>
-            </div>
-            <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-              <i className="w-4 h-4">📅</i>
-              <span data-testid="text-current-date-range" className="hidden sm:inline">Jan 1, 2024 - Jan 31, 2024</span>
+    <AppSidebar pageTitle={pageTitle} pageActions={dashboardActions}>
+      <div className="page-gradient">
+        {/* Filters Bar */}
+        <FiltersBar 
+          selectedEntity={selectedEntity}
+          onEntityChange={setSelectedEntity}
+          filters={filters}
+          onFiltersChange={setFilters}
+        />
+        
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          {/* Date Range Info */}
+          <div className="mb-8 flex flex-col lg:flex-row lg:items-center lg:justify-between space-y-4 lg:space-y-0">
+            <div>
+              <h2 className="text-xl sm:text-2xl font-bold text-foreground">Dashboard Overview</h2>
+              <p className="text-muted-foreground mt-1 text-sm sm:text-base">Real-time analytics and business metrics</p>
             </div>
           </div>
-        </div>
 
         {/* BigQuery Status */}
         <BigQueryStatus />
@@ -318,6 +326,7 @@ export default function Dashboard() {
           </div>
         </div>
       </footer>
-    </div>
+      </div>
+    </AppSidebar>
   );
 }
