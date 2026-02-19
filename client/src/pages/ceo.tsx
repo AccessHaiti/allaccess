@@ -7,13 +7,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   DollarSign, Users, Activity, AlertTriangle, TrendingUp, TrendingDown, 
-  BarChart3, Building, RefreshCw, MessageSquare, Target, FileSpreadsheet, WifiOff, Download, LogOut, Fuel
+  BarChart3, Building, RefreshCw, MessageSquare, Target, FileSpreadsheet, WifiOff, Download, LogOut, Fuel,
+  ChevronLeft, ChevronRight
 } from "lucide-react";
 import { useBigQueryAuth } from "@/hooks/useBigQueryAuth";
 import { useAuth } from "@/components/bigquery-protected";
 import { formatNumber, formatCurrency } from "@/lib/utils";
 import { exportMultipleSheets } from "@/lib/export-utils";
 import { Link } from "wouter";
+import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import { 
   BarChart, Bar, LineChart, Line, AreaChart, Area,
   XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, PieChart, Pie, Cell, ReferenceLine
@@ -143,6 +145,62 @@ interface ARPUReport {
   };
 }
 
+function CarouselSection({ title, icon, children, slideLabels }: { 
+  title: string; 
+  icon: React.ReactNode; 
+  children: React.ReactNode;
+  slideLabels?: string[];
+}) {
+  const [api, setApi] = useState<any>();
+  const [current, setCurrent] = useState(0);
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    if (!api) return;
+    setCount(api.scrollSnapList().length);
+    setCurrent(api.selectedScrollSnap());
+    api.on("select", () => setCurrent(api.selectedScrollSnap()));
+  }, [api]);
+
+  return (
+    <div className="mb-8">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2">
+          {icon}
+          {title}
+        </h2>
+        <div className="flex items-center gap-3">
+          {slideLabels && slideLabels[current] && (
+            <span className="text-sm text-muted-foreground hidden sm:inline">{slideLabels[current]}</span>
+          )}
+          <div className="flex items-center gap-1.5">
+            {Array.from({ length: count }).map((_, i) => (
+              <button
+                key={i}
+                onClick={() => api?.scrollTo(i)}
+                className={`h-2 rounded-full transition-all ${i === current ? 'w-6 bg-primary' : 'w-2 bg-gray-300 hover:bg-gray-400'}`}
+              />
+            ))}
+          </div>
+          <div className="flex gap-1">
+            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => api?.scrollPrev()} disabled={current === 0}>
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => api?.scrollNext()} disabled={current === count - 1}>
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      </div>
+      <Carousel setApi={setApi} opts={{ align: "start" }} className="w-full">
+        <CarouselContent>
+          {children}
+        </CarouselContent>
+      </Carousel>
+    </div>
+  );
+}
+
 function FuelSummarySection() {
   const { data: fuelSummary } = useQuery<any>({
     queryKey: ['/api/analytics/fuel/summary'],
@@ -160,7 +218,7 @@ function FuelSummarySection() {
     : null;
 
   return (
-    <Card className="mb-6 border-l-4 border-l-orange-500">
+    <Card className="border-l-4 border-l-orange-500">
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center justify-between">
           <span className="flex items-center gap-2">
@@ -511,891 +569,692 @@ export default function CEODashboard() {
           </Card>
         </div>
 
-        <Card className="mb-8">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Users className="h-5 w-5 text-blue-600" />
-              Subscriber Breakdown — {summary.dataMonth ? new Date(summary.dataMonth + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Current'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-              <div className="bg-green-50 rounded-lg p-4 text-center border border-green-200">
-                <p className="text-sm text-green-600">Paying Subscribers</p>
-                <p className="text-2xl font-bold text-green-700">{formatNumber(summary.totalCustomers)}</p>
-                <p className="text-xs text-green-500 mt-1">
-                  {formatCurrency(summary.totalMRR)} MRR
-                </p>
-              </div>
-              <div className="bg-blue-50 rounded-lg p-4 text-center border border-blue-200">
-                <p className="text-sm text-blue-600">Free Accounts</p>
-                <p className="text-2xl font-bold text-blue-700">{formatNumber(summary.activeFreeAccounts || 0)}</p>
-                <p className="text-xs text-blue-500 mt-1">
-                  Active, no charge
-                </p>
-              </div>
-              <div className="bg-amber-50 rounded-lg p-4 text-center border border-amber-200">
-                <p className="text-sm text-amber-600">On-Hold</p>
-                <p className="text-2xl font-bold text-amber-700">{formatNumber(summary.onHoldPayingAccounts || 0)}</p>
-                <p className="text-xs text-amber-500 mt-1">
-                  {formatCurrency(summary.atRiskMRR || 0)} at risk
-                </p>
-              </div>
-              <div className="bg-red-50 rounded-lg p-4 text-center border border-red-200">
-                <p className="text-sm text-red-600">Cancelled</p>
-                <p className="text-2xl font-bold text-red-700">{formatNumber(summary.cancelledAccounts || 0)}</p>
-                <p className="text-xs text-red-500 mt-1">
-                  {(((summary.cancelledAccounts || 0) / (summary.totalAccounts || 1)) * 100).toFixed(1)}% of total
-                </p>
-              </div>
-              <div className="bg-muted/50 rounded-lg p-4 text-center border border-border/50">
-                <p className="text-sm text-muted-foreground">Total Accounts</p>
-                <p className="text-2xl font-bold text-gray-800">{formatNumber(summary.totalAccounts || 0)}</p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  All statuses
-                </p>
+        {/* ===== CURRENT SNAPSHOT CAROUSEL ===== */}
+        <CarouselSection
+          title="Current Snapshot"
+          icon={<Users className="h-5 w-5 text-blue-600" />}
+          slideLabels={["Subscriber Breakdown", "Entity Performance", "Revenue by Department", ...(summary.alerts?.length > 0 ? ["Alerts"] : [])]}
+        >
+          <CarouselItem>
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Users className="h-5 w-5 text-blue-600" />
+                  Subscriber Breakdown — {summary.dataMonth ? new Date(summary.dataMonth + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Current'}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                  <div className="bg-green-50 rounded-lg p-4 text-center border border-green-200">
+                    <p className="text-sm text-green-600">Paying Subscribers</p>
+                    <p className="text-2xl font-bold text-green-700">{formatNumber(summary.totalCustomers)}</p>
+                    <p className="text-xs text-green-500 mt-1">
+                      {formatCurrency(summary.totalMRR)} MRR
+                    </p>
+                  </div>
+                  <div className="bg-blue-50 rounded-lg p-4 text-center border border-blue-200">
+                    <p className="text-sm text-blue-600">Free Accounts</p>
+                    <p className="text-2xl font-bold text-blue-700">{formatNumber(summary.activeFreeAccounts || 0)}</p>
+                    <p className="text-xs text-blue-500 mt-1">
+                      Active, no charge
+                    </p>
+                  </div>
+                  <div className="bg-amber-50 rounded-lg p-4 text-center border border-amber-200">
+                    <p className="text-sm text-amber-600">On-Hold</p>
+                    <p className="text-2xl font-bold text-amber-700">{formatNumber(summary.onHoldPayingAccounts || 0)}</p>
+                    <p className="text-xs text-amber-500 mt-1">
+                      {formatCurrency(summary.atRiskMRR || 0)} at risk
+                    </p>
+                  </div>
+                  <div className="bg-red-50 rounded-lg p-4 text-center border border-red-200">
+                    <p className="text-sm text-red-600">Cancelled</p>
+                    <p className="text-2xl font-bold text-red-700">{formatNumber(summary.cancelledAccounts || 0)}</p>
+                    <p className="text-xs text-red-500 mt-1">
+                      {(((summary.cancelledAccounts || 0) / (summary.totalAccounts || 1)) * 100).toFixed(1)}% of total
+                    </p>
+                  </div>
+                  <div className="bg-muted/50 rounded-lg p-4 text-center border border-border/50">
+                    <p className="text-sm text-muted-foreground">Total Accounts</p>
+                    <p className="text-2xl font-bold text-gray-800">{formatNumber(summary.totalAccounts || 0)}</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      All statuses
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </CarouselItem>
+
+          <CarouselItem>
+            <div>
+              <h3 className="text-lg font-bold mb-4 text-gray-800">Entity Performance</h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {summary.entityPerformance.map((entity) => {
+                  const mrrColor = entity.entity === 'Access Haiti' ? 'text-blue-600' : entity.entity === 'Hainet' ? 'text-green-600' : 'text-purple-600';
+                  return (
+                    <Card key={entity.entity} className="hover:shadow-lg transition-shadow">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="flex items-center gap-2">
+                          <Building className="h-5 w-5" />
+                          {entity.entity}
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        <div className="flex justify-between items-baseline">
+                          <p className="text-sm text-muted-foreground">Active MRR</p>
+                          <p className={`text-xl font-bold ${mrrColor}`}>{formatCurrency(entity.mrr)}</p>
+                        </div>
+                        <div className="flex justify-between items-baseline">
+                          <p className="text-sm text-muted-foreground">Paying Subscribers</p>
+                          <p className="text-lg font-bold">{formatNumber(entity.customers)}</p>
+                        </div>
+                        {(entity.freeAccounts || 0) > 0 && (
+                          <div className="flex justify-between items-baseline">
+                            <p className="text-sm text-muted-foreground">Free Accounts</p>
+                            <p className="text-lg font-bold text-blue-600">{formatNumber(entity.freeAccounts || 0)}</p>
+                          </div>
+                        )}
+                        <div className="flex justify-between items-baseline text-xs text-gray-500">
+                          <span>Total accounts: {formatNumber(entity.totalAccounts || 0)}</span>
+                          <span>Cancelled: {formatNumber(entity.churnedAccounts || 0)}</span>
+                        </div>
+                        <div className="flex justify-between items-baseline">
+                          <p className="text-sm text-muted-foreground">ARPU</p>
+                          <p className="text-lg font-bold">{formatCurrency(entity.arpu)}</p>
+                        </div>
+                        {(entity.onHoldMRR || 0) > 0 && (
+                          <div className="flex justify-between items-baseline">
+                            <p className="text-sm text-red-500">On-Hold MRR</p>
+                            <p className="text-lg font-bold text-red-600">{formatCurrency(entity.onHoldMRR || 0)}</p>
+                          </div>
+                        )}
+                        <div className="flex justify-between items-baseline">
+                          <p className="text-sm text-muted-foreground">Monthly Churn</p>
+                          <p className={`text-lg font-bold ${entity.churn > 5 ? "text-red-600" : entity.churn > 3 ? "text-orange-600" : "text-green-600"}`}>
+                            {entity.churn.toFixed(2)}%
+                          </p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </CarouselItem>
 
-        {arpuReport && (
-          <>
-            <h2 className="text-2xl font-bold mb-4 text-gray-800 flex items-center gap-2">
-              <FileSpreadsheet className="h-6 w-6 text-green-600" />
-              ARPU Report - {arpuReport.latestMonth ? new Date(arpuReport.latestMonth + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : ''}
-            </h2>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+          <CarouselItem>
+            {summary.topRegions && summary.topRegions.length > 0 && (
               <Card>
-                <CardHeader>
-                  <CardTitle>Subscribers by Service Type</CardTitle>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <BarChart3 className="h-5 w-5 text-indigo-600" />
+                    Revenue by Department
+                  </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="h-[300px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={[
-                        { name: "Internet Contrat", subs: arpuReport.serviceBreakdown.contractInternet.subs },
-                        { name: "Internet Prepaid", subs: arpuReport.serviceBreakdown.prepaidInternet.subs },
-                        { name: "VoIP", subs: arpuReport.serviceBreakdown.voip.subs },
-                        { name: "TV", subs: arpuReport.serviceBreakdown.tv.subs }
-                      ]}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                        <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                        <YAxis tickFormatter={(v) => formatNumber(v)} tick={{ fontSize: 11 }} />
-                        <Tooltip formatter={(value: number) => formatNumber(value)} />
-                        <Bar dataKey="subs" name="Subscribers" fill="#3b82f6" />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle>Revenue by Service Type</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-[300px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={[
-                        { name: "Internet Contrat", revenue: arpuReport.serviceBreakdown.contractInternet.revenue },
-                        { name: "Internet Prepaid", revenue: arpuReport.serviceBreakdown.prepaidInternet.revenue },
-                        { name: "VoIP", revenue: arpuReport.serviceBreakdown.voip.revenue },
-                        { name: "TV", revenue: arpuReport.serviceBreakdown.tv.revenue }
-                      ]}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                        <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                        <YAxis tickFormatter={formatChartCurrency} tick={{ fontSize: 11 }} />
-                        <Tooltip formatter={(value: number) => formatCurrency(value)} />
-                        <Bar dataKey="revenue" name="Revenue" fill="#10b981" />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Subscriber Distribution by Entity</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-[300px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={[
-                            { name: "Access Haiti", value: arpuReport.entities.accessHaiti.totalSubs },
-                            { name: "Hainet", value: arpuReport.entities.hainet.totalSubs },
-                            { name: "Tele Haiti", value: arpuReport.entities.teleHaiti.totalSubs }
-                          ]}
-                          cx="50%"
-                          cy="50%"
-                          labelLine={true}
-                          label={({ name, value, percent }) => `${name}: ${formatNumber(value)} (${(percent * 100).toFixed(1)}%)`}
-                          outerRadius={100}
-                          fill="#8884d8"
-                          dataKey="value"
-                        >
-                          {COLORS.map((color, index) => (
-                            <Cell key={`cell-${index}`} fill={color} />
-                          ))}
-                        </Pie>
-                        <Tooltip formatter={(value: number) => formatNumber(value)} />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle>Revenue Distribution by Entity</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-[300px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={[
-                            { name: "Access Haiti", value: arpuReport.entities.accessHaiti.totalRevenue },
-                            { name: "Hainet", value: arpuReport.entities.hainet.totalRevenue },
-                            { name: "Tele Haiti", value: arpuReport.entities.teleHaiti.totalRevenue }
-                          ]}
-                          cx="50%"
-                          cy="50%"
-                          labelLine={true}
-                          label={({ name, value, percent }) => `${name}: ${formatCurrency(value)} (${(percent * 100).toFixed(1)}%)`}
-                          outerRadius={100}
-                          fill="#8884d8"
-                          dataKey="value"
-                        >
-                          {COLORS.map((color, index) => (
-                            <Cell key={`cell-${index}`} fill={color} />
-                          ))}
-                        </Pie>
-                        <Tooltip formatter={(value: number) => formatCurrency(value)} />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-              {arpuReport.serviceARPU && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <DollarSign className="h-5 w-5 text-blue-500" />
-                      ARPU by Service Type
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="h-[280px]">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div className="h-[300px]">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={[
-                          { name: "Internet", arpu: arpuReport.serviceARPU.internet.arpu, fill: "#3b82f6" },
-                          { name: "VoIP", arpu: arpuReport.serviceARPU.voip.arpu, fill: "#8b5cf6" },
-                          { name: "TV", arpu: arpuReport.serviceARPU.tv.arpu, fill: "#f59e0b" }
-                        ]} layout="vertical" margin={{ left: 10, right: 30 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                          <XAxis type="number" tickFormatter={(v) => `$${v}`} tick={{ fontSize: 11 }} />
-                          <YAxis type="category" dataKey="name" tick={{ fontSize: 12, fontWeight: 600 }} width={70} />
+                        <BarChart data={summary.topRegions} layout="vertical">
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                          <XAxis type="number" tickFormatter={formatChartCurrency} tick={{ fontSize: 10 }} />
+                          <YAxis type="category" dataKey="department" tick={{ fontSize: 11 }} width={90} />
                           <Tooltip formatter={(value: number) => formatCurrency(value)} />
-                          <Bar dataKey="arpu" name="ARPU">
-                            {[
-                              { fill: "#3b82f6" },
-                              { fill: "#8b5cf6" },
-                              { fill: "#f59e0b" }
-                            ].map((entry, index) => (
-                              <Cell key={`cell-${index}`} fill={entry.fill} />
-                            ))}
-                          </Bar>
+                          <Bar dataKey="mrr" name="Active MRR" fill="#3b82f6" radius={[0, 4, 4, 0]} />
+                          <Bar dataKey="atRiskMRR" name="At-Risk MRR" fill="#ef4444" radius={[0, 4, 4, 0]} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
-                    <div className="mt-4 space-y-2">
-                      <div className="flex justify-between items-center py-1 border-b">
-                        <span className="text-sm font-medium text-blue-600">Internet</span>
-                        <span className="font-bold">{formatCurrency(arpuReport.serviceARPU.internet.arpu)}</span>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="border-b text-left text-gray-500 text-xs">
+                            <th className="pb-2 pr-3">Department</th>
+                            <th className="pb-2 pr-3 text-right">Active MRR</th>
+                            <th className="pb-2 pr-3 text-right">At-Risk</th>
+                            <th className="pb-2 text-right">Subscribers</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {summary.topRegions.map((region) => (
+                            <tr key={region.department} className="border-b border-border/50 hover:bg-muted/30">
+                              <td className="py-2 pr-3 font-medium">{region.department}</td>
+                              <td className="py-2 pr-3 text-right text-blue-600 font-medium">{formatCurrency(region.mrr)}</td>
+                              <td className="py-2 pr-3 text-right text-red-500">{formatCurrency(region.atRiskMRR || 0)}</td>
+                              <td className="py-2 text-right">{formatNumber(region.customers)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </CarouselItem>
+
+          {summary.alerts && summary.alerts.length > 0 && (
+            <CarouselItem>
+              <div className="grid grid-cols-1 gap-3">
+                {summary.alerts.map((alert, idx) => (
+                  <Card key={idx} className={`border-l-4 ${
+                    alert.severity === 'critical' ? 'border-l-red-500 bg-red-50' :
+                    alert.severity === 'warning' ? 'border-l-orange-500 bg-orange-50' :
+                    'border-l-blue-500 bg-blue-50'
+                  }`}>
+                    <CardContent className="p-4 flex items-center gap-3">
+                      <AlertTriangle className={`h-5 w-5 flex-shrink-0 ${
+                        alert.severity === 'critical' ? 'text-red-600' :
+                        alert.severity === 'warning' ? 'text-orange-600' : 'text-blue-600'
+                      }`} />
+                      <div>
+                        <span className={`text-sm font-medium ${
+                          alert.severity === 'critical' ? 'text-red-800' :
+                          alert.severity === 'warning' ? 'text-orange-800' : 'text-blue-800'
+                        }`}>{alert.message}</span>
+                        {alert.entity && <span className="text-xs text-gray-500 ml-2">({alert.entity})</span>}
                       </div>
-                      <div className="flex justify-between items-center py-1 border-b">
-                        <span className="text-sm font-medium text-purple-600">VoIP</span>
-                        <span className="font-bold">{formatCurrency(arpuReport.serviceARPU.voip.arpu)}</span>
-                      </div>
-                      <div className="flex justify-between items-center py-1">
-                        <span className="text-sm font-medium text-amber-600">TV</span>
-                        <span className="font-bold">{formatCurrency(arpuReport.serviceARPU.tv.arpu)}</span>
-                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </CarouselItem>
+          )}
+        </CarouselSection>
+
+        {/* ===== ARPU REPORT CAROUSEL ===== */}
+        {arpuReport && (
+          <CarouselSection
+            title={`ARPU Report - ${arpuReport.latestMonth ? new Date(arpuReport.latestMonth + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : ''}`}
+            icon={<FileSpreadsheet className="h-5 w-5 text-green-600" />}
+            slideLabels={["Service Breakdown", "Entity Distribution", "ARPU & Segments", "Detailed ARPU Table", "Fuel Overview"]}
+          >
+            <CarouselItem>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Subscribers by Service Type</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="h-[300px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={[
+                          { name: "Internet Contrat", subs: arpuReport.serviceBreakdown.contractInternet.subs },
+                          { name: "Internet Prepaid", subs: arpuReport.serviceBreakdown.prepaidInternet.subs },
+                          { name: "VoIP", subs: arpuReport.serviceBreakdown.voip.subs },
+                          { name: "TV", subs: arpuReport.serviceBreakdown.tv.subs }
+                        ]}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                          <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                          <YAxis tickFormatter={(v) => formatNumber(v)} tick={{ fontSize: 11 }} />
+                          <Tooltip formatter={(value: number) => formatNumber(value)} />
+                          <Bar dataKey="subs" name="Subscribers" fill="#3b82f6" />
+                        </BarChart>
+                      </ResponsiveContainer>
                     </div>
                   </CardContent>
                 </Card>
-              )}
 
-              {arpuReport.customerSegment && (
                 <Card>
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Users className="h-5 w-5 text-green-500" />
-                      Customer Segments
-                    </CardTitle>
+                    <CardTitle>Revenue by Service Type</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="h-[280px]">
+                    <div className="h-[300px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={[
+                          { name: "Internet Contrat", revenue: arpuReport.serviceBreakdown.contractInternet.revenue },
+                          { name: "Internet Prepaid", revenue: arpuReport.serviceBreakdown.prepaidInternet.revenue },
+                          { name: "VoIP", revenue: arpuReport.serviceBreakdown.voip.revenue },
+                          { name: "TV", revenue: arpuReport.serviceBreakdown.tv.revenue }
+                        ]}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                          <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                          <YAxis tickFormatter={formatChartCurrency} tick={{ fontSize: 11 }} />
+                          <Tooltip formatter={(value: number) => formatCurrency(value)} />
+                          <Bar dataKey="revenue" name="Revenue" fill="#10b981" />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            </CarouselItem>
+
+            <CarouselItem>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Subscriber Distribution by Entity</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="h-[300px]">
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                           <Pie
                             data={[
-                              { name: "Residential", value: arpuReport.customerSegment.residential.subs },
-                              { name: "Prepaid", value: arpuReport.customerSegment.prepaid.subs },
-                              { name: "Corporate", value: arpuReport.customerSegment.corporate.subs }
+                              { name: "Access Haiti", value: arpuReport.entities.accessHaiti.totalSubs },
+                              { name: "Hainet", value: arpuReport.entities.hainet.totalSubs },
+                              { name: "Tele Haiti", value: arpuReport.entities.teleHaiti.totalSubs }
                             ]}
                             cx="50%"
                             cy="50%"
-                            innerRadius={50}
-                            outerRadius={90}
+                            labelLine={true}
+                            label={({ name, value, percent }) => `${name}: ${formatNumber(value)} (${(percent * 100).toFixed(1)}%)`}
+                            outerRadius={100}
                             fill="#8884d8"
                             dataKey="value"
-                            label={({ name, percent }) => `${name} ${(percent * 100).toFixed(1)}%`}
                           >
-                            <Cell fill="#10b981" />
-                            <Cell fill="#f59e0b" />
-                            <Cell fill="#6366f1" />
+                            {COLORS.map((color, index) => (
+                              <Cell key={`cell-${index}`} fill={color} />
+                            ))}
                           </Pie>
                           <Tooltip formatter={(value: number) => formatNumber(value)} />
                         </PieChart>
                       </ResponsiveContainer>
                     </div>
-                    <div className="mt-4 space-y-2">
-                      <div className="flex justify-between items-center py-1 border-b">
-                        <span className="text-sm font-medium flex items-center gap-2">
-                          <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
-                          Residential
-                        </span>
-                        <span className="font-bold">{formatNumber(arpuReport.customerSegment.residential.subs)}</span>
-                      </div>
-                      <div className="flex justify-between items-center py-1 border-b">
-                        <span className="text-sm font-medium flex items-center gap-2">
-                          <span className="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>
-                          Prepaid
-                        </span>
-                        <span className="font-bold">{formatNumber(arpuReport.customerSegment.prepaid.subs)}</span>
-                      </div>
-                      <div className="flex justify-between items-center py-1">
-                        <span className="text-sm font-medium flex items-center gap-2">
-                          <span className="w-3 h-3 rounded-full bg-indigo-500 inline-block"></span>
-                          Corporate
-                        </span>
-                        <span className="font-bold">{formatNumber(arpuReport.customerSegment.corporate.subs)}</span>
-                      </div>
-                    </div>
                   </CardContent>
                 </Card>
-              )}
 
-              {arpuReport.churnByService && (
                 <Card>
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <AlertTriangle className="h-5 w-5 text-red-500" />
-                      Churn by Service Type
-                    </CardTitle>
+                    <CardTitle>Revenue Distribution by Entity</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="h-[280px]">
+                    <div className="h-[300px]">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={[
-                          { name: "Overall", churn: arpuReport.churnByService.overall },
-                          { name: "Internet", churn: arpuReport.churnByService.internet },
-                          { name: "TV", churn: arpuReport.churnByService.tv },
-                          { name: "VoIP", churn: arpuReport.churnByService.voip }
-                        ]} layout="vertical" margin={{ left: 10, right: 30 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                          <XAxis type="number" tickFormatter={(v) => `${v.toFixed(1)}%`} tick={{ fontSize: 11 }} />
-                          <YAxis type="category" dataKey="name" tick={{ fontSize: 12, fontWeight: 600 }} width={70} />
-                          <Tooltip formatter={(value: number) => `${Number(value).toFixed(2)}%`} />
-                          <Bar dataKey="churn" name="Churn Rate">
-                            <Cell fill="#ef4444" />
-                            <Cell fill="#3b82f6" />
-                            <Cell fill="#f59e0b" />
-                            <Cell fill="#8b5cf6" />
-                          </Bar>
-                        </BarChart>
+                        <PieChart>
+                          <Pie
+                            data={[
+                              { name: "Access Haiti", value: arpuReport.entities.accessHaiti.totalRevenue },
+                              { name: "Hainet", value: arpuReport.entities.hainet.totalRevenue },
+                              { name: "Tele Haiti", value: arpuReport.entities.teleHaiti.totalRevenue }
+                            ]}
+                            cx="50%"
+                            cy="50%"
+                            labelLine={true}
+                            label={({ name, value, percent }) => `${name}: ${formatCurrency(value)} (${(percent * 100).toFixed(1)}%)`}
+                            outerRadius={100}
+                            fill="#8884d8"
+                            dataKey="value"
+                          >
+                            {COLORS.map((color, index) => (
+                              <Cell key={`cell-${index}`} fill={color} />
+                            ))}
+                          </Pie>
+                          <Tooltip formatter={(value: number) => formatCurrency(value)} />
+                        </PieChart>
                       </ResponsiveContainer>
-                    </div>
-                    <div className="mt-4 space-y-2">
-                      <div className="flex justify-between items-center py-1 border-b">
-                        <span className="text-sm font-medium text-red-600">Overall</span>
-                        <span className="font-bold">{arpuReport.churnByService.overall.toFixed(2)}%</span>
-                      </div>
-                      <div className="flex justify-between items-center py-1 border-b">
-                        <span className="text-sm font-medium text-blue-600">Internet</span>
-                        <span className="font-bold">{arpuReport.churnByService.internet.toFixed(2)}%</span>
-                      </div>
-                      <div className="flex justify-between items-center py-1 border-b">
-                        <span className="text-sm font-medium text-amber-600">TV</span>
-                        <span className="font-bold">{arpuReport.churnByService.tv.toFixed(2)}%</span>
-                      </div>
-                      <div className="flex justify-between items-center py-1">
-                        <span className="text-sm font-medium text-purple-600">VoIP</span>
-                        <span className="font-bold">{arpuReport.churnByService.voip.toFixed(2)}%</span>
-                      </div>
                     </div>
                   </CardContent>
                 </Card>
-              )}
-            </div>
-
-            {/* Fuel Consumption Summary */}
-            <FuelSummarySection />
-
-            <Card className="mb-6">
-              <CardHeader>
-                <CardTitle>ARPU by Service and Entity</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  {/* Access Haiti */}
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between border-b pb-2">
-                      <h3 className="font-bold text-blue-600">{arpuReport.entities.accessHaiti.name}</h3>
-                      <div className="text-right">
-                        <p className="text-sm text-muted-foreground">Overall ARPU</p>
-                        <p className="font-bold text-lg">{formatCurrency(arpuReport.entities.accessHaiti.overallARPU)}</p>
-                      </div>
-                    </div>
-                    <div className="text-sm space-y-1 mb-2">
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Subscribers:</span>
-                        <span className="font-medium">{formatNumber(arpuReport.entities.accessHaiti.totalSubs)}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Revenue:</span>
-                        <span className="font-medium">{formatCurrency(arpuReport.entities.accessHaiti.totalRevenue)}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Churn:</span>
-                        <span className={`font-medium ${arpuReport.entities.accessHaiti.churnRate > 5 ? "text-red-600" : "text-green-600"}`}>
-                          {arpuReport.entities.accessHaiti.churnRate.toFixed(2)}%
-                        </span>
-                      </div>
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-xs">
-                        <thead>
-                          <tr className="bg-muted">
-                            <th className="text-left p-2">Service</th>
-                            <th className="text-right p-2">Subs</th>
-                            <th className="text-right p-2">Revenue</th>
-                            <th className="text-right p-2">ARPU</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {arpuReport.entities.accessHaiti.services.map((service, idx) => (
-                            <tr key={service.name} className={idx % 2 === 0 ? "" : "bg-muted/30"}>
-                              <td className="p-2 font-medium">{service.name}</td>
-                              <td className="p-2 text-right">{formatNumber(service.subs)}</td>
-                              <td className="p-2 text-right">{formatCurrency(service.revenue)}</td>
-                              <td className="p-2 text-right font-medium text-blue-600">{formatCurrency(service.arpu)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  {/* Hainet */}
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between border-b pb-2">
-                      <h3 className="font-bold text-green-600">{arpuReport.entities.hainet.name}</h3>
-                      <div className="text-right">
-                        <p className="text-sm text-muted-foreground">Overall ARPU</p>
-                        <p className="font-bold text-lg">{formatCurrency(arpuReport.entities.hainet.overallARPU)}</p>
-                      </div>
-                    </div>
-                    <div className="text-sm space-y-1 mb-2">
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Subscribers:</span>
-                        <span className="font-medium">{formatNumber(arpuReport.entities.hainet.totalSubs)}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Revenue:</span>
-                        <span className="font-medium">{formatCurrency(arpuReport.entities.hainet.totalRevenue)}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Churn:</span>
-                        <span className={`font-medium ${arpuReport.entities.hainet.churnRate > 5 ? "text-red-600" : "text-green-600"}`}>
-                          {arpuReport.entities.hainet.churnRate.toFixed(2)}%
-                        </span>
-                      </div>
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-xs">
-                        <thead>
-                          <tr className="bg-muted">
-                            <th className="text-left p-2">Service</th>
-                            <th className="text-right p-2">Subs</th>
-                            <th className="text-right p-2">Revenue</th>
-                            <th className="text-right p-2">ARPU</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {arpuReport.entities.hainet.services.map((service, idx) => (
-                            <tr key={service.name} className={idx % 2 === 0 ? "" : "bg-muted/30"}>
-                              <td className="p-2 font-medium">{service.name}</td>
-                              <td className="p-2 text-right">{formatNumber(service.subs)}</td>
-                              <td className="p-2 text-right">{formatCurrency(service.revenue)}</td>
-                              <td className="p-2 text-right font-medium text-green-600">{formatCurrency(service.arpu)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  {/* Tele Haiti */}
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between border-b pb-2">
-                      <h3 className="font-bold text-purple-600">{arpuReport.entities.teleHaiti.name}</h3>
-                      <div className="text-right">
-                        <p className="text-sm text-muted-foreground">Overall ARPU</p>
-                        <p className="font-bold text-lg">{formatCurrency(arpuReport.entities.teleHaiti.overallARPU)}</p>
-                      </div>
-                    </div>
-                    <div className="text-sm space-y-1 mb-2">
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Subscribers:</span>
-                        <span className="font-medium">{formatNumber(arpuReport.entities.teleHaiti.totalSubs)}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Revenue:</span>
-                        <span className="font-medium">{formatCurrency(arpuReport.entities.teleHaiti.totalRevenue)}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Churn:</span>
-                        <span className={`font-medium ${arpuReport.entities.teleHaiti.churnRate > 5 ? "text-red-600" : "text-green-600"}`}>
-                          {arpuReport.entities.teleHaiti.churnRate.toFixed(2)}%
-                        </span>
-                      </div>
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-xs">
-                        <thead>
-                          <tr className="bg-muted">
-                            <th className="text-left p-2">Service</th>
-                            <th className="text-right p-2">Subs</th>
-                            <th className="text-right p-2">Revenue</th>
-                            <th className="text-right p-2">ARPU</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {arpuReport.entities.teleHaiti.services.map((service, idx) => (
-                            <tr key={service.name} className={idx % 2 === 0 ? "" : "bg-muted/30"}>
-                              <td className="p-2 font-medium">{service.name}</td>
-                              <td className="p-2 text-right">{formatNumber(service.subs)}</td>
-                              <td className="p-2 text-right">{formatCurrency(service.revenue)}</td>
-                              <td className="p-2 text-right font-medium text-purple-600">{formatCurrency(service.arpu)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </>
-        )}
-
-        {summary.alerts && summary.alerts.length > 0 && (
-          <div className="grid grid-cols-1 gap-3 mb-6">
-            {summary.alerts.map((alert, idx) => (
-              <Card key={idx} className={`border-l-4 ${
-                alert.severity === 'critical' ? 'border-l-red-500 bg-red-50' :
-                alert.severity === 'warning' ? 'border-l-orange-500 bg-orange-50' :
-                'border-l-blue-500 bg-blue-50'
-              }`}>
-                <CardContent className="p-4 flex items-center gap-3">
-                  <AlertTriangle className={`h-5 w-5 flex-shrink-0 ${
-                    alert.severity === 'critical' ? 'text-red-600' :
-                    alert.severity === 'warning' ? 'text-orange-600' : 'text-blue-600'
-                  }`} />
-                  <div>
-                    <span className={`text-sm font-medium ${
-                      alert.severity === 'critical' ? 'text-red-800' :
-                      alert.severity === 'warning' ? 'text-orange-800' : 'text-blue-800'
-                    }`}>{alert.message}</span>
-                    {alert.entity && <span className="text-xs text-gray-500 ml-2">({alert.entity})</span>}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
-
-        <h2 className="text-2xl font-bold mb-4 text-gray-800">Entity Performance</h2>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-          {summary.entityPerformance.map((entity) => {
-            const mrrColor = entity.entity === 'Access Haiti' ? 'text-blue-600' : entity.entity === 'Hainet' ? 'text-green-600' : 'text-purple-600';
-            return (
-              <Card key={entity.entity} className="hover:shadow-lg transition-shadow">
-                <CardHeader className="pb-2">
-                  <CardTitle className="flex items-center gap-2">
-                    <Building className="h-5 w-5" />
-                    {entity.entity}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="flex justify-between items-baseline">
-                    <p className="text-sm text-muted-foreground">Active MRR</p>
-                    <p className={`text-xl font-bold ${mrrColor}`}>{formatCurrency(entity.mrr)}</p>
-                  </div>
-                  <div className="flex justify-between items-baseline">
-                    <p className="text-sm text-muted-foreground">Paying Subscribers</p>
-                    <p className="text-lg font-bold">{formatNumber(entity.customers)}</p>
-                  </div>
-                  {(entity.freeAccounts || 0) > 0 && (
-                    <div className="flex justify-between items-baseline">
-                      <p className="text-sm text-muted-foreground">Free Accounts</p>
-                      <p className="text-lg font-bold text-blue-600">{formatNumber(entity.freeAccounts || 0)}</p>
-                    </div>
-                  )}
-                  <div className="flex justify-between items-baseline text-xs text-gray-500">
-                    <span>Total accounts: {formatNumber(entity.totalAccounts || 0)}</span>
-                    <span>Cancelled: {formatNumber(entity.churnedAccounts || 0)}</span>
-                  </div>
-                  <div className="flex justify-between items-baseline">
-                    <p className="text-sm text-muted-foreground">ARPU</p>
-                    <p className="text-lg font-bold">{formatCurrency(entity.arpu)}</p>
-                  </div>
-                  {(entity.onHoldMRR || 0) > 0 && (
-                    <div className="flex justify-between items-baseline">
-                      <p className="text-sm text-red-500">On-Hold MRR</p>
-                      <p className="text-lg font-bold text-red-600">{formatCurrency(entity.onHoldMRR || 0)}</p>
-                    </div>
-                  )}
-                  <div className="flex justify-between items-baseline">
-                    <p className="text-sm text-muted-foreground">Monthly Churn</p>
-                    <p className={`text-lg font-bold ${entity.churn > 5 ? "text-red-600" : entity.churn > 3 ? "text-orange-600" : "text-green-600"}`}>
-                      {entity.churn.toFixed(2)}%
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-
-        {summary.topRegions && summary.topRegions.length > 0 && (
-          <Card className="mb-6">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base flex items-center gap-2">
-                <BarChart3 className="h-5 w-5 text-indigo-600" />
-                Revenue by Department
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="h-[300px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={summary.topRegions} layout="vertical">
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                      <XAxis type="number" tickFormatter={formatChartCurrency} tick={{ fontSize: 10 }} />
-                      <YAxis type="category" dataKey="department" tick={{ fontSize: 11 }} width={90} />
-                      <Tooltip formatter={(value: number) => formatCurrency(value)} />
-                      <Bar dataKey="mrr" name="Active MRR" fill="#3b82f6" radius={[0, 4, 4, 0]} />
-                      <Bar dataKey="atRiskMRR" name="At-Risk MRR" fill="#ef4444" radius={[0, 4, 4, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b text-left text-gray-500 text-xs">
-                        <th className="pb-2 pr-3">Department</th>
-                        <th className="pb-2 pr-3 text-right">Active MRR</th>
-                        <th className="pb-2 pr-3 text-right">At-Risk</th>
-                        <th className="pb-2 text-right">Subscribers</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {summary.topRegions.map((region) => (
-                        <tr key={region.department} className="border-b border-border/50 hover:bg-muted/30">
-                          <td className="py-2 pr-3 font-medium">{region.department}</td>
-                          <td className="py-2 pr-3 text-right text-blue-600 font-medium">{formatCurrency(region.mrr)}</td>
-                          <td className="py-2 pr-3 text-right text-red-500">{formatCurrency(region.atRiskMRR || 0)}</td>
-                          <td className="py-2 text-right">{formatNumber(region.customers)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
               </div>
-            </CardContent>
-          </Card>
+            </CarouselItem>
+
+            <CarouselItem>
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {arpuReport.serviceARPU && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <DollarSign className="h-5 w-5 text-blue-500" />
+                        ARPU by Service Type
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="h-[280px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={[
+                            { name: "Internet", arpu: arpuReport.serviceARPU.internet.arpu, fill: "#3b82f6" },
+                            { name: "VoIP", arpu: arpuReport.serviceARPU.voip.arpu, fill: "#8b5cf6" },
+                            { name: "TV", arpu: arpuReport.serviceARPU.tv.arpu, fill: "#f59e0b" }
+                          ]} layout="vertical" margin={{ left: 10, right: 30 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                            <XAxis type="number" tickFormatter={(v) => `$${v}`} tick={{ fontSize: 11 }} />
+                            <YAxis type="category" dataKey="name" tick={{ fontSize: 12, fontWeight: 600 }} width={70} />
+                            <Tooltip formatter={(value: number) => formatCurrency(value)} />
+                            <Bar dataKey="arpu" name="ARPU">
+                              {[
+                                { fill: "#3b82f6" },
+                                { fill: "#8b5cf6" },
+                                { fill: "#f59e0b" }
+                              ].map((entry, index) => (
+                                <Cell key={`cell-${index}`} fill={entry.fill} />
+                              ))}
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                      <div className="mt-4 space-y-2">
+                        <div className="flex justify-between items-center py-1 border-b">
+                          <span className="text-sm font-medium text-blue-600">Internet</span>
+                          <span className="font-bold">{formatCurrency(arpuReport.serviceARPU.internet.arpu)}</span>
+                        </div>
+                        <div className="flex justify-between items-center py-1 border-b">
+                          <span className="text-sm font-medium text-purple-600">VoIP</span>
+                          <span className="font-bold">{formatCurrency(arpuReport.serviceARPU.voip.arpu)}</span>
+                        </div>
+                        <div className="flex justify-between items-center py-1">
+                          <span className="text-sm font-medium text-amber-600">TV</span>
+                          <span className="font-bold">{formatCurrency(arpuReport.serviceARPU.tv.arpu)}</span>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {arpuReport.customerSegment && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Users className="h-5 w-5 text-green-500" />
+                        Customer Segments
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="h-[280px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie
+                              data={[
+                                { name: "Residential", value: arpuReport.customerSegment.residential.subs },
+                                { name: "Prepaid", value: arpuReport.customerSegment.prepaid.subs },
+                                { name: "Corporate", value: arpuReport.customerSegment.corporate.subs }
+                              ]}
+                              cx="50%"
+                              cy="50%"
+                              innerRadius={50}
+                              outerRadius={90}
+                              fill="#8884d8"
+                              dataKey="value"
+                              label={({ name, percent }) => `${name} ${(percent * 100).toFixed(1)}%`}
+                            >
+                              <Cell fill="#10b981" />
+                              <Cell fill="#f59e0b" />
+                              <Cell fill="#6366f1" />
+                            </Pie>
+                            <Tooltip formatter={(value: number) => formatNumber(value)} />
+                          </PieChart>
+                        </ResponsiveContainer>
+                      </div>
+                      <div className="mt-4 space-y-2">
+                        <div className="flex justify-between items-center py-1 border-b">
+                          <span className="text-sm font-medium flex items-center gap-2">
+                            <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
+                            Residential
+                          </span>
+                          <span className="font-bold">{formatNumber(arpuReport.customerSegment.residential.subs)}</span>
+                        </div>
+                        <div className="flex justify-between items-center py-1 border-b">
+                          <span className="text-sm font-medium flex items-center gap-2">
+                            <span className="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>
+                            Prepaid
+                          </span>
+                          <span className="font-bold">{formatNumber(arpuReport.customerSegment.prepaid.subs)}</span>
+                        </div>
+                        <div className="flex justify-between items-center py-1">
+                          <span className="text-sm font-medium flex items-center gap-2">
+                            <span className="w-3 h-3 rounded-full bg-indigo-500 inline-block"></span>
+                            Corporate
+                          </span>
+                          <span className="font-bold">{formatNumber(arpuReport.customerSegment.corporate.subs)}</span>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {arpuReport.churnByService && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <AlertTriangle className="h-5 w-5 text-red-500" />
+                        Churn by Service Type
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="h-[280px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={[
+                            { name: "Overall", churn: arpuReport.churnByService.overall },
+                            { name: "Internet", churn: arpuReport.churnByService.internet },
+                            { name: "TV", churn: arpuReport.churnByService.tv },
+                            { name: "VoIP", churn: arpuReport.churnByService.voip }
+                          ]} layout="vertical" margin={{ left: 10, right: 30 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                            <XAxis type="number" tickFormatter={(v) => `${v.toFixed(1)}%`} tick={{ fontSize: 11 }} />
+                            <YAxis type="category" dataKey="name" tick={{ fontSize: 12, fontWeight: 600 }} width={70} />
+                            <Tooltip formatter={(value: number) => `${Number(value).toFixed(2)}%`} />
+                            <Bar dataKey="churn" name="Churn Rate">
+                              <Cell fill="#ef4444" />
+                              <Cell fill="#3b82f6" />
+                              <Cell fill="#f59e0b" />
+                              <Cell fill="#8b5cf6" />
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                      <div className="mt-4 space-y-2">
+                        <div className="flex justify-between items-center py-1 border-b">
+                          <span className="text-sm font-medium text-red-600">Overall</span>
+                          <span className="font-bold">{arpuReport.churnByService.overall.toFixed(2)}%</span>
+                        </div>
+                        <div className="flex justify-between items-center py-1 border-b">
+                          <span className="text-sm font-medium text-blue-600">Internet</span>
+                          <span className="font-bold">{arpuReport.churnByService.internet.toFixed(2)}%</span>
+                        </div>
+                        <div className="flex justify-between items-center py-1 border-b">
+                          <span className="text-sm font-medium text-amber-600">TV</span>
+                          <span className="font-bold">{arpuReport.churnByService.tv.toFixed(2)}%</span>
+                        </div>
+                        <div className="flex justify-between items-center py-1">
+                          <span className="text-sm font-medium text-purple-600">VoIP</span>
+                          <span className="font-bold">{arpuReport.churnByService.voip.toFixed(2)}%</span>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+            </CarouselItem>
+
+            <CarouselItem>
+              <Card>
+                <CardHeader>
+                  <CardTitle>ARPU by Service and Entity</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between border-b pb-2">
+                        <h3 className="font-bold text-blue-600">{arpuReport.entities.accessHaiti.name}</h3>
+                        <div className="text-right">
+                          <p className="text-sm text-muted-foreground">Overall ARPU</p>
+                          <p className="font-bold text-lg">{formatCurrency(arpuReport.entities.accessHaiti.overallARPU)}</p>
+                        </div>
+                      </div>
+                      <div className="text-sm space-y-1 mb-2">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Subscribers:</span>
+                          <span className="font-medium">{formatNumber(arpuReport.entities.accessHaiti.totalSubs)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Revenue:</span>
+                          <span className="font-medium">{formatCurrency(arpuReport.entities.accessHaiti.totalRevenue)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Churn:</span>
+                          <span className={`font-medium ${arpuReport.entities.accessHaiti.churnRate > 5 ? "text-red-600" : "text-green-600"}`}>
+                            {arpuReport.entities.accessHaiti.churnRate.toFixed(2)}%
+                          </span>
+                        </div>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs">
+                          <thead>
+                            <tr className="bg-muted">
+                              <th className="text-left p-2">Service</th>
+                              <th className="text-right p-2">Subs</th>
+                              <th className="text-right p-2">Revenue</th>
+                              <th className="text-right p-2">ARPU</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {arpuReport.entities.accessHaiti.services.map((service, idx) => (
+                              <tr key={service.name} className={idx % 2 === 0 ? "" : "bg-muted/30"}>
+                                <td className="p-2 font-medium">{service.name}</td>
+                                <td className="p-2 text-right">{formatNumber(service.subs)}</td>
+                                <td className="p-2 text-right">{formatCurrency(service.revenue)}</td>
+                                <td className="p-2 text-right font-medium text-blue-600">{formatCurrency(service.arpu)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between border-b pb-2">
+                        <h3 className="font-bold text-green-600">{arpuReport.entities.hainet.name}</h3>
+                        <div className="text-right">
+                          <p className="text-sm text-muted-foreground">Overall ARPU</p>
+                          <p className="font-bold text-lg">{formatCurrency(arpuReport.entities.hainet.overallARPU)}</p>
+                        </div>
+                      </div>
+                      <div className="text-sm space-y-1 mb-2">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Subscribers:</span>
+                          <span className="font-medium">{formatNumber(arpuReport.entities.hainet.totalSubs)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Revenue:</span>
+                          <span className="font-medium">{formatCurrency(arpuReport.entities.hainet.totalRevenue)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Churn:</span>
+                          <span className={`font-medium ${arpuReport.entities.hainet.churnRate > 5 ? "text-red-600" : "text-green-600"}`}>
+                            {arpuReport.entities.hainet.churnRate.toFixed(2)}%
+                          </span>
+                        </div>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs">
+                          <thead>
+                            <tr className="bg-muted">
+                              <th className="text-left p-2">Service</th>
+                              <th className="text-right p-2">Subs</th>
+                              <th className="text-right p-2">Revenue</th>
+                              <th className="text-right p-2">ARPU</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {arpuReport.entities.hainet.services.map((service, idx) => (
+                              <tr key={service.name} className={idx % 2 === 0 ? "" : "bg-muted/30"}>
+                                <td className="p-2 font-medium">{service.name}</td>
+                                <td className="p-2 text-right">{formatNumber(service.subs)}</td>
+                                <td className="p-2 text-right">{formatCurrency(service.revenue)}</td>
+                                <td className="p-2 text-right font-medium text-green-600">{formatCurrency(service.arpu)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between border-b pb-2">
+                        <h3 className="font-bold text-purple-600">{arpuReport.entities.teleHaiti.name}</h3>
+                        <div className="text-right">
+                          <p className="text-sm text-muted-foreground">Overall ARPU</p>
+                          <p className="font-bold text-lg">{formatCurrency(arpuReport.entities.teleHaiti.overallARPU)}</p>
+                        </div>
+                      </div>
+                      <div className="text-sm space-y-1 mb-2">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Subscribers:</span>
+                          <span className="font-medium">{formatNumber(arpuReport.entities.teleHaiti.totalSubs)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Revenue:</span>
+                          <span className="font-medium">{formatCurrency(arpuReport.entities.teleHaiti.totalRevenue)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Churn:</span>
+                          <span className={`font-medium ${arpuReport.entities.teleHaiti.churnRate > 5 ? "text-red-600" : "text-green-600"}`}>
+                            {arpuReport.entities.teleHaiti.churnRate.toFixed(2)}%
+                          </span>
+                        </div>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs">
+                          <thead>
+                            <tr className="bg-muted">
+                              <th className="text-left p-2">Service</th>
+                              <th className="text-right p-2">Subs</th>
+                              <th className="text-right p-2">Revenue</th>
+                              <th className="text-right p-2">ARPU</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {arpuReport.entities.teleHaiti.services.map((service, idx) => (
+                              <tr key={service.name} className={idx % 2 === 0 ? "" : "bg-muted/30"}>
+                                <td className="p-2 font-medium">{service.name}</td>
+                                <td className="p-2 text-right">{formatNumber(service.subs)}</td>
+                                <td className="p-2 text-right">{formatCurrency(service.revenue)}</td>
+                                <td className="p-2 text-right font-medium text-purple-600">{formatCurrency(service.arpu)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </CarouselItem>
+
+            <CarouselItem>
+              <FuelSummarySection />
+            </CarouselItem>
+          </CarouselSection>
         )}
 
-        <h2 className="text-2xl font-bold mb-4 text-gray-800 flex items-center gap-2 mt-8">
-          <BarChart3 className="h-6 w-6 text-indigo-600" />
-          HTV Complete Business Analysis: 2020-2025
-        </h2>
-
+        {/* ===== HISTORICAL ANALYSIS CAROUSEL ===== */}
         {historicalLoading ? (
           <div className="space-y-6">
             <Skeleton className="h-[350px]" />
             <Skeleton className="h-[350px]" />
           </div>
         ) : historical ? (
-          <>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-              <Card className="lg:col-span-2">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-base">Total Subscriber Base Evolution (2020-2025)</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-[320px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={historical.subscriberTrends}>
-                        <defs>
-                          <linearGradient id="subGradient" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
-                            <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.05}/>
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                        <XAxis dataKey="period" tick={{ fontSize: 10 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={2} />
-                        <YAxis tickFormatter={(v) => formatNumber(v)} tick={{ fontSize: 10 }} domain={['auto', 'auto']} />
-                        <Tooltip formatter={(value: number) => [formatNumber(value), "Subscribers"]} labelFormatter={(l) => `Period: ${l}`} />
-                        {historical.peakSubscribers.count > 0 && (
-                          <ReferenceLine y={historical.peakSubscribers.count} stroke="#9ca3af" strokeDasharray="5 5" label={{ value: `Peak: ${formatNumber(historical.peakSubscribers.count)}`, position: 'top', fontSize: 11, fill: '#6b7280' }} />
-                        )}
-                        <Area type="monotone" dataKey="subscribers" stroke="#3b82f6" strokeWidth={2} fill="url(#subGradient)" name="Subscribers" />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-base">Monthly Revenue Trend</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-[320px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={historical.revenueTrends}>
-                        <defs>
-                          <linearGradient id="revGradient" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4}/>
-                            <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.05}/>
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                        <XAxis dataKey="period" tick={{ fontSize: 9 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
-                        <YAxis tickFormatter={(v) => formatChartCurrency(v)} tick={{ fontSize: 9 }} />
-                        <Tooltip formatter={(value: number) => [formatCurrency(value), "Revenue"]} labelFormatter={(l) => `Period: ${l}`} />
-                        <Area type="monotone" dataKey="revenue" stroke="#f59e0b" strokeWidth={2} fill="url(#revGradient)" name="Revenue" />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            <Card className="mb-6">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base">ARPU Evolution by Service Type (2020-2025)</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="h-[300px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={historical.arpuTrends}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                      <XAxis dataKey="period" tick={{ fontSize: 10 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
-                      <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 10 }} />
-                      <Tooltip formatter={(value: number) => [`$${Number(value).toFixed(2)}`, ""]} labelFormatter={(l) => `Period: ${l}`} />
-                      <Legend />
-                      <Line type="monotone" dataKey="overall" stroke="#3b82f6" strokeWidth={2} dot={false} name="Overall ARPU" />
-                      <Line type="monotone" dataKey="internet" stroke="#8b5cf6" strokeWidth={2} dot={false} name="Internet ARPU" />
-                      <Line type="monotone" dataKey="tv" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="TV ARPU" />
-                      <Line type="monotone" dataKey="voip" stroke="#ef4444" strokeWidth={1.5} dot={false} name="VoIP ARPU" />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="mb-6">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base">Monthly Churn Rate by Service Type (2020-2026)</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="h-[300px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={historical.churnTrends}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                      <XAxis dataKey="period" tick={{ fontSize: 10 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
-                      <YAxis tickFormatter={(v) => `${v}%`} tick={{ fontSize: 10 }} domain={[0, 'auto']} />
-                      <Tooltip formatter={(value: number) => [`${Number(value).toFixed(2)}%`, ""]} labelFormatter={(l) => `Period: ${l}`} />
-                      <Legend />
-                      <Line type="monotone" dataKey="churnRate" stroke="#3b82f6" strokeWidth={2} dot={false} name="Overall Churn" />
-                      <Line type="monotone" dataKey="internet" stroke="#8b5cf6" strokeWidth={2} dot={false} name="Internet Churn" />
-                      <Line type="monotone" dataKey="tv" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="TV Churn" />
-                      <Line type="monotone" dataKey="voip" stroke="#ef4444" strokeWidth={1.5} dot={false} name="VoIP Churn" />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-              </CardContent>
-            </Card>
-
-            {historical.revenueByService?.length > 0 && (
-              <Card className="mb-6">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-base">Revenue by Service Type (2020-2026)</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-[300px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={historical.revenueByService}>
-                        <defs>
-                          <linearGradient id="internetRevGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.4}/>
-                            <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.05}/>
-                          </linearGradient>
-                          <linearGradient id="tvRevGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4}/>
-                            <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.05}/>
-                          </linearGradient>
-                          <linearGradient id="voipRevGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#ef4444" stopOpacity={0.4}/>
-                            <stop offset="95%" stopColor="#ef4444" stopOpacity={0.05}/>
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                        <XAxis dataKey="period" tick={{ fontSize: 10 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
-                        <YAxis tickFormatter={(v) => formatChartCurrency(v)} tick={{ fontSize: 10 }} />
-                        <Tooltip formatter={(value: number) => [formatCurrency(value), ""]} labelFormatter={(l) => `Period: ${l}`} />
-                        <Legend />
-                        <Area type="monotone" dataKey="internet" stroke="#8b5cf6" strokeWidth={2} fill="url(#internetRevGrad)" name="Internet" stackId="1" />
-                        <Area type="monotone" dataKey="tv" stroke="#f59e0b" strokeWidth={1.5} fill="url(#tvRevGrad)" name="TV" stackId="1" />
-                        <Area type="monotone" dataKey="voip" stroke="#ef4444" strokeWidth={1.5} fill="url(#voipRevGrad)" name="VoIP" stackId="1" />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {historical.subscribersByService?.length > 0 && (
-              <Card className="mb-6">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-base">Subscriber Base by Service Type (2020-2026)</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-[300px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={historical.subscribersByService}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                        <XAxis dataKey="period" tick={{ fontSize: 10 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
-                        <YAxis tickFormatter={(v) => formatNumber(v)} tick={{ fontSize: 10 }} />
-                        <Tooltip formatter={(value: number) => [formatNumber(value), ""]} labelFormatter={(l) => `Period: ${l}`} />
-                        <Legend />
-                        <Line type="monotone" dataKey="internet" stroke="#8b5cf6" strokeWidth={2} dot={false} name="Internet" />
-                        <Line type="monotone" dataKey="tv" stroke="#f59e0b" strokeWidth={2} dot={false} name="TV" />
-                        <Line type="monotone" dataKey="voip" stroke="#ef4444" strokeWidth={1.5} dot={false} name="VoIP" />
-                        <Line type="monotone" dataKey="prepaid" stroke="#10b981" strokeWidth={1.5} dot={false} name="Prepaid" />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {historical.annualSubsByService?.length > 0 && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-                <Card>
+          <CarouselSection
+            title="Historical Analysis (2020-2026)"
+            icon={<BarChart3 className="h-5 w-5 text-indigo-600" />}
+            slideLabels={["Subscriber & Revenue Trends", "ARPU & Churn Evolution", "Revenue & Subs by Service", "Annual by Service", "Revenue & Subs by Entity", "Churn & ARPU by Entity", "Annual Comparison", "Quarterly Heatmap"]}
+          >
+            <CarouselItem>
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <Card className="lg:col-span-2">
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-base">Annual Subscribers by Service (Avg)</CardTitle>
+                    <CardTitle className="text-base">Total Subscriber Base Evolution (2020-2025)</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <div className="h-[320px]">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={historical.annualSubsByService}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                          <XAxis dataKey="year" tick={{ fontSize: 11 }} />
-                          <YAxis tickFormatter={(v) => formatNumber(v)} tick={{ fontSize: 10 }} />
-                          <Tooltip formatter={(value: number) => [formatNumber(value), ""]} />
-                          <Legend />
-                          <Bar dataKey="internet" name="Internet" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
-                          <Bar dataKey="tv" name="TV" fill="#f59e0b" radius={[4, 4, 0, 0]} />
-                          <Bar dataKey="voip" name="VoIP" fill="#ef4444" radius={[4, 4, 0, 0]} />
-                          <Bar dataKey="prepaid" name="Prepaid" fill="#10b981" radius={[4, 4, 0, 0]} />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-base">Annual Revenue by Service</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="h-[320px]">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={historical.annualRevenueByService}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                          <XAxis dataKey="year" tick={{ fontSize: 11 }} />
-                          <YAxis tickFormatter={(v) => formatChartCurrency(v)} tick={{ fontSize: 10 }} />
-                          <Tooltip formatter={(value: number) => [formatCurrency(value), ""]} />
-                          <Legend />
-                          <Bar dataKey="internet" name="Internet" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
-                          <Bar dataKey="tv" name="TV" fill="#f59e0b" radius={[4, 4, 0, 0]} />
-                          <Bar dataKey="voip" name="VoIP" fill="#ef4444" radius={[4, 4, 0, 0]} />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            )}
-
-            {historical.entityRevenue?.length > 0 && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-base">Revenue by Entity (2020-2026)</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="h-[300px]">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={historical.entityRevenue}>
+                        <AreaChart data={historical.subscriberTrends}>
                           <defs>
-                            <linearGradient id="ahRevGrad" x1="0" y1="0" x2="0" y2="1">
+                            <linearGradient id="subGradient" x1="0" y1="0" x2="0" y2="1">
                               <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
                               <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.05}/>
                             </linearGradient>
-                            <linearGradient id="hnRevGrad" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
-                              <stop offset="95%" stopColor="#10b981" stopOpacity={0.05}/>
-                            </linearGradient>
-                            <linearGradient id="thRevGrad" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3}/>
-                              <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.05}/>
-                            </linearGradient>
                           </defs>
                           <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                          <XAxis dataKey="period" tick={{ fontSize: 9 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
-                          <YAxis tickFormatter={(v) => formatChartCurrency(v)} tick={{ fontSize: 9 }} />
-                          <Tooltip formatter={(value: number) => [formatCurrency(value), ""]} labelFormatter={(l) => `Period: ${l}`} />
-                          <Legend />
-                          <Area type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} fill="url(#ahRevGrad)" name="Access Haiti" stackId="1" />
-                          <Area type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} fill="url(#hnRevGrad)" name="Hainet" stackId="1" />
-                          <Area type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} fill="url(#thRevGrad)" name="Tele Haiti" stackId="1" />
+                          <XAxis dataKey="period" tick={{ fontSize: 10 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={2} />
+                          <YAxis tickFormatter={(v) => formatNumber(v)} tick={{ fontSize: 10 }} domain={['auto', 'auto']} />
+                          <Tooltip formatter={(value: number) => [formatNumber(value), "Subscribers"]} labelFormatter={(l) => `Period: ${l}`} />
+                          {historical.peakSubscribers.count > 0 && (
+                            <ReferenceLine y={historical.peakSubscribers.count} stroke="#9ca3af" strokeDasharray="5 5" label={{ value: `Peak: ${formatNumber(historical.peakSubscribers.count)}`, position: 'top', fontSize: 11, fill: '#6b7280' }} />
+                          )}
+                          <Area type="monotone" dataKey="subscribers" stroke="#3b82f6" strokeWidth={2} fill="url(#subGradient)" name="Subscribers" />
                         </AreaChart>
                       </ResponsiveContainer>
                     </div>
@@ -1404,173 +1263,414 @@ export default function CEODashboard() {
 
                 <Card>
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-base">Subscribers by Entity (2020-2026)</CardTitle>
+                    <CardTitle className="text-base">Monthly Revenue Trend</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="h-[300px]">
+                    <div className="h-[320px]">
                       <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={historical.entitySubscribers}>
+                        <AreaChart data={historical.revenueTrends}>
+                          <defs>
+                            <linearGradient id="revGradient" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4}/>
+                              <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.05}/>
+                            </linearGradient>
+                          </defs>
                           <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                           <XAxis dataKey="period" tick={{ fontSize: 9 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
-                          <YAxis tickFormatter={(v) => formatNumber(v)} tick={{ fontSize: 9 }} />
-                          <Tooltip formatter={(value: number) => [formatNumber(value), ""]} labelFormatter={(l) => `Period: ${l}`} />
-                          <Legend />
-                          <Line type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} dot={false} name="Access Haiti" />
-                          <Line type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} dot={false} name="Hainet" />
-                          <Line type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="Tele Haiti" />
-                        </LineChart>
+                          <YAxis tickFormatter={(v) => formatChartCurrency(v)} tick={{ fontSize: 9 }} />
+                          <Tooltip formatter={(value: number) => [formatCurrency(value), "Revenue"]} labelFormatter={(l) => `Period: ${l}`} />
+                          <Area type="monotone" dataKey="revenue" stroke="#f59e0b" strokeWidth={2} fill="url(#revGradient)" name="Revenue" />
+                        </AreaChart>
                       </ResponsiveContainer>
                     </div>
                   </CardContent>
                 </Card>
               </div>
-            )}
+            </CarouselItem>
 
-            {historical.entityChurn?.length > 0 && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            <CarouselItem>
+              <div className="space-y-6">
                 <Card>
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-base">Churn Rate by Entity (2020-2026)</CardTitle>
+                    <CardTitle className="text-base">ARPU Evolution by Service Type (2020-2025)</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <div className="h-[300px]">
                       <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={historical.entityChurn}>
+                        <LineChart data={historical.arpuTrends}>
                           <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                          <XAxis dataKey="period" tick={{ fontSize: 9 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
-                          <YAxis tickFormatter={(v) => `${v}%`} tick={{ fontSize: 9 }} domain={[0, 'auto']} />
-                          <Tooltip formatter={(value: number) => [`${Number(value).toFixed(2)}%`, ""]} labelFormatter={(l) => `Period: ${l}`} />
-                          <Legend />
-                          <Line type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} dot={false} name="Access Haiti" />
-                          <Line type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} dot={false} name="Hainet" />
-                          <Line type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="Tele Haiti" />
-                        </LineChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-base">ARPU by Entity (2020-2026)</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="h-[300px]">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={historical.entityARPU}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                          <XAxis dataKey="period" tick={{ fontSize: 9 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
-                          <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 9 }} />
+                          <XAxis dataKey="period" tick={{ fontSize: 10 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
+                          <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 10 }} />
                           <Tooltip formatter={(value: number) => [`$${Number(value).toFixed(2)}`, ""]} labelFormatter={(l) => `Period: ${l}`} />
                           <Legend />
-                          <Line type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} dot={false} name="Access Haiti" />
-                          <Line type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} dot={false} name="Hainet" />
-                          <Line type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="Tele Haiti" />
+                          <Line type="monotone" dataKey="overall" stroke="#3b82f6" strokeWidth={2} dot={false} name="Overall ARPU" />
+                          <Line type="monotone" dataKey="internet" stroke="#8b5cf6" strokeWidth={2} dot={false} name="Internet ARPU" />
+                          <Line type="monotone" dataKey="tv" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="TV ARPU" />
+                          <Line type="monotone" dataKey="voip" stroke="#ef4444" strokeWidth={1.5} dot={false} name="VoIP ARPU" />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base">Monthly Churn Rate by Service Type (2020-2026)</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="h-[300px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={historical.churnTrends}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                          <XAxis dataKey="period" tick={{ fontSize: 10 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
+                          <YAxis tickFormatter={(v) => `${v}%`} tick={{ fontSize: 10 }} domain={[0, 'auto']} />
+                          <Tooltip formatter={(value: number) => [`${Number(value).toFixed(2)}%`, ""]} labelFormatter={(l) => `Period: ${l}`} />
+                          <Legend />
+                          <Line type="monotone" dataKey="churnRate" stroke="#3b82f6" strokeWidth={2} dot={false} name="Overall Churn" />
+                          <Line type="monotone" dataKey="internet" stroke="#8b5cf6" strokeWidth={2} dot={false} name="Internet Churn" />
+                          <Line type="monotone" dataKey="tv" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="TV Churn" />
+                          <Line type="monotone" dataKey="voip" stroke="#ef4444" strokeWidth={1.5} dot={false} name="VoIP Churn" />
                         </LineChart>
                       </ResponsiveContainer>
                     </div>
                   </CardContent>
                 </Card>
               </div>
-            )}
+            </CarouselItem>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-base">Annual Revenue Comparison</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-[280px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={historical.annualRevenue}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                        <XAxis dataKey="year" tick={{ fontSize: 11 }} />
-                        <YAxis tickFormatter={(v) => formatChartCurrency(v)} tick={{ fontSize: 10 }} />
-                        <Tooltip formatter={(value: number) => [formatCurrency(value), "Revenue"]} />
-                        <Bar dataKey="revenue" name="Revenue" fill="#3b82f6" radius={[4, 4, 0, 0]} label={{ position: 'top', fontSize: 10, formatter: (v: number) => formatChartCurrency(v) }}>
-                          {historical.annualRevenue.map((entry, index) => {
-                            const colors = ['#3b82f6', '#3b82f6', '#10b981', '#f59e0b', '#f97316', '#ef4444'];
-                            return <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />;
-                          })}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </CardContent>
-              </Card>
+            <CarouselItem>
+              <div className="space-y-6">
+                {historical.revenueByService?.length > 0 && (
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-base">Revenue by Service Type (2020-2026)</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="h-[300px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <AreaChart data={historical.revenueByService}>
+                            <defs>
+                              <linearGradient id="internetRevGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.4}/>
+                                <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.05}/>
+                              </linearGradient>
+                              <linearGradient id="tvRevGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4}/>
+                                <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.05}/>
+                              </linearGradient>
+                              <linearGradient id="voipRevGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="#ef4444" stopOpacity={0.4}/>
+                                <stop offset="95%" stopColor="#ef4444" stopOpacity={0.05}/>
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                            <XAxis dataKey="period" tick={{ fontSize: 10 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
+                            <YAxis tickFormatter={(v) => formatChartCurrency(v)} tick={{ fontSize: 10 }} />
+                            <Tooltip formatter={(value: number) => [formatCurrency(value), ""]} labelFormatter={(l) => `Period: ${l}`} />
+                            <Legend />
+                            <Area type="monotone" dataKey="internet" stroke="#8b5cf6" strokeWidth={2} fill="url(#internetRevGrad)" name="Internet" stackId="1" />
+                            <Area type="monotone" dataKey="tv" stroke="#f59e0b" strokeWidth={1.5} fill="url(#tvRevGrad)" name="TV" stackId="1" />
+                            <Area type="monotone" dataKey="voip" stroke="#ef4444" strokeWidth={1.5} fill="url(#voipRevGrad)" name="VoIP" stackId="1" />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
 
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-base">Annual Net Subscriber Change</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-[280px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={historical.annualSubsChange}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                        <XAxis dataKey="year" tick={{ fontSize: 11 }} />
-                        <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => v >= 0 ? `+${formatNumber(v)}` : formatNumber(v)} />
-                        <Tooltip formatter={(value: number) => [value >= 0 ? `+${formatNumber(value)}` : formatNumber(value), "Net Change"]} />
-                        <ReferenceLine y={0} stroke="#9ca3af" />
-                        <Bar dataKey="netChange" name="Net Change" radius={[4, 4, 0, 0]} label={{ position: 'top', fontSize: 10, formatter: (v: number) => v >= 0 ? `+${formatNumber(v)}` : formatNumber(v) }}>
-                          {historical.annualSubsChange.map((entry) => (
-                            <Cell key={`cell-${entry.year}`} fill={entry.netChange >= 0 ? '#22c55e' : '#ef4444'} />
-                          ))}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+                {historical.subscribersByService?.length > 0 && (
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-base">Subscriber Base by Service Type (2020-2026)</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="h-[300px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart data={historical.subscribersByService}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                            <XAxis dataKey="period" tick={{ fontSize: 10 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
+                            <YAxis tickFormatter={(v) => formatNumber(v)} tick={{ fontSize: 10 }} />
+                            <Tooltip formatter={(value: number) => [formatNumber(value), ""]} labelFormatter={(l) => `Period: ${l}`} />
+                            <Legend />
+                            <Line type="monotone" dataKey="internet" stroke="#8b5cf6" strokeWidth={2} dot={false} name="Internet" />
+                            <Line type="monotone" dataKey="tv" stroke="#f59e0b" strokeWidth={2} dot={false} name="TV" />
+                            <Line type="monotone" dataKey="voip" stroke="#ef4444" strokeWidth={1.5} dot={false} name="VoIP" />
+                            <Line type="monotone" dataKey="prepaid" stroke="#10b981" strokeWidth={1.5} dot={false} name="Prepaid" />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+            </CarouselItem>
 
-            <Card className="mb-6">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base">Quarterly Revenue Performance Heatmap ($K)</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr>
-                        <th className="text-left p-3 font-bold text-gray-700 w-20">Year</th>
-                        <th className="text-center p-3 font-bold text-gray-700">Q1</th>
-                        <th className="text-center p-3 font-bold text-gray-700">Q2</th>
-                        <th className="text-center p-3 font-bold text-gray-700">Q3</th>
-                        <th className="text-center p-3 font-bold text-gray-700">Q4</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {historical.quarterlyHeatmap.map((row) => {
-                        const allValues = historical.quarterlyHeatmap.flatMap(r => [r.Q1, r.Q2, r.Q3, r.Q4]).filter(v => v > 0);
-                        const minVal = Math.min(...allValues);
-                        const maxVal = Math.max(...allValues);
-                        const getHeatColor = (val: number) => {
-                          if (val === 0) return 'bg-gray-100';
-                          const ratio = (val - minVal) / (maxVal - minVal || 1);
-                          if (ratio > 0.8) return 'bg-green-500 text-white';
-                          if (ratio > 0.6) return 'bg-green-400 text-white';
-                          if (ratio > 0.4) return 'bg-yellow-300 text-gray-900';
-                          if (ratio > 0.2) return 'bg-orange-300 text-gray-900';
-                          return 'bg-red-400 text-white';
-                        };
-                        return (
-                          <tr key={row.year}>
-                            <td className="p-3 font-bold text-gray-800">{row.year}</td>
-                            {(['Q1', 'Q2', 'Q3', 'Q4'] as const).map((q) => (
-                              <td key={q} className={`p-3 text-center font-medium ${getHeatColor(row[q])}`}>
-                                {row[q] > 0 ? `$${(row[q] / 1000).toFixed(0)}K` : '-'}
-                              </td>
-                            ))}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+            <CarouselItem>
+              {historical.annualSubsByService?.length > 0 && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-base">Annual Subscribers by Service (Avg)</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="h-[320px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={historical.annualSubsByService}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                            <XAxis dataKey="year" tick={{ fontSize: 11 }} />
+                            <YAxis tickFormatter={(v) => formatNumber(v)} tick={{ fontSize: 10 }} />
+                            <Tooltip formatter={(value: number) => [formatNumber(value), ""]} />
+                            <Legend />
+                            <Bar dataKey="internet" name="Internet" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="tv" name="TV" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="voip" name="VoIP" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="prepaid" name="Prepaid" fill="#10b981" radius={[4, 4, 0, 0]} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-base">Annual Revenue by Service</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="h-[320px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={historical.annualRevenueByService}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                            <XAxis dataKey="year" tick={{ fontSize: 11 }} />
+                            <YAxis tickFormatter={(v) => formatChartCurrency(v)} tick={{ fontSize: 10 }} />
+                            <Tooltip formatter={(value: number) => [formatCurrency(value), ""]} />
+                            <Legend />
+                            <Bar dataKey="internet" name="Internet" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="tv" name="TV" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="voip" name="VoIP" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </CardContent>
+                  </Card>
                 </div>
-              </CardContent>
-            </Card>
-          </>
+              )}
+            </CarouselItem>
+
+            <CarouselItem>
+              {historical.entityRevenue?.length > 0 && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-base">Revenue by Entity (2020-2026)</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="h-[300px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <AreaChart data={historical.entityRevenue}>
+                            <defs>
+                              <linearGradient id="ahRevGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
+                                <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.05}/>
+                              </linearGradient>
+                              <linearGradient id="hnRevGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
+                                <stop offset="95%" stopColor="#10b981" stopOpacity={0.05}/>
+                              </linearGradient>
+                              <linearGradient id="thRevGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3}/>
+                                <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.05}/>
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                            <XAxis dataKey="period" tick={{ fontSize: 9 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
+                            <YAxis tickFormatter={(v) => formatChartCurrency(v)} tick={{ fontSize: 9 }} />
+                            <Tooltip formatter={(value: number) => [formatCurrency(value), ""]} labelFormatter={(l) => `Period: ${l}`} />
+                            <Legend />
+                            <Area type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} fill="url(#ahRevGrad)" name="Access Haiti" stackId="1" />
+                            <Area type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} fill="url(#hnRevGrad)" name="Hainet" stackId="1" />
+                            <Area type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} fill="url(#thRevGrad)" name="Tele Haiti" stackId="1" />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-base">Subscribers by Entity (2020-2026)</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="h-[300px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart data={historical.entitySubscribers}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                            <XAxis dataKey="period" tick={{ fontSize: 9 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
+                            <YAxis tickFormatter={(v) => formatNumber(v)} tick={{ fontSize: 9 }} />
+                            <Tooltip formatter={(value: number) => [formatNumber(value), ""]} labelFormatter={(l) => `Period: ${l}`} />
+                            <Legend />
+                            <Line type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} dot={false} name="Access Haiti" />
+                            <Line type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} dot={false} name="Hainet" />
+                            <Line type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="Tele Haiti" />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              )}
+            </CarouselItem>
+
+            <CarouselItem>
+              {historical.entityChurn?.length > 0 && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-base">Churn Rate by Entity (2020-2026)</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="h-[300px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart data={historical.entityChurn}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                            <XAxis dataKey="period" tick={{ fontSize: 9 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
+                            <YAxis tickFormatter={(v) => `${v}%`} tick={{ fontSize: 9 }} domain={[0, 'auto']} />
+                            <Tooltip formatter={(value: number) => [`${Number(value).toFixed(2)}%`, ""]} labelFormatter={(l) => `Period: ${l}`} />
+                            <Legend />
+                            <Line type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} dot={false} name="Access Haiti" />
+                            <Line type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} dot={false} name="Hainet" />
+                            <Line type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="Tele Haiti" />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-base">ARPU by Entity (2020-2026)</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="h-[300px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart data={historical.entityARPU}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                            <XAxis dataKey="period" tick={{ fontSize: 9 }} tickFormatter={(v) => { const [y, m] = v.split('-'); return m === '01' ? y : ''; }} interval={5} />
+                            <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 9 }} />
+                            <Tooltip formatter={(value: number) => [`$${Number(value).toFixed(2)}`, ""]} labelFormatter={(l) => `Period: ${l}`} />
+                            <Legend />
+                            <Line type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} dot={false} name="Access Haiti" />
+                            <Line type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} dot={false} name="Hainet" />
+                            <Line type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="Tele Haiti" />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              )}
+            </CarouselItem>
+
+            <CarouselItem>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base">Annual Revenue Comparison</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="h-[280px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={historical.annualRevenue}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                          <XAxis dataKey="year" tick={{ fontSize: 11 }} />
+                          <YAxis tickFormatter={(v) => formatChartCurrency(v)} tick={{ fontSize: 10 }} />
+                          <Tooltip formatter={(value: number) => [formatCurrency(value), "Revenue"]} />
+                          <Bar dataKey="revenue" name="Revenue" fill="#3b82f6" radius={[4, 4, 0, 0]} label={{ position: 'top', fontSize: 10, formatter: (v: number) => formatChartCurrency(v) }}>
+                            {historical.annualRevenue.map((entry, index) => {
+                              const colors = ['#3b82f6', '#3b82f6', '#10b981', '#f59e0b', '#f97316', '#ef4444'];
+                              return <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />;
+                            })}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base">Annual Net Subscriber Change</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="h-[280px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={historical.annualSubsChange}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                          <XAxis dataKey="year" tick={{ fontSize: 11 }} />
+                          <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => v >= 0 ? `+${formatNumber(v)}` : formatNumber(v)} />
+                          <Tooltip formatter={(value: number) => [value >= 0 ? `+${formatNumber(value)}` : formatNumber(value), "Net Change"]} />
+                          <ReferenceLine y={0} stroke="#9ca3af" />
+                          <Bar dataKey="netChange" name="Net Change" radius={[4, 4, 0, 0]} label={{ position: 'top', fontSize: 10, formatter: (v: number) => v >= 0 ? `+${formatNumber(v)}` : formatNumber(v) }}>
+                            {historical.annualSubsChange.map((entry) => (
+                              <Cell key={`cell-${entry.year}`} fill={entry.netChange >= 0 ? '#22c55e' : '#ef4444'} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            </CarouselItem>
+
+            <CarouselItem>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Quarterly Revenue Performance Heatmap ($K)</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr>
+                          <th className="text-left p-3 font-bold text-gray-700 w-20">Year</th>
+                          <th className="text-center p-3 font-bold text-gray-700">Q1</th>
+                          <th className="text-center p-3 font-bold text-gray-700">Q2</th>
+                          <th className="text-center p-3 font-bold text-gray-700">Q3</th>
+                          <th className="text-center p-3 font-bold text-gray-700">Q4</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {historical.quarterlyHeatmap.map((row) => {
+                          const allValues = historical.quarterlyHeatmap.flatMap(r => [r.Q1, r.Q2, r.Q3, r.Q4]).filter(v => v > 0);
+                          const minVal = Math.min(...allValues);
+                          const maxVal = Math.max(...allValues);
+                          const getHeatColor = (val: number) => {
+                            if (val === 0) return 'bg-gray-100';
+                            const ratio = (val - minVal) / (maxVal - minVal || 1);
+                            if (ratio > 0.8) return 'bg-green-500 text-white';
+                            if (ratio > 0.6) return 'bg-green-400 text-white';
+                            if (ratio > 0.4) return 'bg-yellow-300 text-gray-900';
+                            if (ratio > 0.2) return 'bg-orange-300 text-gray-900';
+                            return 'bg-red-400 text-white';
+                          };
+                          return (
+                            <tr key={row.year}>
+                              <td className="p-3 font-bold text-gray-800">{row.year}</td>
+                              {(['Q1', 'Q2', 'Q3', 'Q4'] as const).map((q) => (
+                                <td key={q} className={`p-3 text-center font-medium ${getHeatColor(row[q])}`}>
+                                  {row[q] > 0 ? `$${(row[q] / 1000).toFixed(0)}K` : '-'}
+                                </td>
+                              ))}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+            </CarouselItem>
+          </CarouselSection>
         ) : (
           <Card className="bg-amber-50 border-amber-200">
             <CardContent className="p-6">
