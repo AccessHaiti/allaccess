@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { 
   DollarSign, Users, Activity, AlertTriangle, TrendingUp, TrendingDown, 
-  BarChart3, Building, RefreshCw, MessageSquare, Target, FileSpreadsheet, WifiOff, Download, LogOut, Fuel, Filter, Calendar, ChevronLeft, ChevronRight
+  BarChart3, Building, RefreshCw, MessageSquare, Target, FileSpreadsheet, WifiOff, Download, LogOut, Fuel, Filter, Calendar, ChevronLeft, ChevronRight, Wrench
 } from "lucide-react";
 import { useBigQueryAuth } from "@/hooks/useBigQueryAuth";
 import { useAuth } from "@/components/bigquery-protected";
@@ -2003,6 +2003,13 @@ function Header({ onEntityChange, onRefresh, onExport }: { onEntityChange: (enti
               <Button variant="ghost" size="sm" className="bg-gradient-to-r from-orange-400 to-orange-500 text-white hover:from-orange-500 hover:to-orange-600">
                 <WifiOff className="w-4 h-4 mr-1" />
                 Network
+              </Button>
+            </Link>
+
+            <Link href="/field-ops">
+              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent">
+                <Wrench className="w-4 h-4 mr-1" />
+                <span className="hidden sm:inline">Field Ops</span>
               </Button>
             </Link>
 

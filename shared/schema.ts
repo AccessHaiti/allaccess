@@ -61,6 +61,7 @@ export const AVAILABLE_PAGES = [
   { id: "retails", label: "Retails" },
   { id: "billing", label: "Billing" },
   { id: "query-center", label: "Query Center" },
+  { id: "field-ops", label: "Field Operations" },
   { id: "fuel-consumption", label: "Fuel Consumption" },
   { id: "bigquery", label: "BigQuery Explorer" },
   { id: "admin", label: "User Management" },

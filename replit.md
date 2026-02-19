@@ -110,6 +110,14 @@ All BigQuery queries use three views from the `IH_HTV_JPC` dataset:
 
 ## Recent Updates
 
+### February 2026 - Field Operations Dashboard
+- New Field Operations page using vw_Morpheus_FieldOps_WorkType and vw_Morpheus_FieldOps_Territory views
+- KPI cards: Open work orders, Past due, Avg pressure score, Cannot-complete rate
+- Pressure overview table with status badges (healthy/strained/degrading), radial gauge scores, and trend deltas
+- Queue health and start delay charts by work type
+- Territory backlog breakdown with work-type filter
+- CEO Dashboard entity/period filters with visual month/year picker
+
 ### February 2026 - BigQuery Data Source Migration
 - Migrated from legacy tables to IH_HTV_JPC views (vw_Account_Info, vw_Billing_Consolidated, vw_Equipment_Service)
 - Data now current through Feb 2026 (previously 6-7 month lag from old tables)

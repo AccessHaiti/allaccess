@@ -782,6 +782,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/analytics/field-ops/summary", requireAuth, requirePage("field-ops"), async (_req: any, res) => {
+    try {
+      const summary = await bigQueryService.getFieldOpsSummary();
+      res.json(summary);
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch field ops summary" });
+    }
+  });
+
+  app.get("/api/analytics/field-ops/work-types", requireAuth, requirePage("field-ops"), async (_req: any, res) => {
+    try {
+      const workTypes = await bigQueryService.getFieldOpsWorkTypes();
+      res.json(workTypes);
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch field ops work types" });
+    }
+  });
+
+  app.get("/api/analytics/field-ops/territories", requireAuth, requirePage("field-ops"), async (_req: any, res) => {
+    try {
+      const territories = await bigQueryService.getFieldOpsTerritories();
+      res.json(territories);
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch field ops territories" });
+    }
+  });
+
   // Analytics API Routes
   
   // Get complete metrics for an entity

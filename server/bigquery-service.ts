@@ -3774,6 +3774,125 @@ export class BigQueryService {
       return [];
     }
   }
+
+  async getFieldOpsWorkTypes(): Promise<any[]> {
+    try {
+      this.initializeBigQuery();
+      const query = `
+        SELECT *
+        FROM \`${this.projectId}.IH_HTV_JPC.vw_Morpheus_FieldOps_WorkType\`
+        WHERE as_of_date = (SELECT MAX(as_of_date) FROM \`${this.projectId}.IH_HTV_JPC.vw_Morpheus_FieldOps_WorkType\`)
+        ORDER BY pressure_score DESC
+      `;
+      const [rows] = await this.bigquery!.query(query);
+      return rows.map((r: any) => ({
+        asOfDate: r.as_of_date?.value || r.as_of_date,
+        workTypeName: r.work_type_name,
+        volume30d: r.volume_30d || 0,
+        cannotComplete30d: r.cannot_complete_30d || 0,
+        cannotCompleteRate30d: r.cannot_complete_rate_30d || 0,
+        cannotCompleteRatePrev30d: r.cannot_complete_rate_prev_30d || 0,
+        cannotCompleteRateDelta: r.cannot_complete_rate_delta || 0,
+        openQueue30d: r.open_queue_30d || 0,
+        pastDueOpen30d: r.past_due_open_30d || 0,
+        pastDueShare30d: r.past_due_share_30d || 0,
+        medianStartDelayHours30d: r.median_start_delay_hours_30d || 0,
+        p90StartDelayHours30d: r.p90_start_delay_hours_30d || 0,
+        workOrderOpenQueue: r.work_order_open_queue || 0,
+        workOrderPastDue: r.work_order_past_due || 0,
+        workOrderAgeGt30d: r.work_order_age_gt_30d || 0,
+        pressureScore: r.pressure_score || 0,
+        morpheusStatus: r.morpheus_status || 'unknown',
+      }));
+    } catch (error) {
+      console.error('Failed to fetch field ops work types:', error);
+      return [];
+    }
+  }
+
+  async getFieldOpsTerritories(): Promise<any[]> {
+    try {
+      this.initializeBigQuery();
+      const query = `
+        SELECT *
+        FROM \`${this.projectId}.IH_HTV_JPC.vw_Morpheus_FieldOps_Territory\`
+        WHERE as_of_date = (SELECT MAX(as_of_date) FROM \`${this.projectId}.IH_HTV_JPC.vw_Morpheus_FieldOps_Territory\`)
+        ORDER BY past_due_work_orders DESC, open_work_orders DESC
+      `;
+      const [rows] = await this.bigquery!.query(query);
+      return rows.map((r: any) => ({
+        asOfDate: r.as_of_date?.value || r.as_of_date,
+        territoryName: r.service_territory_name,
+        workTypeName: r.work_type_name,
+        openWorkOrders: r.open_work_orders || 0,
+        pastDueWorkOrders: r.past_due_work_orders || 0,
+        agedOver30d: r.aged_over_30d || 0,
+        medianAgeDays: r.median_age_days || 0,
+        p90AgeDays: r.p90_age_days || 0,
+      }));
+    } catch (error) {
+      console.error('Failed to fetch field ops territories:', error);
+      return [];
+    }
+  }
+
+  async getFieldOpsSummary(): Promise<any> {
+    try {
+      this.initializeBigQuery();
+      const wtQuery = `
+        SELECT
+          SUM(work_order_open_queue) as total_open,
+          SUM(work_order_past_due) as total_past_due,
+          SUM(work_order_age_gt_30d) as total_aged,
+          SUM(volume_30d) as total_volume,
+          SUM(cannot_complete_30d) as total_cannot_complete,
+          AVG(pressure_score) as avg_pressure,
+          MAX(as_of_date) as data_date,
+          COUNT(*) as work_type_count,
+          COUNTIF(morpheus_status = 'degrading') as degrading_count,
+          COUNTIF(morpheus_status = 'strained') as strained_count,
+          COUNTIF(morpheus_status = 'healthy') as healthy_count
+        FROM \`${this.projectId}.IH_HTV_JPC.vw_Morpheus_FieldOps_WorkType\`
+        WHERE as_of_date = (SELECT MAX(as_of_date) FROM \`${this.projectId}.IH_HTV_JPC.vw_Morpheus_FieldOps_WorkType\`)
+      `;
+      const [wtRows] = await this.bigquery!.query(wtQuery);
+      const wt = wtRows[0] || {};
+
+      const ttQuery = `
+        SELECT
+          COUNT(DISTINCT service_territory_name) as territory_count,
+          SUM(open_work_orders) as territory_open,
+          SUM(past_due_work_orders) as territory_past_due,
+          SUM(aged_over_30d) as territory_aged
+        FROM \`${this.projectId}.IH_HTV_JPC.vw_Morpheus_FieldOps_Territory\`
+        WHERE as_of_date = (SELECT MAX(as_of_date) FROM \`${this.projectId}.IH_HTV_JPC.vw_Morpheus_FieldOps_Territory\`)
+      `;
+      const [ttRows] = await this.bigquery!.query(ttQuery);
+      const tt = ttRows[0] || {};
+
+      return {
+        dataDate: wt.data_date?.value || wt.data_date,
+        totalOpenOrders: parseInt(wt.total_open) || 0,
+        totalPastDue: parseInt(wt.total_past_due) || 0,
+        totalAged: parseInt(wt.total_aged) || 0,
+        totalVolume30d: parseInt(wt.total_volume) || 0,
+        totalCannotComplete: parseInt(wt.total_cannot_complete) || 0,
+        cannotCompleteRate: wt.total_volume > 0 ? (parseInt(wt.total_cannot_complete) / parseInt(wt.total_volume)) : 0,
+        avgPressureScore: parseFloat(wt.avg_pressure) || 0,
+        workTypeCount: parseInt(wt.work_type_count) || 0,
+        degradingCount: parseInt(wt.degrading_count) || 0,
+        strainedCount: parseInt(wt.strained_count) || 0,
+        healthyCount: parseInt(wt.healthy_count) || 0,
+        territoryCount: parseInt(tt.territory_count) || 0,
+        territoryOpenOrders: parseInt(tt.territory_open) || 0,
+        territoryPastDue: parseInt(tt.territory_past_due) || 0,
+        territoryAged: parseInt(tt.territory_aged) || 0,
+      };
+    } catch (error) {
+      console.error('Failed to fetch field ops summary:', error);
+      return {};
+    }
+  }
 }
 
 export const bigQueryService = new BigQueryService();

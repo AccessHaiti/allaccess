@@ -1,0 +1,584 @@
+import { useState, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Wrench, AlertTriangle, Clock, TrendingUp, TrendingDown, MapPin, Activity, Users,
+  BarChart3, RefreshCw, ArrowUpRight, ArrowDownRight, Minus, Download, LogOut, Target,
+  WifiOff, Fuel, MessageSquare, FileSpreadsheet, Filter
+} from "lucide-react";
+import {
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
+  Legend, PieChart, Pie, Cell, RadialBarChart, RadialBar
+} from "recharts";
+import { useAuth } from "@/components/bigquery-protected";
+import { formatNumber } from "@/lib/utils";
+import { Link, useLocation } from "wouter";
+
+interface FieldOpsSummary {
+  dataDate: string;
+  totalOpenOrders: number;
+  totalPastDue: number;
+  totalAged: number;
+  totalVolume30d: number;
+  totalCannotComplete: number;
+  cannotCompleteRate: number;
+  avgPressureScore: number;
+  workTypeCount: number;
+  degradingCount: number;
+  strainedCount: number;
+  healthyCount: number;
+  territoryCount: number;
+  territoryOpenOrders: number;
+  territoryPastDue: number;
+  territoryAged: number;
+}
+
+interface WorkType {
+  asOfDate: string;
+  workTypeName: string;
+  volume30d: number;
+  cannotComplete30d: number;
+  cannotCompleteRate30d: number;
+  cannotCompleteRatePrev30d: number;
+  cannotCompleteRateDelta: number;
+  openQueue30d: number;
+  pastDueOpen30d: number;
+  pastDueShare30d: number;
+  medianStartDelayHours30d: number;
+  p90StartDelayHours30d: number;
+  workOrderOpenQueue: number;
+  workOrderPastDue: number;
+  workOrderAgeGt30d: number;
+  pressureScore: number;
+  morpheusStatus: string;
+}
+
+interface Territory {
+  asOfDate: string;
+  territoryName: string;
+  workTypeName: string;
+  openWorkOrders: number;
+  pastDueWorkOrders: number;
+  agedOver30d: number;
+  medianAgeDays: number;
+  p90AgeDays: number;
+}
+
+const STATUS_CONFIG: Record<string, { color: string; bg: string; border: string; label: string }> = {
+  healthy: { color: "text-emerald-700", bg: "bg-emerald-50", border: "border-emerald-200", label: "Healthy" },
+  strained: { color: "text-amber-700", bg: "bg-amber-50", border: "border-amber-200", label: "Strained" },
+  degrading: { color: "text-red-700", bg: "bg-red-50", border: "border-red-200", label: "Degrading" },
+  critical: { color: "text-red-900", bg: "bg-red-100", border: "border-red-300", label: "Critical" },
+  unknown: { color: "text-gray-600", bg: "bg-gray-50", border: "border-gray-200", label: "Unknown" },
+};
+
+function StatusBadge({ status }: { status: string }) {
+  const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.unknown;
+  return (
+    <Badge variant="outline" className={`${cfg.bg} ${cfg.color} ${cfg.border} font-semibold text-xs`}>
+      {cfg.label}
+    </Badge>
+  );
+}
+
+function PressureGauge({ score, size = 60 }: { score: number; size?: number }) {
+  const color = score >= 70 ? "#ef4444" : score >= 40 ? "#f59e0b" : "#10b981";
+  const data = [{ value: score, fill: color }];
+  return (
+    <div className="relative" style={{ width: size, height: size }}>
+      <RadialBarChart
+        width={size} height={size}
+        cx={size / 2} cy={size / 2}
+        innerRadius={size * 0.3} outerRadius={size * 0.45}
+        barSize={6} data={data}
+        startAngle={180} endAngle={0}
+      >
+        <RadialBar dataKey="value" cornerRadius={3} background={{ fill: "#f3f4f6" }} />
+      </RadialBarChart>
+      <div className="absolute inset-0 flex items-center justify-center" style={{ paddingTop: size * 0.15 }}>
+        <span className="text-xs font-bold" style={{ color }}>{Math.round(score)}</span>
+      </div>
+    </div>
+  );
+}
+
+function DeltaIndicator({ delta, suffix = "%" }: { delta: number; suffix?: string }) {
+  if (Math.abs(delta) < 0.001) return <span className="text-gray-400 text-xs flex items-center gap-0.5"><Minus className="h-3 w-3" /> 0{suffix}</span>;
+  const isPositive = delta > 0;
+  return (
+    <span className={`text-xs flex items-center gap-0.5 font-medium ${isPositive ? "text-red-600" : "text-emerald-600"}`}>
+      {isPositive ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+      {isPositive ? "+" : ""}{(delta * 100).toFixed(1)}{suffix}
+    </span>
+  );
+}
+
+function NavBar({ onEntityChange }: { onEntityChange: (v: string) => void }) {
+  const { user, logout } = useAuth();
+  return (
+    <header className="glass-card border-0 border-b border-border/50 sticky top-0 z-50 mb-6">
+      <div className="max-w-[1800px] mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
+        <div className="flex items-center space-x-3">
+          <Link href="/">
+            <span className="text-lg font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent cursor-pointer">
+              HTV Analytics
+            </span>
+          </Link>
+          <span className="text-muted-foreground text-sm hidden md:inline">/ Field Operations</span>
+        </div>
+        <div className="flex items-center space-x-2 sm:space-x-4">
+          <Select defaultValue="field-ops" onValueChange={onEntityChange}>
+            <SelectTrigger className="border-border/60 bg-background/60 w-32 sm:w-40 text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ceo">CEO Dashboard</SelectItem>
+              <SelectItem value="field-ops">Field Operations</SelectItem>
+              <SelectItem value="alez">Alèz</SelectItem>
+              <SelectItem value="retails">Retails</SelectItem>
+              <SelectItem value="billing">Billing</SelectItem>
+            </SelectContent>
+          </Select>
+          <Link href="/kpi-tracker">
+            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent">
+              <Target className="w-4 h-4 mr-2" /><span className="hidden sm:inline">KPI</span>
+            </Button>
+          </Link>
+          <Link href="/network-impact">
+            <Button variant="ghost" size="sm" className="bg-gradient-to-r from-orange-400 to-orange-500 text-white hover:from-orange-500 hover:to-orange-600">
+              <WifiOff className="w-4 h-4 mr-1" />Network
+            </Button>
+          </Link>
+          <Link href="/query-center">
+            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent">
+              <MessageSquare className="w-4 h-4 mr-2" /><span className="hidden sm:inline">Query</span>
+            </Button>
+          </Link>
+          {user && (
+            <Button variant="ghost" size="sm" onClick={logout} className="text-muted-foreground hover:text-destructive">
+              <LogOut className="w-4 h-4" />
+            </Button>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+export default function FieldOpsPage() {
+  const [, setLocation] = useLocation();
+  const [selectedWorkType, setSelectedWorkType] = useState<string>("all");
+
+  const { data: summary, isLoading: summaryLoading } = useQuery<FieldOpsSummary>({
+    queryKey: ["/api/analytics/field-ops/summary"],
+  });
+
+  const { data: workTypes, isLoading: workTypesLoading } = useQuery<WorkType[]>({
+    queryKey: ["/api/analytics/field-ops/work-types"],
+  });
+
+  const { data: territories, isLoading: territoriesLoading } = useQuery<Territory[]>({
+    queryKey: ["/api/analytics/field-ops/territories"],
+  });
+
+  const handleEntityChange = (entity: string) => {
+    if (entity === "field-ops") return;
+    if (entity === "ceo") setLocation("/");
+    else setLocation(`/${entity}`);
+  };
+
+  const filteredTerritories = useMemo(() => {
+    if (!territories) return [];
+    if (selectedWorkType === "all") return territories;
+    return territories.filter(t => t.workTypeName === selectedWorkType);
+  }, [territories, selectedWorkType]);
+
+  const territoryAggregated = useMemo(() => {
+    const map = new Map<string, { name: string; open: number; pastDue: number; aged: number; medianAge: number; count: number }>();
+    filteredTerritories.forEach(t => {
+      const existing = map.get(t.territoryName);
+      if (existing) {
+        existing.open += t.openWorkOrders;
+        existing.pastDue += t.pastDueWorkOrders;
+        existing.aged += t.agedOver30d;
+        existing.medianAge = Math.max(existing.medianAge, t.medianAgeDays);
+        existing.count++;
+      } else {
+        map.set(t.territoryName, { name: t.territoryName, open: t.openWorkOrders, pastDue: t.pastDueWorkOrders, aged: t.agedOver30d, medianAge: t.medianAgeDays, count: 1 });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => b.pastDue - a.pastDue);
+  }, [filteredTerritories]);
+
+  const queueChartData = useMemo(() => {
+    if (!workTypes) return [];
+    return workTypes.map(w => ({
+      name: w.workTypeName.length > 20 ? w.workTypeName.substring(0, 18) + "…" : w.workTypeName,
+      fullName: w.workTypeName,
+      open: w.workOrderOpenQueue,
+      pastDue: w.workOrderPastDue,
+      aged: w.workOrderAgeGt30d,
+    }));
+  }, [workTypes]);
+
+  const delayChartData = useMemo(() => {
+    if (!workTypes) return [];
+    return workTypes.map(w => ({
+      name: w.workTypeName.length > 20 ? w.workTypeName.substring(0, 18) + "…" : w.workTypeName,
+      fullName: w.workTypeName,
+      median: Math.round(w.medianStartDelayHours30d),
+      p90: Math.round(w.p90StartDelayHours30d),
+    }));
+  }, [workTypes]);
+
+  const statusPieData = useMemo(() => {
+    if (!summary) return [];
+    return [
+      { name: "Healthy", value: summary.healthyCount, fill: "#10b981" },
+      { name: "Strained", value: summary.strainedCount, fill: "#f59e0b" },
+      { name: "Degrading", value: summary.degradingCount, fill: "#ef4444" },
+    ].filter(d => d.value > 0);
+  }, [summary]);
+
+  const uniqueWorkTypeNames = useMemo(() => {
+    if (!territories) return [];
+    return Array.from(new Set(territories.map(t => t.workTypeName))).sort();
+  }, [territories]);
+
+  if (summaryLoading || workTypesLoading) {
+    return (
+      <div className="min-h-screen page-gradient">
+        <NavBar onEntityChange={handleEntityChange} />
+        <div className="max-w-[1800px] mx-auto px-4 sm:px-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            {[1,2,3,4].map(i => <Skeleton key={i} className="h-[120px]" />)}
+          </div>
+          <Skeleton className="h-[400px] mb-6" />
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Skeleton className="h-[350px]" />
+            <Skeleton className="h-[350px]" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!summary) return null;
+
+  return (
+    <div className="min-h-screen page-gradient">
+      <NavBar onEntityChange={handleEntityChange} />
+      <div className="max-w-[1800px] mx-auto px-4 sm:px-6 pb-8">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-800 flex items-center gap-3">
+              <Wrench className="h-8 w-8 text-blue-600" />
+              Field Operations
+            </h1>
+            <p className="text-muted-foreground mt-1">
+              Morpheus work order analytics • Data as of {summary.dataDate || "today"} • {summary.workTypeCount} work types across {summary.territoryCount} territories
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <Card className="glass-card border-0 shadow-md">
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">Open Work Orders</p>
+                  <p className="text-3xl font-bold text-blue-700">{formatNumber(summary.totalOpenOrders)}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{formatNumber(summary.totalVolume30d)} completed (30d)</p>
+                </div>
+                <div className="h-12 w-12 bg-blue-100 rounded-xl flex items-center justify-center">
+                  <Wrench className="h-6 w-6 text-blue-600" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="glass-card border-0 shadow-md">
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">Past Due</p>
+                  <p className="text-3xl font-bold text-red-600">{formatNumber(summary.totalPastDue)}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{formatNumber(summary.totalAged)} aged &gt;30 days</p>
+                </div>
+                <div className="h-12 w-12 bg-red-100 rounded-xl flex items-center justify-center">
+                  <AlertTriangle className="h-6 w-6 text-red-500" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="glass-card border-0 shadow-md">
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">Avg Pressure Score</p>
+                  <p className="text-3xl font-bold" style={{ color: summary.avgPressureScore >= 70 ? "#ef4444" : summary.avgPressureScore >= 40 ? "#f59e0b" : "#10b981" }}>
+                    {summary.avgPressureScore.toFixed(1)}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {summary.degradingCount} degrading • {summary.strainedCount} strained
+                  </p>
+                </div>
+                <div className="h-12 w-12 bg-amber-100 rounded-xl flex items-center justify-center">
+                  <Activity className="h-6 w-6 text-amber-600" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="glass-card border-0 shadow-md">
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">Cannot Complete Rate</p>
+                  <p className="text-3xl font-bold text-orange-600">{(summary.cannotCompleteRate * 100).toFixed(1)}%</p>
+                  <p className="text-xs text-muted-foreground mt-1">{formatNumber(summary.totalCannotComplete)} of {formatNumber(summary.totalVolume30d)} orders</p>
+                </div>
+                <div className="h-12 w-12 bg-orange-100 rounded-xl flex items-center justify-center">
+                  <Clock className="h-6 w-6 text-orange-500" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
+          <div className="xl:col-span-2">
+            <Card className="glass-card border-0 shadow-md">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Activity className="h-5 w-5 text-blue-600" />
+                  Work Type Pressure Overview
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b text-left text-muted-foreground">
+                        <th className="pb-2 pr-4 font-medium">Work Type</th>
+                        <th className="pb-2 px-2 font-medium text-center">Status</th>
+                        <th className="pb-2 px-2 font-medium text-center">Pressure</th>
+                        <th className="pb-2 px-2 font-medium text-right">Volume (30d)</th>
+                        <th className="pb-2 px-2 font-medium text-right">Can't Complete</th>
+                        <th className="pb-2 px-2 font-medium text-center">Trend</th>
+                        <th className="pb-2 px-2 font-medium text-right">Open</th>
+                        <th className="pb-2 px-2 font-medium text-right">Past Due</th>
+                        <th className="pb-2 pl-2 font-medium text-right">Aged &gt;30d</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {workTypes?.map((wt, i) => (
+                        <tr key={i} className="border-b border-border/30 hover:bg-blue-50/30 transition-colors">
+                          <td className="py-3 pr-4 font-medium text-gray-800 max-w-[200px] truncate" title={wt.workTypeName}>{wt.workTypeName}</td>
+                          <td className="py-3 px-2 text-center"><StatusBadge status={wt.morpheusStatus} /></td>
+                          <td className="py-3 px-2"><PressureGauge score={wt.pressureScore} size={50} /></td>
+                          <td className="py-3 px-2 text-right font-mono">{formatNumber(wt.volume30d)}</td>
+                          <td className="py-3 px-2 text-right font-mono">{(wt.cannotCompleteRate30d * 100).toFixed(1)}%</td>
+                          <td className="py-3 px-2 text-center"><DeltaIndicator delta={wt.cannotCompleteRateDelta} /></td>
+                          <td className="py-3 px-2 text-right font-mono">{wt.workOrderOpenQueue}</td>
+                          <td className="py-3 px-2 text-right font-mono text-red-600 font-semibold">{wt.workOrderPastDue}</td>
+                          <td className="py-3 pl-2 text-right font-mono">{wt.workOrderAgeGt30d}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div>
+            <Card className="glass-card border-0 shadow-md h-full">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <BarChart3 className="h-5 w-5 text-indigo-600" />
+                  Status Distribution
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="h-[200px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie data={statusPieData} cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value" label={({ name, value }) => `${name}: ${value}`}>
+                        {statusPieData.map((entry, i) => <Cell key={i} fill={entry.fill} />)}
+                      </Pie>
+                      <Tooltip />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="mt-4 space-y-2">
+                  {statusPieData.map((d, i) => (
+                    <div key={i} className="flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-2">
+                        <div className="w-3 h-3 rounded-full" style={{ backgroundColor: d.fill }} />
+                        <span>{d.name}</span>
+                      </div>
+                      <span className="font-semibold">{d.value} work types</span>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+          <Card className="glass-card border-0 shadow-md">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Wrench className="h-5 w-5 text-blue-600" />
+                Queue Health by Work Type
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[320px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={queueChartData} layout="vertical" margin={{ left: 10 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                    <XAxis type="number" tick={{ fontSize: 10 }} />
+                    <YAxis type="category" dataKey="name" width={140} tick={{ fontSize: 9 }} />
+                    <Tooltip content={({ active, payload }) => {
+                      if (!active || !payload?.length) return null;
+                      const d = payload[0]?.payload;
+                      return (
+                        <div className="bg-white border rounded-lg shadow-lg p-3 text-sm">
+                          <p className="font-semibold mb-1">{d?.fullName}</p>
+                          {payload.map((p: any, i: number) => (
+                            <p key={i} style={{ color: p.color }}>{p.name}: {p.value}</p>
+                          ))}
+                        </div>
+                      );
+                    }} />
+                    <Legend />
+                    <Bar dataKey="open" name="Open" fill="#3b82f6" stackId="a" radius={[0, 0, 0, 0]} />
+                    <Bar dataKey="pastDue" name="Past Due" fill="#ef4444" stackId="a" />
+                    <Bar dataKey="aged" name="Aged >30d" fill="#6b7280" stackId="a" radius={[0, 4, 4, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="glass-card border-0 shadow-md">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Clock className="h-5 w-5 text-purple-600" />
+                Start Delay by Work Type (hours)
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[320px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={delayChartData} layout="vertical" margin={{ left: 10 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                    <XAxis type="number" tick={{ fontSize: 10 }} tickFormatter={(v) => `${v}h`} />
+                    <YAxis type="category" dataKey="name" width={140} tick={{ fontSize: 9 }} />
+                    <Tooltip content={({ active, payload }) => {
+                      if (!active || !payload?.length) return null;
+                      const d = payload[0]?.payload;
+                      return (
+                        <div className="bg-white border rounded-lg shadow-lg p-3 text-sm">
+                          <p className="font-semibold mb-1">{d?.fullName}</p>
+                          {payload.map((p: any, i: number) => (
+                            <p key={i} style={{ color: p.color }}>{p.name}: {p.value}h</p>
+                          ))}
+                        </div>
+                      );
+                    }} />
+                    <Legend />
+                    <Bar dataKey="median" name="Median Delay" fill="#8b5cf6" radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="p90" name="P90 Delay" fill="#c084fc" radius={[0, 4, 4, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card className="glass-card border-0 shadow-md mb-6">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <MapPin className="h-5 w-5 text-teal-600" />
+                Territory Backlog
+              </CardTitle>
+              <div className="flex items-center gap-2">
+                <Filter className="h-4 w-4 text-muted-foreground" />
+                <Select value={selectedWorkType} onValueChange={setSelectedWorkType}>
+                  <SelectTrigger className="w-[220px] h-8 text-xs bg-white border-border/60">
+                    <SelectValue placeholder="Filter by work type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Work Types</SelectItem>
+                    {uniqueWorkTypeNames.map(wt => (
+                      <SelectItem key={wt} value={wt}>{wt}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {territoriesLoading ? (
+              <Skeleton className="h-[300px]" />
+            ) : territoryAggregated.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No territory data available</p>
+            ) : (
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                <div className="h-[350px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={territoryAggregated.slice(0, 15)} layout="vertical" margin={{ left: 10 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                      <XAxis type="number" tick={{ fontSize: 10 }} />
+                      <YAxis type="category" dataKey="name" width={180} tick={{ fontSize: 8 }} />
+                      <Tooltip />
+                      <Legend />
+                      <Bar dataKey="open" name="Open" fill="#3b82f6" stackId="a" />
+                      <Bar dataKey="pastDue" name="Past Due" fill="#ef4444" stackId="a" />
+                      <Bar dataKey="aged" name="Aged >30d" fill="#6b7280" stackId="a" radius={[0, 4, 4, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b text-left text-muted-foreground">
+                        <th className="pb-2 pr-3 font-medium">Territory</th>
+                        <th className="pb-2 px-2 font-medium text-right">Open</th>
+                        <th className="pb-2 px-2 font-medium text-right">Past Due</th>
+                        <th className="pb-2 px-2 font-medium text-right">Aged &gt;30d</th>
+                        <th className="pb-2 pl-2 font-medium text-right">Max Age (days)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {territoryAggregated.map((t, i) => (
+                        <tr key={i} className="border-b border-border/30 hover:bg-teal-50/30 transition-colors">
+                          <td className="py-2 pr-3 font-medium text-gray-800 max-w-[200px] truncate" title={t.name}>{t.name}</td>
+                          <td className="py-2 px-2 text-right font-mono">{t.open}</td>
+                          <td className="py-2 px-2 text-right font-mono text-red-600 font-semibold">{t.pastDue}</td>
+                          <td className="py-2 px-2 text-right font-mono">{t.aged}</td>
+                          <td className="py-2 pl-2 text-right font-mono">{t.medianAge}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

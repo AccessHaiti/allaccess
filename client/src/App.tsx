@@ -11,6 +11,7 @@ import QueryCenter from "@/pages/query-center";
 import KPITrackerDashboard from "@/pages/kpi-tracker";
 import NetworkImpactPage from "@/pages/network-impact";
 import FuelConsumptionPage from "@/pages/fuel-consumption";
+import FieldOpsPage from "@/pages/field-ops";
 import AdminPage from "@/pages/admin";
 import ConfirmPage from "@/pages/confirm";
 import NotFound from "@/pages/not-found";
@@ -53,6 +54,8 @@ function Router() {
     canAccess("retails") ? "/retails" :
     canAccess("alez") ? "/alez" :
     canAccess("network-impact") ? "/network-impact" :
+    canAccess("field-ops") ? "/field-ops" :
+    canAccess("fuel-consumption") ? "/fuel-consumption" :
     canAccess("admin") ? "/admin" : "/";
 
   return (
@@ -90,6 +93,9 @@ function Router() {
       </Route>
       <Route path="/query-center">
         <ProtectedRoute page="query-center"><QueryCenter /></ProtectedRoute>
+      </Route>
+      <Route path="/field-ops">
+        <ProtectedRoute page="field-ops"><FieldOpsPage /></ProtectedRoute>
       </Route>
       <Route path="/fuel-consumption">
         <ProtectedRoute page="fuel-consumption"><FuelConsumptionPage /></ProtectedRoute>
