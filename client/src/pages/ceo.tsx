@@ -1,13 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { 
   DollarSign, Users, Activity, AlertTriangle, TrendingUp, TrendingDown, 
-  BarChart3, Building, RefreshCw, MessageSquare, Target, FileSpreadsheet, WifiOff, Download, LogOut, Fuel, Filter, Calendar
+  BarChart3, Building, RefreshCw, MessageSquare, Target, FileSpreadsheet, WifiOff, Download, LogOut, Fuel, Filter, Calendar, ChevronLeft, ChevronRight
 } from "lucide-react";
 import { useBigQueryAuth } from "@/hooks/useBigQueryAuth";
 import { useAuth } from "@/components/bigquery-protected";
@@ -377,6 +378,8 @@ export default function CEODashboard() {
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [selectedEntity, setSelectedEntity] = useState<string>("all");
   const [selectedPeriod, setSelectedPeriod] = useState<string>("latest");
+  const [periodPickerOpen, setPeriodPickerOpen] = useState(false);
+  const [pickerYear, setPickerYear] = useState<number>(new Date().getFullYear());
 
   const { data: summary, isLoading: summaryLoading, error: summaryError, refetch } = useQuery<CEOSummary>({
     queryKey: ["/api/analytics/ceo/summary"],
@@ -452,6 +455,34 @@ export default function CEODashboard() {
       totalAccounts: ep.totalAccounts || 0,
     };
   })();
+
+  const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  const periodsByYear = useMemo(() => {
+    const periods = arpuReport?.availablePeriods || [];
+    const grouped: Record<number, string[]> = {};
+    periods.forEach((p) => {
+      const year = parseInt(p.split("-")[0]);
+      if (!grouped[year]) grouped[year] = [];
+      grouped[year].push(p);
+    });
+    return grouped;
+  }, [arpuReport?.availablePeriods]);
+
+  const availableYears = useMemo(() => {
+    return Object.keys(periodsByYear).map(Number).sort((a, b) => b - a);
+  }, [periodsByYear]);
+
+  const selectedPeriodLabel = useMemo(() => {
+    if (selectedPeriod === "latest") return "Latest";
+    const d = new Date(selectedPeriod + "-15");
+    return d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  }, [selectedPeriod]);
+
+  const handlePeriodSelect = (period: string) => {
+    setSelectedPeriod(period);
+    setPeriodPickerOpen(false);
+  };
 
   const handleExport = () => {
     const sheets: { name: string; data: Record<string, any>[] }[] = [];
@@ -667,20 +698,105 @@ export default function CEODashboard() {
               <SelectItem value="th">Tele Haiti</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-            <SelectTrigger className="w-[170px] h-9 text-sm bg-white border-border/60">
-              <Calendar className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
-              <SelectValue placeholder="Period" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="latest">Latest Month</SelectItem>
-              {arpuReport?.availablePeriods?.slice(0, 24).map((p) => (
-                <SelectItem key={p} value={p}>
-                  {new Date(p + '-15').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Popover open={periodPickerOpen} onOpenChange={setPeriodPickerOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                className={`h-9 px-3 text-sm bg-white border-border/60 gap-1.5 font-medium ${selectedPeriod !== "latest" ? "border-blue-400 bg-blue-50 text-blue-700" : ""}`}
+              >
+                <Calendar className="h-3.5 w-3.5" />
+                {selectedPeriodLabel}
+                <ChevronRight className="h-3 w-3 opacity-50" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-[320px] p-0" align="start">
+              <div className="p-3 border-b bg-gradient-to-r from-blue-50 to-indigo-50">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-semibold text-gray-700">Select Period</h4>
+                  {selectedPeriod !== "latest" && (
+                    <Button variant="ghost" size="sm" className="h-6 text-xs text-blue-600 hover:text-blue-800 px-2" onClick={() => handlePeriodSelect("latest")}>
+                      Reset to Latest
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <div className="p-3">
+                <div className="flex items-center justify-between mb-3">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 w-7 p-0"
+                    disabled={!availableYears.includes(pickerYear + 1)}
+                    onClick={() => setPickerYear(pickerYear + 1)}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <div className="flex gap-1">
+                    {availableYears.slice(0, 4).map((y) => (
+                      <Button
+                        key={y}
+                        variant={pickerYear === y ? "default" : "ghost"}
+                        size="sm"
+                        className={`h-7 px-2.5 text-xs font-semibold ${pickerYear === y ? "bg-blue-600 text-white" : "text-gray-600"}`}
+                        onClick={() => setPickerYear(y)}
+                      >
+                        {y}
+                      </Button>
+                    ))}
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 w-7 p-0"
+                    disabled={!availableYears.includes(pickerYear - 1)}
+                    onClick={() => setPickerYear(pickerYear - 1)}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {MONTH_NAMES.map((month, idx) => {
+                    const periodKey = `${pickerYear}-${String(idx + 1).padStart(2, "0")}`;
+                    const isAvailable = periodsByYear[pickerYear]?.includes(periodKey);
+                    const isSelected = selectedPeriod === periodKey;
+                    return (
+                      <Button
+                        key={month}
+                        variant={isSelected ? "default" : "outline"}
+                        size="sm"
+                        disabled={!isAvailable}
+                        className={`h-9 text-xs font-medium transition-all ${
+                          isSelected
+                            ? "bg-blue-600 text-white shadow-md shadow-blue-200 hover:bg-blue-700"
+                            : isAvailable
+                              ? "hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700"
+                              : "opacity-30"
+                        }`}
+                        onClick={() => handlePeriodSelect(periodKey)}
+                      >
+                        {month}
+                      </Button>
+                    );
+                  })}
+                </div>
+                {availableYears.length > 4 && (
+                  <div className="mt-2 pt-2 border-t flex gap-1 flex-wrap">
+                    {availableYears.slice(4).map((y) => (
+                      <Button
+                        key={y}
+                        variant={pickerYear === y ? "default" : "ghost"}
+                        size="sm"
+                        className={`h-6 px-2 text-xs ${pickerYear === y ? "bg-blue-600 text-white" : "text-gray-500"}`}
+                        onClick={() => setPickerYear(y)}
+                      >
+                        {y}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </PopoverContent>
+          </Popover>
           {(selectedEntity !== "all" || selectedPeriod !== "latest") && (
             <Button variant="ghost" size="sm" className="h-9 text-xs text-muted-foreground hover:text-foreground" onClick={() => { setSelectedEntity("all"); setSelectedPeriod("latest"); }}>
               Clear Filters
