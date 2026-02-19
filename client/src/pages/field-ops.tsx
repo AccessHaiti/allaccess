@@ -465,8 +465,8 @@ export default function FieldOpsPage() {
                   <div>
                     <p className="text-[11px] font-semibold text-red-600 uppercase tracking-wide mb-1.5">Most Past Due Orders</p>
                     {pressureDrivers.topPastDue.map((w, i) => (
-                      <div key={i} className="flex items-center justify-between text-xs py-0.5">
-                        <span className="text-gray-600 truncate pr-2" title={w.workTypeName}>{w.workTypeName.length > 22 ? w.workTypeName.substring(0, 20) + "…" : w.workTypeName}</span>
+                      <div key={i} className="flex items-center justify-between text-xs py-0.5 gap-3">
+                        <span className="text-gray-800 font-medium truncate" title={w.workTypeName}>{w.workTypeName}</span>
                         <span className="font-bold text-red-600 shrink-0">{formatNumber(w.workOrderPastDue)}</span>
                       </div>
                     ))}
@@ -474,8 +474,8 @@ export default function FieldOpsPage() {
                   <div>
                     <p className="text-[11px] font-semibold text-purple-600 uppercase tracking-wide mb-1.5">Longest Start Delays</p>
                     {pressureDrivers.topDelay.map((w, i) => (
-                      <div key={i} className="flex items-center justify-between text-xs py-0.5">
-                        <span className="text-gray-600 truncate pr-2" title={w.workTypeName}>{w.workTypeName.length > 22 ? w.workTypeName.substring(0, 20) + "…" : w.workTypeName}</span>
+                      <div key={i} className="flex items-center justify-between text-xs py-0.5 gap-3">
+                        <span className="text-gray-800 font-medium truncate" title={w.workTypeName}>{w.workTypeName}</span>
                         <span className="font-bold text-purple-600 shrink-0">{Math.round(w.medianStartDelayHours30d)}h median</span>
                       </div>
                     ))}
@@ -483,8 +483,8 @@ export default function FieldOpsPage() {
                   <div>
                     <p className="text-[11px] font-semibold text-orange-600 uppercase tracking-wide mb-1.5">Highest Cannot-Complete Rate</p>
                     {pressureDrivers.topCannotComplete.map((w, i) => (
-                      <div key={i} className="flex items-center justify-between text-xs py-0.5">
-                        <span className="text-gray-600 truncate pr-2" title={w.workTypeName}>{w.workTypeName.length > 22 ? w.workTypeName.substring(0, 20) + "…" : w.workTypeName}</span>
+                      <div key={i} className="flex items-center justify-between text-xs py-0.5 gap-3">
+                        <span className="text-gray-800 font-medium truncate" title={w.workTypeName}>{w.workTypeName}</span>
                         <span className="font-bold text-orange-600 shrink-0">{(w.cannotCompleteRate30d * 100).toFixed(1)}%</span>
                       </div>
                     ))}
