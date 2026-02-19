@@ -373,7 +373,7 @@ export default function CEODashboard() {
                 <div>
                   <p className="text-sm font-medium text-blue-600">Total MRR</p>
                   <p className="text-2xl font-bold text-blue-800">{formatCurrency(summary.totalMRR)}</p>
-                  <p className="text-xs text-blue-600 mt-1">{summary.dataMonth ? new Date(summary.dataMonth + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Loading...'}</p>
+                  <p className="text-xs text-blue-600 mt-1">{summary.dataMonth ? new Date(summary.dataMonth + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Loading...'}</p>
                 </div>
                 <DollarSign className="h-10 w-10 text-blue-400" />
               </div>
@@ -386,7 +386,7 @@ export default function CEODashboard() {
                 <div>
                   <p className="text-sm font-medium text-purple-600">Average ARPU</p>
                   <p className="text-2xl font-bold text-purple-800">{formatCurrency(summary.averageARPU)}</p>
-                  <p className="text-xs text-purple-600 mt-1">Per active user — {summary.dataMonth ? new Date(summary.dataMonth + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Loading...'}</p>
+                  <p className="text-xs text-purple-600 mt-1">Per active user — {summary.dataMonth ? new Date(summary.dataMonth + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Loading...'}</p>
                 </div>
                 <Activity className="h-10 w-10 text-purple-400" />
               </div>
@@ -401,7 +401,7 @@ export default function CEODashboard() {
                   <p className={`text-2xl font-bold ${summary.averageChurn > 5 ? "text-red-600" : "text-orange-800"}`}>
                     {summary.averageChurn.toFixed(2)}%
                   </p>
-                  <p className="text-xs text-orange-600 mt-1">{summary.dataMonth ? new Date(summary.dataMonth + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : ''} avg across entities</p>
+                  <p className="text-xs text-orange-600 mt-1">{summary.dataMonth ? new Date(summary.dataMonth + '-15').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : ''} avg across entities</p>
                 </div>
                 <TrendingDown className="h-10 w-10 text-orange-400" />
               </div>
@@ -413,7 +413,7 @@ export default function CEODashboard() {
           <CardHeader className="pb-3">
             <CardTitle className="text-lg flex items-center gap-2">
               <Users className="h-5 w-5 text-blue-600" />
-              Subscriber Breakdown — {summary.dataMonth ? new Date(summary.dataMonth + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Current'}
+              Subscriber Breakdown — {summary.dataMonth ? new Date(summary.dataMonth + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Current'}
             </CardTitle>
           </CardHeader>
           <CardContent>
