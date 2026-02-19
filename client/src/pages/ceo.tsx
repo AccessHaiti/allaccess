@@ -461,7 +461,7 @@ export default function CEODashboard() {
           <>
             <h2 className="text-2xl font-bold mb-4 text-gray-800 flex items-center gap-2">
               <FileSpreadsheet className="h-6 w-6 text-green-600" />
-              ARPU Report - December 2025
+              ARPU Report - {arpuReport.latestMonth ? new Date(arpuReport.latestMonth + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : ''}
             </h2>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">

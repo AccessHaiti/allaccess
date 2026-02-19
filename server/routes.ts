@@ -13,6 +13,7 @@ import { db } from "./db";
 import { savedQueries } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import * as fs from "fs";
+import * as path from "path";
 import * as crypto from "crypto";
 import bcrypt from "bcryptjs";
 
@@ -931,13 +932,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // CEO Dashboard ARPU Report - from Excel file data
   app.get("/api/analytics/ceo/arpu-report", requireAuth, requirePage('ceo'), async (req, res) => {
     try {
-      const arpuDataPath = './server/arpu-report-data.json';
-      if (fs.existsSync(arpuDataPath)) {
-        const arpuData = JSON.parse(fs.readFileSync(arpuDataPath, 'utf-8'));
-        res.json(arpuData);
-      } else {
-        res.status(404).json({ error: "ARPU report data not found" });
+      const reportPath = path.join(process.cwd(), 'server', 'htv-arpu-report.json');
+      const report = JSON.parse(fs.readFileSync(reportPath, 'utf-8'));
+      const now = new Date();
+      const currentPeriod = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const completedMonths = report.filter((r: any) => r.period < currentPeriod && r.htv_total_revenue != null);
+      const latest = completedMonths.length > 0 ? completedMonths[completedMonths.length - 1] : null;
+      if (!latest) {
+        res.status(404).json({ error: "No completed month data found" });
+        return;
       }
+
+      const prepaidRevenue = latest.htv_total_revenue - latest.internet_revenue - latest.tv_revenue - latest.voip_revenue;
+
+      const arpuData = {
+        latestMonth: latest.period,
+        entities: {
+          accessHaiti: {
+            name: "Access Haiti",
+            totalSubs: latest.ah_total_subs,
+            totalRevenue: latest.ah_total_revenue,
+            churnRate: (latest.ah_total_churn || 0) * 100,
+            overallARPU: latest.ah_overall_arpu,
+            services: []
+          },
+          hainet: {
+            name: "Hainet",
+            totalSubs: latest.hn_total_subs,
+            totalRevenue: latest.hn_total_revenue,
+            churnRate: (latest.hn_total_churn || 0) * 100,
+            overallARPU: latest.hn_overall_arpu,
+            services: []
+          },
+          teleHaiti: {
+            name: "Tele Haiti",
+            totalSubs: latest.th_total_subs,
+            totalRevenue: latest.th_total_revenue,
+            churnRate: (latest.th_total_churn || 0) * 100,
+            overallARPU: latest.th_arpu,
+            services: []
+          }
+        },
+        htvTotal: {
+          totalSubs: latest.htv_total_subs,
+          totalRevenue: latest.htv_total_revenue,
+          overallARPU: latest.htv_overall_arpu
+        },
+        serviceBreakdown: {
+          contractInternet: {
+            subs: latest.internet_subs - (latest.prepaid_subs || 0),
+            revenue: latest.internet_revenue
+          },
+          prepaidInternet: {
+            subs: latest.prepaid_subs || 0,
+            revenue: prepaidRevenue > 0 ? prepaidRevenue : 0
+          },
+          voip: {
+            subs: latest.voip_subs,
+            revenue: latest.voip_revenue
+          },
+          tv: {
+            subs: latest.tv_subs,
+            revenue: latest.tv_revenue
+          }
+        }
+      };
+      res.json(arpuData);
     } catch (error) {
       console.error('Error fetching ARPU report:', error);
       res.status(500).json({ error: "Failed to fetch ARPU report data" });
