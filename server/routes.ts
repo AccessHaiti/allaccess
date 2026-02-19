@@ -1130,16 +1130,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const now = new Date();
       const currentPeriod = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
       const completedMonths = report.filter((r: any) => r.period < currentPeriod && r.htv_total_revenue != null);
-      const latest = completedMonths.length > 0 ? completedMonths[completedMonths.length - 1] : null;
+
+      const requestedPeriod = req.query.period as string | undefined;
+      let latest: any = null;
+      if (requestedPeriod) {
+        latest = completedMonths.find((r: any) => r.period === requestedPeriod) || null;
+      }
+      if (!latest) {
+        latest = completedMonths.length > 0 ? completedMonths[completedMonths.length - 1] : null;
+      }
       if (!latest) {
         res.status(404).json({ error: "No completed month data found" });
         return;
       }
 
+      const availablePeriods = completedMonths.map((r: any) => r.period).reverse();
+
       const prepaidRevenue = latest.htv_total_revenue - latest.internet_revenue - latest.tv_revenue - latest.voip_revenue;
 
       const arpuData = {
         latestMonth: latest.period,
+        availablePeriods,
         entities: {
           accessHaiti: {
             name: "Access Haiti",

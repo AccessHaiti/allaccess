@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   DollarSign, Users, Activity, AlertTriangle, TrendingUp, TrendingDown, 
-  BarChart3, Building, RefreshCw, MessageSquare, Target, FileSpreadsheet, WifiOff, Download, LogOut, Fuel
+  BarChart3, Building, RefreshCw, MessageSquare, Target, FileSpreadsheet, WifiOff, Download, LogOut, Fuel, Filter, Calendar
 } from "lucide-react";
 import { useBigQueryAuth } from "@/hooks/useBigQueryAuth";
 import { useAuth } from "@/components/bigquery-protected";
@@ -109,6 +109,7 @@ interface EntityARPU {
 
 interface ARPUReport {
   latestMonth: string;
+  availablePeriods?: string[];
   entities: {
     accessHaiti: EntityARPU;
     hainet: EntityARPU;
@@ -374,6 +375,8 @@ function FuelSummarySection() {
 export default function CEODashboard() {
   const [, setLocation] = useLocation();
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
+  const [selectedEntity, setSelectedEntity] = useState<string>("all");
+  const [selectedPeriod, setSelectedPeriod] = useState<string>("latest");
 
   const { data: summary, isLoading: summaryLoading, error: summaryError, refetch } = useQuery<CEOSummary>({
     queryKey: ["/api/analytics/ceo/summary"],
@@ -381,7 +384,13 @@ export default function CEODashboard() {
   });
 
   const { data: arpuReport } = useQuery<ARPUReport>({
-    queryKey: ["/api/analytics/ceo/arpu-report"],
+    queryKey: ["/api/analytics/ceo/arpu-report", selectedPeriod],
+    queryFn: async () => {
+      const params = selectedPeriod !== "latest" ? `?period=${selectedPeriod}` : "";
+      const res = await fetch(`/api/analytics/ceo/arpu-report${params}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch ARPU report");
+      return res.json();
+    },
   });
 
   const { data: historical, isLoading: historicalLoading } = useQuery<HistoricalData>({
@@ -398,6 +407,51 @@ export default function CEODashboard() {
     if (entity === "ceo") return;
     setLocation(`/${entity}`);
   };
+
+  const ENTITY_LABELS: Record<string, string> = {
+    all: "HTV Group",
+    ah: "Access Haiti",
+    hn: "Hainet",
+    th: "Tele Haiti",
+  };
+
+  const filteredEntityPerformance = summary?.entityPerformance?.filter((e) => {
+    if (selectedEntity === "all") return true;
+    if (selectedEntity === "ah") return e.entity === "Access Haiti";
+    if (selectedEntity === "hn") return e.entity === "Hainet";
+    if (selectedEntity === "th") return e.entity === "Tele Haiti";
+    return true;
+  }) || [];
+
+  const filteredKPIs = (() => {
+    if (!summary) return { mrr: 0, customers: 0, arpu: 0, churn: 0, freeAccounts: 0, onHoldPayingAccounts: 0, atRiskMRR: 0, cancelledAccounts: 0, totalAccounts: 0 };
+    if (selectedEntity === "all") {
+      return {
+        mrr: summary.totalMRR,
+        customers: summary.totalCustomers,
+        arpu: summary.averageARPU,
+        churn: summary.averageChurn,
+        freeAccounts: summary.activeFreeAccounts || 0,
+        onHoldPayingAccounts: summary.onHoldPayingAccounts || 0,
+        atRiskMRR: summary.atRiskMRR || 0,
+        cancelledAccounts: summary.cancelledAccounts || 0,
+        totalAccounts: summary.totalAccounts || 0,
+      };
+    }
+    const ep = filteredEntityPerformance[0];
+    if (!ep) return { mrr: 0, customers: 0, arpu: 0, churn: 0, freeAccounts: 0, onHoldPayingAccounts: 0, atRiskMRR: 0, cancelledAccounts: 0, totalAccounts: 0 };
+    return {
+      mrr: ep.mrr,
+      customers: ep.customers,
+      arpu: ep.arpu,
+      churn: ep.churn,
+      freeAccounts: ep.freeAccounts || 0,
+      onHoldPayingAccounts: 0,
+      atRiskMRR: ep.onHoldMRR || 0,
+      cancelledAccounts: ep.churnedAccounts || 0,
+      totalAccounts: ep.totalAccounts || 0,
+    };
+  })();
 
   const handleExport = () => {
     const sheets: { name: string; data: Record<string, any>[] }[] = [];
@@ -583,17 +637,55 @@ export default function CEODashboard() {
       <Header onEntityChange={handleEntityChange} onRefresh={() => refetch()} onExport={handleExport} />
       
       <main className="max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-4">
           <div>
             <h1 className="text-3xl font-bold text-gray-800">CEO Dashboard</h1>
             <p className="text-muted-foreground mt-1">
-              360° view of HTV Group performance • Last updated: {lastUpdated.toLocaleTimeString()}
+              360° view of {ENTITY_LABELS[selectedEntity]} performance • Last updated: {lastUpdated.toLocaleTimeString()}
             </p>
           </div>
           <div className="flex items-center gap-2 mt-2 md:mt-0 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
             <Users className="h-5 w-5 text-blue-600" />
             <span className="text-sm text-blue-700 font-medium">Source: Subscriber Database ({formatNumber(summary.totalAccounts || 0)} accounts)</span>
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 mb-6 bg-white/70 backdrop-blur-sm rounded-xl border border-border/50 p-3">
+          <div className="flex items-center gap-2">
+            <Filter className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm font-medium text-muted-foreground">Filters:</span>
+          </div>
+          <Select value={selectedEntity} onValueChange={setSelectedEntity}>
+            <SelectTrigger className="w-[160px] h-9 text-sm bg-white border-border/60">
+              <Building className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
+              <SelectValue placeholder="Entity" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Entities</SelectItem>
+              <SelectItem value="ah">Access Haiti</SelectItem>
+              <SelectItem value="hn">Hainet</SelectItem>
+              <SelectItem value="th">Tele Haiti</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
+            <SelectTrigger className="w-[170px] h-9 text-sm bg-white border-border/60">
+              <Calendar className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
+              <SelectValue placeholder="Period" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="latest">Latest Month</SelectItem>
+              {arpuReport?.availablePeriods?.slice(0, 24).map((p) => (
+                <SelectItem key={p} value={p}>
+                  {new Date(p + '-15').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {(selectedEntity !== "all" || selectedPeriod !== "latest") && (
+            <Button variant="ghost" size="sm" className="h-9 text-xs text-muted-foreground hover:text-foreground" onClick={() => { setSelectedEntity("all"); setSelectedPeriod("latest"); }}>
+              Clear Filters
+            </Button>
+          )}
         </div>
 
         {summary.aiInsight && (
@@ -615,8 +707,8 @@ export default function CEODashboard() {
             <CardContent className="p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-blue-600">Total MRR</p>
-                  <p className="text-2xl font-bold text-blue-800">{formatCurrency(summary.totalMRR)}</p>
+                  <p className="text-sm font-medium text-blue-600">{selectedEntity === "all" ? "Total" : ENTITY_LABELS[selectedEntity]} MRR</p>
+                  <p className="text-2xl font-bold text-blue-800">{formatCurrency(filteredKPIs.mrr)}</p>
                   <p className="text-xs text-blue-600 mt-1">{summary.dataMonth ? new Date(summary.dataMonth + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Loading...'}</p>
                 </div>
                 <DollarSign className="h-10 w-10 text-blue-400" />
@@ -628,8 +720,8 @@ export default function CEODashboard() {
             <CardContent className="p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-purple-600">Average ARPU</p>
-                  <p className="text-2xl font-bold text-purple-800">{formatCurrency(summary.averageARPU)}</p>
+                  <p className="text-sm font-medium text-purple-600">{selectedEntity === "all" ? "Average" : ENTITY_LABELS[selectedEntity]} ARPU</p>
+                  <p className="text-2xl font-bold text-purple-800">{formatCurrency(filteredKPIs.arpu)}</p>
                   <p className="text-xs text-purple-600 mt-1">Per active user — {summary.dataMonth ? new Date(summary.dataMonth + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Loading...'}</p>
                 </div>
                 <Activity className="h-10 w-10 text-purple-400" />
@@ -641,11 +733,11 @@ export default function CEODashboard() {
             <CardContent className="p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-orange-600">Avg Monthly Churn</p>
-                  <p className={`text-2xl font-bold ${summary.averageChurn > 5 ? "text-red-600" : "text-orange-800"}`}>
-                    {summary.averageChurn.toFixed(2)}%
+                  <p className="text-sm font-medium text-orange-600">{selectedEntity === "all" ? "Avg " : ""}Monthly Churn</p>
+                  <p className={`text-2xl font-bold ${filteredKPIs.churn > 5 ? "text-red-600" : "text-orange-800"}`}>
+                    {filteredKPIs.churn.toFixed(2)}%
                   </p>
-                  <p className="text-xs text-orange-600 mt-1">{summary.dataMonth ? new Date(summary.dataMonth + '-15').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : ''} avg across entities</p>
+                  <p className="text-xs text-orange-600 mt-1">{ENTITY_LABELS[selectedEntity]}</p>
                 </div>
                 <TrendingDown className="h-10 w-10 text-orange-400" />
               </div>
@@ -657,42 +749,49 @@ export default function CEODashboard() {
           <CardHeader className="pb-3">
             <CardTitle className="text-lg flex items-center gap-2">
               <Users className="h-5 w-5 text-blue-600" />
-              Subscriber Breakdown — {summary.dataMonth ? new Date(summary.dataMonth + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Current'}
+              Subscriber Breakdown — {ENTITY_LABELS[selectedEntity]} — {summary.dataMonth ? new Date(summary.dataMonth + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Current'}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               <div className="bg-green-50 rounded-lg p-4 text-center border border-green-200">
                 <p className="text-sm text-green-600">Paying Subscribers</p>
-                <p className="text-2xl font-bold text-green-700">{formatNumber(summary.totalCustomers)}</p>
+                <p className="text-2xl font-bold text-green-700">{formatNumber(filteredKPIs.customers)}</p>
                 <p className="text-xs text-green-500 mt-1">
-                  {formatCurrency(summary.totalMRR)} MRR
+                  {formatCurrency(filteredKPIs.mrr)} MRR
                 </p>
               </div>
               <div className="bg-blue-50 rounded-lg p-4 text-center border border-blue-200">
                 <p className="text-sm text-blue-600">Free Accounts</p>
-                <p className="text-2xl font-bold text-blue-700">{formatNumber(summary.activeFreeAccounts || 0)}</p>
+                <p className="text-2xl font-bold text-blue-700">{formatNumber(filteredKPIs.freeAccounts)}</p>
                 <p className="text-xs text-blue-500 mt-1">
                   Active, no charge
                 </p>
               </div>
               <div className="bg-amber-50 rounded-lg p-4 text-center border border-amber-200">
-                <p className="text-sm text-amber-600">On-Hold</p>
-                <p className="text-2xl font-bold text-amber-700">{formatNumber(summary.onHoldPayingAccounts || 0)}</p>
-                <p className="text-xs text-amber-500 mt-1">
-                  {formatCurrency(summary.atRiskMRR || 0)} at risk
-                </p>
+                <p className="text-sm text-amber-600">{selectedEntity === "all" ? "On-Hold" : "At-Risk MRR"}</p>
+                {selectedEntity === "all" ? (
+                  <>
+                    <p className="text-2xl font-bold text-amber-700">{formatNumber(filteredKPIs.onHoldPayingAccounts)}</p>
+                    <p className="text-xs text-amber-500 mt-1">{formatCurrency(filteredKPIs.atRiskMRR)} at risk</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-2xl font-bold text-amber-700">{formatCurrency(filteredKPIs.atRiskMRR)}</p>
+                    <p className="text-xs text-amber-500 mt-1">On-hold accounts</p>
+                  </>
+                )}
               </div>
               <div className="bg-red-50 rounded-lg p-4 text-center border border-red-200">
                 <p className="text-sm text-red-600">Cancelled</p>
-                <p className="text-2xl font-bold text-red-700">{formatNumber(summary.cancelledAccounts || 0)}</p>
+                <p className="text-2xl font-bold text-red-700">{formatNumber(filteredKPIs.cancelledAccounts)}</p>
                 <p className="text-xs text-red-500 mt-1">
-                  {(((summary.cancelledAccounts || 0) / (summary.totalAccounts || 1)) * 100).toFixed(1)}% of total
+                  {((filteredKPIs.cancelledAccounts / (filteredKPIs.totalAccounts || 1)) * 100).toFixed(1)}% of total
                 </p>
               </div>
               <div className="bg-muted/50 rounded-lg p-4 text-center border border-border/50">
                 <p className="text-sm text-muted-foreground">Total Accounts</p>
-                <p className="text-2xl font-bold text-gray-800">{formatNumber(summary.totalAccounts || 0)}</p>
+                <p className="text-2xl font-bold text-gray-800">{formatNumber(filteredKPIs.totalAccounts)}</p>
                 <p className="text-xs text-muted-foreground mt-1">
                   All statuses
                 </p>
@@ -999,12 +1098,11 @@ export default function CEODashboard() {
 
             <Card className="mb-6">
               <CardHeader>
-                <CardTitle>ARPU by Service and Entity</CardTitle>
+                <CardTitle>ARPU by Service and Entity{selectedEntity !== "all" ? ` — ${ENTITY_LABELS[selectedEntity]}` : ""}</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  {/* Access Haiti */}
-                  <div className="space-y-4">
+                <div className={`grid grid-cols-1 ${selectedEntity !== "all" ? "lg:grid-cols-1 max-w-lg" : "lg:grid-cols-3"} gap-6`}>
+                  {(selectedEntity === "all" || selectedEntity === "ah") && <div className="space-y-4">
                     <div className="flex items-center justify-between border-b pb-2">
                       <h3 className="font-bold text-blue-600">{arpuReport.entities.accessHaiti.name}</h3>
                       <div className="text-right">
@@ -1050,10 +1148,9 @@ export default function CEODashboard() {
                         </tbody>
                       </table>
                     </div>
-                  </div>
+                  </div>}
 
-                  {/* Hainet */}
-                  <div className="space-y-4">
+                  {(selectedEntity === "all" || selectedEntity === "hn") && <div className="space-y-4">
                     <div className="flex items-center justify-between border-b pb-2">
                       <h3 className="font-bold text-green-600">{arpuReport.entities.hainet.name}</h3>
                       <div className="text-right">
@@ -1099,10 +1196,9 @@ export default function CEODashboard() {
                         </tbody>
                       </table>
                     </div>
-                  </div>
+                  </div>}
 
-                  {/* Tele Haiti */}
-                  <div className="space-y-4">
+                  {(selectedEntity === "all" || selectedEntity === "th") && <div className="space-y-4">
                     <div className="flex items-center justify-between border-b pb-2">
                       <h3 className="font-bold text-purple-600">{arpuReport.entities.teleHaiti.name}</h3>
                       <div className="text-right">
@@ -1148,16 +1244,26 @@ export default function CEODashboard() {
                         </tbody>
                       </table>
                     </div>
-                  </div>
+                  </div>}
                 </div>
               </CardContent>
             </Card>
           </>
         )}
 
-        {summary.alerts && summary.alerts.length > 0 && (
+        {summary.alerts && summary.alerts.filter(a => {
+          if (selectedEntity === "all") return true;
+          if (!a.entity) return true;
+          const entityMap: Record<string, string[]> = { ah: ["Access Haiti"], hn: ["Hainet"], th: ["Tele Haiti"] };
+          return entityMap[selectedEntity]?.includes(a.entity) || a.entity === "HTV Group";
+        }).length > 0 && (
           <div className="grid grid-cols-1 gap-3 mb-6">
-            {summary.alerts.map((alert, idx) => (
+            {summary.alerts.filter(a => {
+              if (selectedEntity === "all") return true;
+              if (!a.entity) return true;
+              const entityMap: Record<string, string[]> = { ah: ["Access Haiti"], hn: ["Hainet"], th: ["Tele Haiti"] };
+              return entityMap[selectedEntity]?.includes(a.entity) || a.entity === "HTV Group";
+            }).map((alert, idx) => (
               <Card key={idx} className={`border-l-4 ${
                 alert.severity === 'critical' ? 'border-l-red-500 bg-red-50' :
                 alert.severity === 'warning' ? 'border-l-orange-500 bg-orange-50' :
@@ -1181,10 +1287,10 @@ export default function CEODashboard() {
           </div>
         )}
 
-        <h2 className="text-2xl font-bold mb-4 text-gray-800">Entity Performance</h2>
+        <h2 className="text-2xl font-bold mb-4 text-gray-800">Entity Performance{selectedEntity !== "all" ? ` — ${ENTITY_LABELS[selectedEntity]}` : ""}</h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-          {summary.entityPerformance.map((entity) => {
+        <div className={`grid grid-cols-1 ${filteredEntityPerformance.length === 1 ? 'md:grid-cols-1 max-w-md' : 'md:grid-cols-3'} gap-6 mb-6`}>
+          {filteredEntityPerformance.map((entity) => {
             const mrrColor = entity.entity === 'Access Haiti' ? 'text-blue-600' : entity.entity === 'Hainet' ? 'text-green-600' : 'text-purple-600';
             return (
               <Card key={entity.entity} className="hover:shadow-lg transition-shadow">
@@ -1286,7 +1392,7 @@ export default function CEODashboard() {
 
         <h2 className="text-2xl font-bold mb-4 text-gray-800 flex items-center gap-2 mt-8">
           <BarChart3 className="h-6 w-6 text-indigo-600" />
-          HTV Complete Business Analysis: 2020-2025
+          {selectedEntity !== "all" ? `${ENTITY_LABELS[selectedEntity]} — ` : "HTV "}Complete Business Analysis: 2020-2025
         </h2>
 
         {historicalLoading ? (
@@ -1538,9 +1644,9 @@ export default function CEODashboard() {
                           <YAxis tickFormatter={(v) => formatChartCurrency(v)} tick={{ fontSize: 9 }} />
                           <Tooltip formatter={(value: number) => [formatCurrency(value), ""]} labelFormatter={(l) => `Period: ${l}`} />
                           <Legend />
-                          <Area type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} fill="url(#ahRevGrad)" name="Access Haiti" stackId="1" />
-                          <Area type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} fill="url(#hnRevGrad)" name="Hainet" stackId="1" />
-                          <Area type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} fill="url(#thRevGrad)" name="Tele Haiti" stackId="1" />
+                          {(selectedEntity === "all" || selectedEntity === "ah") && <Area type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} fill="url(#ahRevGrad)" name="Access Haiti" stackId="1" />}
+                          {(selectedEntity === "all" || selectedEntity === "hn") && <Area type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} fill="url(#hnRevGrad)" name="Hainet" stackId="1" />}
+                          {(selectedEntity === "all" || selectedEntity === "th") && <Area type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} fill="url(#thRevGrad)" name="Tele Haiti" stackId="1" />}
                         </AreaChart>
                       </ResponsiveContainer>
                     </div>
@@ -1560,9 +1666,9 @@ export default function CEODashboard() {
                           <YAxis tickFormatter={(v) => formatNumber(v)} tick={{ fontSize: 9 }} />
                           <Tooltip formatter={(value: number) => [formatNumber(value), ""]} labelFormatter={(l) => `Period: ${l}`} />
                           <Legend />
-                          <Line type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} dot={false} name="Access Haiti" />
-                          <Line type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} dot={false} name="Hainet" />
-                          <Line type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="Tele Haiti" />
+                          {(selectedEntity === "all" || selectedEntity === "ah") && <Line type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} dot={false} name="Access Haiti" />}
+                          {(selectedEntity === "all" || selectedEntity === "hn") && <Line type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} dot={false} name="Hainet" />}
+                          {(selectedEntity === "all" || selectedEntity === "th") && <Line type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="Tele Haiti" />}
                         </LineChart>
                       </ResponsiveContainer>
                     </div>
@@ -1586,9 +1692,9 @@ export default function CEODashboard() {
                           <YAxis tickFormatter={(v) => `${v}%`} tick={{ fontSize: 9 }} domain={[0, 'auto']} />
                           <Tooltip formatter={(value: number) => [`${Number(value).toFixed(2)}%`, ""]} labelFormatter={(l) => `Period: ${l}`} />
                           <Legend />
-                          <Line type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} dot={false} name="Access Haiti" />
-                          <Line type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} dot={false} name="Hainet" />
-                          <Line type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="Tele Haiti" />
+                          {(selectedEntity === "all" || selectedEntity === "ah") && <Line type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} dot={false} name="Access Haiti" />}
+                          {(selectedEntity === "all" || selectedEntity === "hn") && <Line type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} dot={false} name="Hainet" />}
+                          {(selectedEntity === "all" || selectedEntity === "th") && <Line type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="Tele Haiti" />}
                         </LineChart>
                       </ResponsiveContainer>
                     </div>
@@ -1608,9 +1714,9 @@ export default function CEODashboard() {
                           <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 9 }} />
                           <Tooltip formatter={(value: number) => [`$${Number(value).toFixed(2)}`, ""]} labelFormatter={(l) => `Period: ${l}`} />
                           <Legend />
-                          <Line type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} dot={false} name="Access Haiti" />
-                          <Line type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} dot={false} name="Hainet" />
-                          <Line type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="Tele Haiti" />
+                          {(selectedEntity === "all" || selectedEntity === "ah") && <Line type="monotone" dataKey="accessHaiti" stroke="#3b82f6" strokeWidth={2} dot={false} name="Access Haiti" />}
+                          {(selectedEntity === "all" || selectedEntity === "hn") && <Line type="monotone" dataKey="hainet" stroke="#10b981" strokeWidth={2} dot={false} name="Hainet" />}
+                          {(selectedEntity === "all" || selectedEntity === "th") && <Line type="monotone" dataKey="teleHaiti" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="Tele Haiti" />}
                         </LineChart>
                       </ResponsiveContainer>
                     </div>
