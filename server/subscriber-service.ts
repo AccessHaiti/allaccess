@@ -296,15 +296,15 @@ class SubscriberService {
 
     const refMonth = this.getLatestCompleteMonth();
     const totalMRR = refMonth ? refMonth.htv_total_revenue : (parseFloat(mrr.total_mrr) || 0);
-    const refSubs = refMonth ? refMonth.htv_total_subs : (parseInt(mrr.billing_subscribers) || 0);
+    const uniqueAccounts = parseInt(mrr.billing_subscribers) || 0;
     const dataMonth = refMonth ? refMonth.period : (mrr.data_month || 'unknown');
     const refChurn = refMonth ? (refMonth.htv_total_churn * 100) : avgChurn;
 
-    console.log(`📊 CEO data (JSON ref): MRR=$${totalMRR.toFixed(0)}, Subscribers=${refSubs}, Month=${dataMonth}, Churn=${refChurn.toFixed(2)}%`);
+    console.log(`📊 CEO data (JSON ref MRR, BQ unique accounts): MRR=$${totalMRR.toFixed(0)}, Unique Accounts=${uniqueAccounts}, Month=${dataMonth}, Churn=${refChurn.toFixed(2)}%`);
 
     this.cache.summary = {
       totalAccounts: parseInt(acct.total_accounts) || 0,
-      activeAccounts: refSubs,
+      activeAccounts: uniqueAccounts,
       activeFreeAccounts: parseInt(acct.active_free) || 0,
       onHoldAccounts: parseInt(acct.on_hold) || 0,
       onHoldPayingAccounts: parseInt(acct.on_hold_paying) || 0,
@@ -418,18 +418,21 @@ class SubscriberService {
     const [rows] = await this.bigquery!.query({ query });
 
     const refMonth = this.getLatestCompleteMonth();
-    const entityRefMap: Record<string, { revenue: number; subs: number; churn: number }> = {};
+    const entityRefMap: Record<string, { revenue: number; churn: number }> = {};
     if (refMonth) {
-      entityRefMap['AH'] = { revenue: refMonth.ah_total_revenue, subs: refMonth.ah_total_subs, churn: (refMonth.ah_total_churn || 0) * 100 };
-      entityRefMap['HN'] = { revenue: refMonth.hn_total_revenue, subs: refMonth.hn_total_subs, churn: (refMonth.hn_total_churn || 0) * 100 };
-      entityRefMap['TH'] = { revenue: refMonth.th_total_revenue, subs: refMonth.th_total_subs, churn: (refMonth.th_total_churn || 0) * 100 };
+      entityRefMap['AH'] = { revenue: refMonth.ah_total_revenue, churn: (refMonth.ah_total_churn || 0) * 100 };
+      entityRefMap['HN'] = { revenue: refMonth.hn_total_revenue, churn: (refMonth.hn_total_churn || 0) * 100 };
+      entityRefMap['TH'] = { revenue: refMonth.th_total_revenue, churn: (refMonth.th_total_churn || 0) * 100 };
     }
+
+    const entityBillingAccounts = await this.getEntityBillingAccounts();
 
     this.cache.byEntity = rows.map((row: any) => {
       const ref = entityRefMap[row.COMPANY];
+      const billingAccts = entityBillingAccounts[row.COMPANY] || 0;
       return {
         entity: COMPANY_MAP[row.COMPANY] || row.COMPANY,
-        activeAccounts: ref ? ref.subs : (parseInt(row.active_paying) || 0),
+        activeAccounts: billingAccts || parseInt(row.active_paying) || 0,
         activeFreeAccounts: parseInt(row.active_free) || 0,
         totalAccounts: parseInt(row.total_accounts) || 0,
         activeMRR: ref ? ref.revenue : (parseFloat(row.active_mrr) || 0),
@@ -438,6 +441,40 @@ class SubscriberService {
         churnRate: ref ? ref.churn : (parseFloat(row.churn_rate) || 0),
       };
     });
+  }
+
+  private async getEntityBillingAccounts(): Promise<Record<string, number>> {
+    const query = `
+      WITH monthly_totals AS (
+        SELECT
+          FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as period,
+          COUNT(DISTINCT account_id) as unique_accounts
+        FROM \`${PROJECT_ID}.${VW_BILLING}\`
+        WHERE trans_type = 'Subscription'
+          AND status = 'Active'
+          AND TIMESTAMP(CHARGED_TIME) >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 90 DAY)
+        GROUP BY period
+        ORDER BY period DESC
+      ),
+      best_month AS (
+        SELECT period FROM monthly_totals ORDER BY unique_accounts DESC LIMIT 1
+      )
+      SELECT
+        HTV_Company,
+        COUNT(DISTINCT account_id) as unique_accounts
+      FROM \`${PROJECT_ID}.${VW_BILLING}\` b
+      CROSS JOIN best_month bm
+      WHERE FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(b.CHARGED_TIME)) = bm.period
+        AND b.trans_type = 'Subscription'
+        AND b.status = 'Active'
+      GROUP BY HTV_Company
+    `;
+    const [rows] = await this.bigquery!.query({ query });
+    const result: Record<string, number> = {};
+    for (const row of rows) {
+      result[row.HTV_Company] = parseInt(row.unique_accounts) || 0;
+    }
+    return result;
   }
 
   private async loadByDepartment() {
