@@ -590,6 +590,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(AVAILABLE_PAGES);
   });
 
+  // CEO Dashboard - Network Summary (no network-impact page permission needed)
+  app.get("/api/analytics/ceo/network-summary", requireAuth, requirePage("ceo-dashboard"), async (_req: any, res) => {
+    try {
+      outageService.loadData();
+      const summary = outageService.getOutageSummary({});
+      const monthlyStats = outageService.getMonthlyOutageStats({});
+      const deptStats = outageService.getDepartmentOutageStats({});
+      const topSites = outageService.getTopOutageSites(5, {});
+
+      const last6Months = monthlyStats.slice(-6);
+      const prev6Months = monthlyStats.slice(-12, -6);
+
+      const recentIncidents = last6Months.reduce((s, m) => s + m.totalIncidents, 0);
+      const prevIncidents = prev6Months.reduce((s, m) => s + m.totalIncidents, 0);
+      const incidentTrend = prevIncidents > 0 ? ((recentIncidents - prevIncidents) / prevIncidents) * 100 : null;
+
+      const recentDowntime = last6Months.reduce((s, m) => s + m.totalDowntimeHours, 0);
+      const prevDowntime = prev6Months.reduce((s, m) => s + m.totalDowntimeHours, 0);
+      const downtimeTrend = prevDowntime > 0 ? ((recentDowntime - prevDowntime) / prevDowntime) * 100 : null;
+
+      res.json({
+        totalEvents: summary.totalEvents,
+        totalDowntimeHours: summary.totalDowntimeHours,
+        avgDurationHours: summary.avgDurationHours,
+        uniqueSitesAffected: summary.uniqueSitesAffected,
+        totalSites: summary.totalSites,
+        dateRange: summary.dateRange,
+        problemTypes: summary.problemTypes.slice(0, 5),
+        topDepartments: deptStats.slice(0, 5),
+        topSites: topSites,
+        monthlyTrend: last6Months,
+        incidentTrend: incidentTrend !== null ? Math.round(incidentTrend * 10) / 10 : null,
+        downtimeTrend: downtimeTrend !== null ? Math.round(downtimeTrend * 10) / 10 : null,
+        recentIncidents,
+        recentDowntimeHours: Math.round(recentDowntime),
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch network summary" });
+    }
+  });
+
   // Fuel Consumption Analytics Routes (must be before :entity routes)
   app.get("/api/analytics/fuel/filter-options", requireAuth, requirePage("fuel-consumption"), async (_req: any, res) => {
     try {

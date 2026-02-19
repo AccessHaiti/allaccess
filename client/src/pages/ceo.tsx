@@ -143,6 +143,148 @@ interface ARPUReport {
   };
 }
 
+function NetworkSummarySection() {
+  const { data: networkData } = useQuery<any>({
+    queryKey: ['/api/analytics/ceo/network-summary'],
+  });
+
+  if (!networkData) return null;
+
+  const DEPT_COLORS = ['#3b82f6', '#ef4444', '#10b981', '#f97316', '#8b5cf6'];
+
+  return (
+    <Card className="mb-6 border-l-4 border-l-red-500">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <WifiOff className="h-5 w-5 text-red-500" />
+            Network Health Overview
+          </span>
+          <Link href="/network-impact">
+            <Button variant="outline" size="sm" className="text-xs">
+              Full Analysis
+              <Activity className="w-3 h-3 ml-1" />
+            </Button>
+          </Link>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-4">
+          <div className="bg-red-50 rounded-lg p-3">
+            <div className="text-xs text-red-600 font-medium mb-1">Total Incidents</div>
+            <div className="text-xl font-bold text-red-700">{formatNumber(networkData.totalEvents)}</div>
+            <div className="text-xs text-red-500">{networkData.dateRange?.from?.slice(0, 4)}–{networkData.dateRange?.to?.slice(0, 4)}</div>
+          </div>
+          <div className="bg-orange-50 rounded-lg p-3">
+            <div className="text-xs text-orange-600 font-medium mb-1">Total Downtime</div>
+            <div className="text-xl font-bold text-orange-700">{formatNumber(networkData.totalDowntimeHours)}h</div>
+            <div className="text-xs text-orange-500">Avg {networkData.avgDurationHours}h/incident</div>
+          </div>
+          <div className="bg-blue-50 rounded-lg p-3">
+            <div className="text-xs text-blue-600 font-medium mb-1">Sites Affected</div>
+            <div className="text-xl font-bold text-blue-700">{networkData.uniqueSitesAffected}</div>
+            <div className="text-xs text-blue-500">of {networkData.totalSites} total</div>
+          </div>
+          <div className="bg-purple-50 rounded-lg p-3">
+            <div className="text-xs text-purple-600 font-medium mb-1">Recent 6 Mo</div>
+            <div className="text-xl font-bold text-purple-700">{formatNumber(networkData.recentIncidents)}</div>
+            <div className="flex items-center gap-1 mt-0.5">
+              {networkData.incidentTrend !== null && (
+                <span className={`text-xs font-medium ${networkData.incidentTrend < 0 ? 'text-green-600' : 'text-red-600'}`}>
+                  {networkData.incidentTrend > 0 ? (
+                    <span className="flex items-center gap-0.5"><TrendingUp className="w-3 h-3" />+{networkData.incidentTrend}%</span>
+                  ) : (
+                    <span className="flex items-center gap-0.5"><TrendingDown className="w-3 h-3" />{networkData.incidentTrend}%</span>
+                  )}
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="bg-yellow-50 rounded-lg p-3">
+            <div className="text-xs text-yellow-600 font-medium mb-1">Recent Downtime</div>
+            <div className="text-xl font-bold text-yellow-700">{formatNumber(networkData.recentDowntimeHours)}h</div>
+            <div className="flex items-center gap-1 mt-0.5">
+              {networkData.downtimeTrend !== null && (
+                <span className={`text-xs font-medium ${networkData.downtimeTrend < 0 ? 'text-green-600' : 'text-red-600'}`}>
+                  {networkData.downtimeTrend > 0 ? (
+                    <span className="flex items-center gap-0.5"><TrendingUp className="w-3 h-3" />+{networkData.downtimeTrend}%</span>
+                  ) : (
+                    <span className="flex items-center gap-0.5"><TrendingDown className="w-3 h-3" />{networkData.downtimeTrend}%</span>
+                  )}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* Monthly Trend Mini Chart */}
+          {networkData.monthlyTrend && networkData.monthlyTrend.length > 0 && (
+            <div className="h-[150px]">
+              <div className="text-xs font-medium text-muted-foreground mb-2">Incidents (Last 6 Months)</div>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={networkData.monthlyTrend} margin={{ left: 0, right: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="month" tick={{ fontSize: 10 }} tickFormatter={(m) => {
+                    const [, mo] = m.split('-');
+                    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                    return months[parseInt(mo) - 1];
+                  }} />
+                  <YAxis tick={{ fontSize: 10 }} width={30} />
+                  <Tooltip formatter={(value: number) => [value, 'Incidents']} labelFormatter={(m) => {
+                    const [y, mo] = m.split('-');
+                    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                    return `${months[parseInt(mo) - 1]} ${y}`;
+                  }} />
+                  <Bar dataKey="totalIncidents" fill="#ef4444" opacity={0.8} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {/* Top Problem Types */}
+          {networkData.problemTypes && (
+            <div>
+              <div className="text-xs font-medium text-muted-foreground mb-2">Top Issue Types</div>
+              <div className="space-y-2">
+                {networkData.problemTypes.map((pt: any, i: number) => (
+                  <div key={pt.type} className="flex items-center justify-between">
+                    <span className="text-xs font-medium truncate max-w-[140px]" title={pt.type}>{pt.type || 'Unknown'}</span>
+                    <div className="flex items-center gap-2">
+                      <div className="w-20 h-2 bg-gray-100 rounded-full overflow-hidden">
+                        <div className="h-full rounded-full" style={{ width: `${pt.pct}%`, backgroundColor: DEPT_COLORS[i] }}></div>
+                      </div>
+                      <span className="text-xs text-muted-foreground w-10 text-right">{pt.pct}%</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Most Affected Departments */}
+          {networkData.topDepartments && (
+            <div>
+              <div className="text-xs font-medium text-muted-foreground mb-2">Most Affected Departments</div>
+              <div className="space-y-2">
+                {networkData.topDepartments.map((dept: any, i: number) => (
+                  <div key={dept.department} className="flex items-center justify-between">
+                    <span className="text-xs font-medium">{dept.department}</span>
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs text-muted-foreground">{dept.totalIncidents} incidents</span>
+                      <span className="text-xs text-orange-600 font-medium">{dept.totalDowntimeHours}h</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function FuelSummarySection() {
   const { data: fuelSummary } = useQuery<any>({
     queryKey: ['/api/analytics/fuel/summary'],
@@ -848,6 +990,9 @@ export default function CEODashboard() {
                 </Card>
               )}
             </div>
+
+            {/* Network Health Summary */}
+            <NetworkSummarySection />
 
             {/* Fuel Consumption Summary */}
             <FuelSummarySection />
