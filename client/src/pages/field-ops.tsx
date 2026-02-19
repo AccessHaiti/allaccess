@@ -244,6 +244,45 @@ export default function FieldOpsPage() {
     ].filter(d => d.value > 0);
   }, [summary]);
 
+  const pressureRankedData = useMemo(() => {
+    if (!workTypes) return [];
+    return [...workTypes]
+      .sort((a, b) => b.pressureScore - a.pressureScore)
+      .map(w => ({
+        name: w.workTypeName.length > 25 ? w.workTypeName.substring(0, 23) + "…" : w.workTypeName,
+        fullName: w.workTypeName,
+        score: Math.round(w.pressureScore),
+        status: w.morpheusStatus,
+        fill: w.pressureScore >= 70 ? "#ef4444" : w.pressureScore >= 40 ? "#f59e0b" : "#10b981",
+      }));
+  }, [workTypes]);
+
+  const pressureDistribution = useMemo(() => {
+    if (!workTypes) return [];
+    const buckets = [
+      { range: "0-20", label: "Low (0-20)", min: 0, max: 20, count: 0, fill: "#10b981" },
+      { range: "21-40", label: "Moderate (21-40)", min: 21, max: 40, count: 0, fill: "#34d399" },
+      { range: "41-60", label: "Elevated (41-60)", min: 41, max: 60, count: 0, fill: "#f59e0b" },
+      { range: "61-80", label: "High (61-80)", min: 61, max: 80, count: 0, fill: "#f97316" },
+      { range: "81-100", label: "Critical (81-100)", min: 81, max: 100, count: 0, fill: "#ef4444" },
+    ];
+    workTypes.forEach(w => {
+      const bucket = buckets.find(b => w.pressureScore >= b.min && w.pressureScore <= b.max);
+      if (bucket) bucket.count++;
+    });
+    return buckets;
+  }, [workTypes]);
+
+  const pressureDrivers = useMemo(() => {
+    if (!workTypes) return { topPastDue: [], topDelay: [], topCannotComplete: [] };
+    const sorted = [...workTypes];
+    return {
+      topPastDue: sorted.sort((a, b) => b.workOrderPastDue - a.workOrderPastDue).slice(0, 3),
+      topDelay: [...workTypes].sort((a, b) => b.medianStartDelayHours30d - a.medianStartDelayHours30d).slice(0, 3),
+      topCannotComplete: [...workTypes].sort((a, b) => b.cannotCompleteRate30d - a.cannotCompleteRate30d).slice(0, 3),
+    };
+  }, [workTypes]);
+
   const uniqueWorkTypeNames = useMemo(() => {
     if (!territories) return [];
     return Array.from(new Set(territories.map(t => t.workTypeName))).sort();
@@ -323,10 +362,18 @@ export default function FieldOpsPage() {
                   <p className="text-sm text-muted-foreground">Avg Pressure Score</p>
                   <p className="text-3xl font-bold" style={{ color: summary.avgPressureScore >= 70 ? "#ef4444" : summary.avgPressureScore >= 40 ? "#f59e0b" : "#10b981" }}>
                     {summary.avgPressureScore.toFixed(1)}
+                    <span className="text-sm font-normal text-muted-foreground ml-1">/ 100</span>
                   </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {summary.degradingCount} degrading • {summary.strainedCount} strained
-                  </p>
+                  <div className="flex items-center gap-1 mt-1.5">
+                    {summary.degradingCount > 0 && <span className="inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-full bg-red-50 text-red-700 font-medium">{summary.degradingCount} degrading</span>}
+                    {summary.strainedCount > 0 && <span className="inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-medium">{summary.strainedCount} strained</span>}
+                    {summary.healthyCount > 0 && <span className="inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">{summary.healthyCount} healthy</span>}
+                  </div>
+                  <div className="w-full h-1.5 bg-gray-100 rounded-full mt-2 flex overflow-hidden">
+                    {summary.healthyCount > 0 && <div className="bg-emerald-500 h-full" style={{ width: `${(summary.healthyCount / summary.workTypeCount) * 100}%` }} />}
+                    {summary.strainedCount > 0 && <div className="bg-amber-400 h-full" style={{ width: `${(summary.strainedCount / summary.workTypeCount) * 100}%` }} />}
+                    {summary.degradingCount > 0 && <div className="bg-red-500 h-full" style={{ width: `${(summary.degradingCount / summary.workTypeCount) * 100}%` }} />}
+                  </div>
                 </div>
                 <div className="h-12 w-12 bg-amber-100 rounded-xl flex items-center justify-center">
                   <Activity className="h-6 w-6 text-amber-600" />
@@ -350,6 +397,103 @@ export default function FieldOpsPage() {
             </CardContent>
           </Card>
         </div>
+
+        <Card className="glass-card border-0 shadow-md mb-6">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Activity className="h-5 w-5 text-amber-600" />
+              Pressure Score Insights
+              <span className="text-xs font-normal text-muted-foreground ml-2">What's driving the {summary.avgPressureScore.toFixed(1)} avg score?</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div>
+                <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                  <BarChart3 className="h-4 w-4 text-indigo-500" />
+                  Score Distribution
+                </h4>
+                <div className="space-y-2">
+                  {pressureDistribution.map((bucket) => (
+                    <div key={bucket.range} className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground w-24 shrink-0">{bucket.label}</span>
+                      <div className="flex-1 h-5 bg-gray-50 rounded-full overflow-hidden relative">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{ width: `${workTypes ? (bucket.count / workTypes.length) * 100 : 0}%`, backgroundColor: bucket.fill, minWidth: bucket.count > 0 ? '8px' : '0' }}
+                        />
+                      </div>
+                      <span className="text-xs font-bold w-6 text-right" style={{ color: bucket.fill }}>{bucket.count}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-3">
+                  {workTypes ? `${workTypes.filter(w => w.pressureScore >= 41).length} of ${workTypes.length}` : "0"} work types above moderate threshold (40+)
+                </p>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                  <TrendingUp className="h-4 w-4 text-red-500" />
+                  Highest Pressure Work Types
+                </h4>
+                <div className="space-y-2">
+                  {pressureRankedData.slice(0, 6).map((item, i) => (
+                    <div key={i} className="flex items-center gap-2">
+                      <span className="text-xs font-bold w-5 text-muted-foreground">{i + 1}</span>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between mb-0.5">
+                          <span className="text-xs font-medium truncate pr-2" title={item.fullName}>{item.name}</span>
+                          <span className="text-xs font-bold shrink-0" style={{ color: item.fill }}>{item.score}</span>
+                        </div>
+                        <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                          <div className="h-full rounded-full transition-all duration-500" style={{ width: `${item.score}%`, backgroundColor: item.fill }} />
+                        </div>
+                      </div>
+                      <StatusBadge status={item.status} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 text-orange-500" />
+                  Key Pressure Drivers
+                </h4>
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-[11px] font-semibold text-red-600 uppercase tracking-wide mb-1.5">Most Past Due Orders</p>
+                    {pressureDrivers.topPastDue.map((w, i) => (
+                      <div key={i} className="flex items-center justify-between text-xs py-0.5">
+                        <span className="text-gray-600 truncate pr-2" title={w.workTypeName}>{w.workTypeName.length > 22 ? w.workTypeName.substring(0, 20) + "…" : w.workTypeName}</span>
+                        <span className="font-bold text-red-600 shrink-0">{formatNumber(w.workOrderPastDue)}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold text-purple-600 uppercase tracking-wide mb-1.5">Longest Start Delays</p>
+                    {pressureDrivers.topDelay.map((w, i) => (
+                      <div key={i} className="flex items-center justify-between text-xs py-0.5">
+                        <span className="text-gray-600 truncate pr-2" title={w.workTypeName}>{w.workTypeName.length > 22 ? w.workTypeName.substring(0, 20) + "…" : w.workTypeName}</span>
+                        <span className="font-bold text-purple-600 shrink-0">{Math.round(w.medianStartDelayHours30d)}h median</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold text-orange-600 uppercase tracking-wide mb-1.5">Highest Cannot-Complete Rate</p>
+                    {pressureDrivers.topCannotComplete.map((w, i) => (
+                      <div key={i} className="flex items-center justify-between text-xs py-0.5">
+                        <span className="text-gray-600 truncate pr-2" title={w.workTypeName}>{w.workTypeName.length > 22 ? w.workTypeName.substring(0, 20) + "…" : w.workTypeName}</span>
+                        <span className="font-bold text-orange-600 shrink-0">{(w.cannotCompleteRate30d * 100).toFixed(1)}%</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
           <div className="xl:col-span-2">
