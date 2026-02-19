@@ -343,16 +343,48 @@ export default function FieldOpsPage() {
             <CardTitle className="text-base flex items-center gap-2">
               <Activity className="h-5 w-5 text-amber-600" />
               Pressure Score Insights
-              <span className="text-xs font-normal text-muted-foreground ml-2">What's driving the {summary.avgPressureScore.toFixed(1)} avg score?</span>
             </CardTitle>
           </CardHeader>
           <CardContent>
+            <div className={`rounded-lg border px-4 py-3 mb-5 ${
+              summary.avgPressureScore >= 70 ? "bg-red-50 border-red-200" :
+              summary.avgPressureScore >= 40 ? "bg-amber-50 border-amber-200" :
+              "bg-emerald-50 border-emerald-200"
+            }`}>
+              <p className={`text-sm font-semibold mb-1 ${
+                summary.avgPressureScore >= 70 ? "text-red-800" :
+                summary.avgPressureScore >= 40 ? "text-amber-800" :
+                "text-emerald-800"
+              }`}>
+                {summary.avgPressureScore >= 70
+                  ? "Critical: Field operations are under heavy pressure"
+                  : summary.avgPressureScore >= 40
+                  ? "Elevated: Field operations need attention"
+                  : "Healthy: Field operations are running smoothly"}
+              </p>
+              <p className={`text-xs leading-relaxed ${
+                summary.avgPressureScore >= 70 ? "text-red-700" :
+                summary.avgPressureScore >= 40 ? "text-amber-700" :
+                "text-emerald-700"
+              }`}>
+                The average pressure score across all {summary.workTypeCount} work types is <strong>{summary.avgPressureScore.toFixed(1)}</strong> out of 100.
+                {" "}This score is calculated by Morpheus based on open queue size, past-due orders, start delays, and cannot-complete rates for each work type.
+                {" "}{summary.degradingCount > 0 && <><strong>{summary.degradingCount}</strong> work type{summary.degradingCount > 1 ? "s are" : " is"} in <span className="font-semibold text-red-700">degrading</span> status (score 60+). </>}
+                {summary.strainedCount > 0 && <><strong>{summary.strainedCount}</strong> {summary.strainedCount > 1 ? "are" : "is"} <span className="font-semibold text-amber-700">strained</span> (score 40-59). </>}
+                {summary.healthyCount > 0 && <><strong>{summary.healthyCount}</strong> {summary.healthyCount > 1 ? "are" : "is"} <span className="font-semibold text-emerald-700">healthy</span> (below 40). </>}
+                {summary.totalPastDue > 0 && <>Currently <strong>{formatNumber(summary.totalPastDue)}</strong> work orders are past due, with <strong>{formatNumber(summary.totalAged)}</strong> aged over 30 days.</>}
+              </p>
+            </div>
+
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <div>
-                <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                <h4 className="text-sm font-semibold text-gray-700 mb-1 flex items-center gap-2">
                   <BarChart3 className="h-4 w-4 text-indigo-500" />
                   Score Distribution
                 </h4>
+                <p className="text-[11px] text-muted-foreground mb-3">
+                  How work types are spread across pressure levels. More on the right means more areas under stress.
+                </p>
                 <div className="space-y-2">
                   {pressureDistribution.map((bucket) => (
                     <div key={bucket.range} className="flex items-center gap-2">
@@ -373,10 +405,13 @@ export default function FieldOpsPage() {
               </div>
 
               <div>
-                <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                <h4 className="text-sm font-semibold text-gray-700 mb-1 flex items-center gap-2">
                   <TrendingUp className="h-4 w-4 text-red-500" />
                   Highest Pressure Work Types
                 </h4>
+                <p className="text-[11px] text-muted-foreground mb-3">
+                  These work types have the highest scores and are pulling the average up. Bars show their score relative to 100.
+                </p>
                 <div className="space-y-2">
                   {pressureRankedData.slice(0, 6).map((item, i) => (
                     <div key={i} className="flex items-center gap-2">
@@ -394,25 +429,39 @@ export default function FieldOpsPage() {
                     </div>
                   ))}
                 </div>
+                {pressureRankedData.length > 0 && (
+                  <p className="text-[11px] text-muted-foreground mt-3">
+                    The top work type ({pressureRankedData[0]?.fullName}) has a score of {pressureRankedData[0]?.score}, {
+                      pressureRankedData[0]?.score > summary.avgPressureScore
+                        ? `${(pressureRankedData[0].score - summary.avgPressureScore).toFixed(0)} points above`
+                        : `at`
+                    } the average.
+                  </p>
+                )}
               </div>
 
               <div>
-                <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                <h4 className="text-sm font-semibold text-gray-700 mb-1 flex items-center gap-2">
                   <AlertTriangle className="h-4 w-4 text-orange-500" />
                   Key Pressure Drivers
                 </h4>
+                <p className="text-[11px] text-muted-foreground mb-3">
+                  The three factors that increase the pressure score: overdue orders, slow start times, and jobs that can't be finished.
+                </p>
                 <div className="space-y-4">
                   <div>
-                    <p className="text-[11px] font-semibold text-red-600 uppercase tracking-wide mb-1.5">Most Past Due Orders</p>
+                    <p className="text-[11px] font-semibold text-red-600 uppercase tracking-wide mb-0.5">Most Past Due Orders</p>
+                    <p className="text-[10px] text-muted-foreground mb-1.5">Work orders that missed their scheduled completion date.</p>
                     {pressureDrivers.topPastDue.map((w, i) => (
                       <div key={i} className="flex items-center justify-between text-xs py-0.5 gap-3">
                         <span className="text-gray-800 font-medium truncate" title={w.workTypeName}>{w.workTypeName}</span>
-                        <span className="font-bold text-red-600 shrink-0">{formatNumber(w.workOrderPastDue)}</span>
+                        <span className="font-bold text-red-600 shrink-0">{formatNumber(w.workOrderPastDue)} orders</span>
                       </div>
                     ))}
                   </div>
                   <div>
-                    <p className="text-[11px] font-semibold text-purple-600 uppercase tracking-wide mb-1.5">Longest Start Delays</p>
+                    <p className="text-[11px] font-semibold text-purple-600 uppercase tracking-wide mb-0.5">Longest Start Delays</p>
+                    <p className="text-[10px] text-muted-foreground mb-1.5">Median time between order creation and when a technician starts work.</p>
                     {pressureDrivers.topDelay.map((w, i) => (
                       <div key={i} className="flex items-center justify-between text-xs py-0.5 gap-3">
                         <span className="text-gray-800 font-medium truncate" title={w.workTypeName}>{w.workTypeName}</span>
@@ -421,7 +470,8 @@ export default function FieldOpsPage() {
                     ))}
                   </div>
                   <div>
-                    <p className="text-[11px] font-semibold text-orange-600 uppercase tracking-wide mb-1.5">Highest Cannot-Complete Rate</p>
+                    <p className="text-[11px] font-semibold text-orange-600 uppercase tracking-wide mb-0.5">Highest Cannot-Complete Rate</p>
+                    <p className="text-[10px] text-muted-foreground mb-1.5">Percentage of orders where the technician couldn't finish the job on site.</p>
                     {pressureDrivers.topCannotComplete.map((w, i) => (
                       <div key={i} className="flex items-center justify-between text-xs py-0.5 gap-3">
                         <span className="text-gray-800 font-medium truncate" title={w.workTypeName}>{w.workTypeName}</span>
@@ -429,6 +479,30 @@ export default function FieldOpsPage() {
                       </div>
                     ))}
                   </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5 pt-4 border-t border-border/40">
+              <h4 className="text-sm font-semibold text-gray-700 mb-2">How to Read This</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="text-xs text-gray-600 bg-gray-50 rounded-lg p-3">
+                  <span className="font-semibold text-gray-800 block mb-1">Pressure Score (0-100)</span>
+                  A combined measure from Morpheus of how stressed each work type is. It factors in queue size, overdue orders, how long it takes to start, and how often jobs fail.
+                </div>
+                <div className="text-xs text-gray-600 bg-gray-50 rounded-lg p-3">
+                  <span className="font-semibold text-gray-800 block mb-1">Status Labels</span>
+                  <span className="text-emerald-700 font-medium">Healthy</span> = under control.
+                  {" "}<span className="text-amber-700 font-medium">Strained</span> = building up, needs monitoring.
+                  {" "}<span className="text-red-700 font-medium">Degrading</span> = falling behind, action needed.
+                </div>
+                <div className="text-xs text-gray-600 bg-gray-50 rounded-lg p-3">
+                  <span className="font-semibold text-gray-800 block mb-1">Past Due vs Aged</span>
+                  <strong>Past Due</strong> = missed its deadline but still open. <strong>Aged &gt;30d</strong> = has been open for over 30 days. Both push the pressure score higher.
+                </div>
+                <div className="text-xs text-gray-600 bg-gray-50 rounded-lg p-3">
+                  <span className="font-semibold text-gray-800 block mb-1">Cannot-Complete Rate</span>
+                  The percentage of work orders in the last 30 days where the technician could not finish the job (e.g., customer not home, missing equipment, access issues). The trend arrow shows if this rate is improving or worsening.
                 </div>
               </div>
             </div>
