@@ -995,6 +995,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
             subs: latest.tv_subs,
             revenue: latest.tv_revenue
           }
+        },
+        serviceARPU: {
+          internet: { arpu: latest.htv_internet_arpu, subs: latest.internet_subs, revenue: latest.internet_revenue },
+          tv: { arpu: latest.htv_tv_arpu, subs: latest.tv_subs, revenue: latest.tv_revenue },
+          voip: { arpu: latest.htv_voip_arpu, subs: latest.voip_subs, revenue: latest.voip_revenue }
+        },
+        customerSegment: {
+          corporate: { subs: latest.corporate_subs || 0 },
+          residential: { subs: latest.residential_subs || 0 },
+          prepaid: { subs: latest.prepaid_subs || 0 }
+        },
+        churnByService: {
+          overall: (latest.htv_total_churn || 0) * 100,
+          internet: (latest.internet_churn || 0) * 100,
+          tv: (latest.tv_churn || 0) * 100,
+          voip: (latest.voip_churn || 0) * 100
         }
       };
       res.json(arpuData);

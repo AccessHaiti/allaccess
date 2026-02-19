@@ -125,6 +125,22 @@ interface ARPUReport {
     voip: { subs: number; revenue: number };
     tv: { subs: number; revenue: number };
   };
+  serviceARPU?: {
+    internet: { arpu: number; subs: number; revenue: number };
+    tv: { arpu: number; subs: number; revenue: number };
+    voip: { arpu: number; subs: number; revenue: number };
+  };
+  customerSegment?: {
+    corporate: { subs: number };
+    residential: { subs: number };
+    prepaid: { subs: number };
+  };
+  churnByService?: {
+    overall: number;
+    internet: number;
+    tv: number;
+    voip: number;
+  };
 }
 
 export default function CEODashboard() {
@@ -580,6 +596,171 @@ export default function CEODashboard() {
                   </div>
                 </CardContent>
               </Card>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+              {arpuReport.serviceARPU && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <DollarSign className="h-5 w-5 text-blue-500" />
+                      ARPU by Service Type
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="h-[280px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={[
+                          { name: "Internet", arpu: arpuReport.serviceARPU.internet.arpu, fill: "#3b82f6" },
+                          { name: "VoIP", arpu: arpuReport.serviceARPU.voip.arpu, fill: "#8b5cf6" },
+                          { name: "TV", arpu: arpuReport.serviceARPU.tv.arpu, fill: "#f59e0b" }
+                        ]} layout="vertical" margin={{ left: 10, right: 30 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                          <XAxis type="number" tickFormatter={(v) => `$${v}`} tick={{ fontSize: 11 }} />
+                          <YAxis type="category" dataKey="name" tick={{ fontSize: 12, fontWeight: 600 }} width={70} />
+                          <Tooltip formatter={(value: number) => formatCurrency(value)} />
+                          <Bar dataKey="arpu" name="ARPU">
+                            {[
+                              { fill: "#3b82f6" },
+                              { fill: "#8b5cf6" },
+                              { fill: "#f59e0b" }
+                            ].map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={entry.fill} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="mt-4 space-y-2">
+                      <div className="flex justify-between items-center py-1 border-b">
+                        <span className="text-sm font-medium text-blue-600">Internet</span>
+                        <span className="font-bold">{formatCurrency(arpuReport.serviceARPU.internet.arpu)}</span>
+                      </div>
+                      <div className="flex justify-between items-center py-1 border-b">
+                        <span className="text-sm font-medium text-purple-600">VoIP</span>
+                        <span className="font-bold">{formatCurrency(arpuReport.serviceARPU.voip.arpu)}</span>
+                      </div>
+                      <div className="flex justify-between items-center py-1">
+                        <span className="text-sm font-medium text-amber-600">TV</span>
+                        <span className="font-bold">{formatCurrency(arpuReport.serviceARPU.tv.arpu)}</span>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {arpuReport.customerSegment && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Users className="h-5 w-5 text-green-500" />
+                      Customer Segments
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="h-[280px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={[
+                              { name: "Residential", value: arpuReport.customerSegment.residential.subs },
+                              { name: "Prepaid", value: arpuReport.customerSegment.prepaid.subs },
+                              { name: "Corporate", value: arpuReport.customerSegment.corporate.subs }
+                            ]}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={50}
+                            outerRadius={90}
+                            fill="#8884d8"
+                            dataKey="value"
+                            label={({ name, percent }) => `${name} ${(percent * 100).toFixed(1)}%`}
+                          >
+                            <Cell fill="#10b981" />
+                            <Cell fill="#f59e0b" />
+                            <Cell fill="#6366f1" />
+                          </Pie>
+                          <Tooltip formatter={(value: number) => formatNumber(value)} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="mt-4 space-y-2">
+                      <div className="flex justify-between items-center py-1 border-b">
+                        <span className="text-sm font-medium flex items-center gap-2">
+                          <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
+                          Residential
+                        </span>
+                        <span className="font-bold">{formatNumber(arpuReport.customerSegment.residential.subs)}</span>
+                      </div>
+                      <div className="flex justify-between items-center py-1 border-b">
+                        <span className="text-sm font-medium flex items-center gap-2">
+                          <span className="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>
+                          Prepaid
+                        </span>
+                        <span className="font-bold">{formatNumber(arpuReport.customerSegment.prepaid.subs)}</span>
+                      </div>
+                      <div className="flex justify-between items-center py-1">
+                        <span className="text-sm font-medium flex items-center gap-2">
+                          <span className="w-3 h-3 rounded-full bg-indigo-500 inline-block"></span>
+                          Corporate
+                        </span>
+                        <span className="font-bold">{formatNumber(arpuReport.customerSegment.corporate.subs)}</span>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {arpuReport.churnByService && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <AlertTriangle className="h-5 w-5 text-red-500" />
+                      Churn by Service Type
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="h-[280px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={[
+                          { name: "Overall", churn: arpuReport.churnByService.overall },
+                          { name: "Internet", churn: arpuReport.churnByService.internet },
+                          { name: "TV", churn: arpuReport.churnByService.tv },
+                          { name: "VoIP", churn: arpuReport.churnByService.voip }
+                        ]} layout="vertical" margin={{ left: 10, right: 30 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                          <XAxis type="number" tickFormatter={(v) => `${v.toFixed(1)}%`} tick={{ fontSize: 11 }} />
+                          <YAxis type="category" dataKey="name" tick={{ fontSize: 12, fontWeight: 600 }} width={70} />
+                          <Tooltip formatter={(value: number) => `${Number(value).toFixed(2)}%`} />
+                          <Bar dataKey="churn" name="Churn Rate">
+                            <Cell fill="#ef4444" />
+                            <Cell fill="#3b82f6" />
+                            <Cell fill="#f59e0b" />
+                            <Cell fill="#8b5cf6" />
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="mt-4 space-y-2">
+                      <div className="flex justify-between items-center py-1 border-b">
+                        <span className="text-sm font-medium text-red-600">Overall</span>
+                        <span className="font-bold">{arpuReport.churnByService.overall.toFixed(2)}%</span>
+                      </div>
+                      <div className="flex justify-between items-center py-1 border-b">
+                        <span className="text-sm font-medium text-blue-600">Internet</span>
+                        <span className="font-bold">{arpuReport.churnByService.internet.toFixed(2)}%</span>
+                      </div>
+                      <div className="flex justify-between items-center py-1 border-b">
+                        <span className="text-sm font-medium text-amber-600">TV</span>
+                        <span className="font-bold">{arpuReport.churnByService.tv.toFixed(2)}%</span>
+                      </div>
+                      <div className="flex justify-between items-center py-1">
+                        <span className="text-sm font-medium text-purple-600">VoIP</span>
+                        <span className="font-bold">{arpuReport.churnByService.voip.toFixed(2)}%</span>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
             </div>
 
             <Card className="mb-6">
