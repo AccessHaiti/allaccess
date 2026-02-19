@@ -808,33 +808,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // CEO Dashboard Summary - merges full subscriber database (revenue/subscribers) with Excel ARPU/churn data
   app.get("/api/analytics/ceo/summary", requireAuth, requirePage('ceo'), async (req, res) => {
     try {
+      await subscriberService.loadData();
       const subSummary = subscriberService.getSummary();
       const byEntity = subscriberService.getRevenueByEntity();
       const byDepartment = subscriberService.getRevenueByDepartment();
-
-      let excelData: any = null;
-      const arpuDataPath = './server/arpu-report-data.json';
-      if (fs.existsSync(arpuDataPath)) {
-        excelData = JSON.parse(fs.readFileSync(arpuDataPath, 'utf-8'));
-      }
 
       const entityMap: Record<string, any> = {};
       for (const e of byEntity) {
         entityMap[e.entity] = e;
       }
-      const ah = entityMap['Access Haiti'] || { activeAccounts: 0, totalAccounts: 0, activeMRR: 0, onHoldMRR: 0, churnedAccounts: 0 };
-      const hn = entityMap['Hainet'] || { activeAccounts: 0, totalAccounts: 0, activeMRR: 0, onHoldMRR: 0, churnedAccounts: 0 };
-      const th = entityMap['Tele Haiti'] || { activeAccounts: 0, totalAccounts: 0, activeMRR: 0, onHoldMRR: 0, churnedAccounts: 0 };
+      const ah = entityMap['Access Haiti'] || { activeAccounts: 0, totalAccounts: 0, activeMRR: 0, onHoldMRR: 0, churnedAccounts: 0, churnRate: 0 };
+      const hn = entityMap['Hainet'] || { activeAccounts: 0, totalAccounts: 0, activeMRR: 0, onHoldMRR: 0, churnedAccounts: 0, churnRate: 0 };
+      const th = entityMap['Tele Haiti'] || { activeAccounts: 0, totalAccounts: 0, activeMRR: 0, onHoldMRR: 0, churnedAccounts: 0, churnRate: 0 };
 
-      const excelChurn = {
-        ah: excelData?.entities?.accessHaiti?.churnRate ?? 0,
-        hn: excelData?.entities?.hainet?.churnRate ?? 0,
-        th: excelData?.entities?.teleHaiti?.churnRate ?? 0,
-      };
-      const avgChurn = (excelChurn.ah + excelChurn.hn + excelChurn.th) / 3;
+      const avgChurn = subSummary.averageChurn;
 
       const totalActive = subSummary.activeAccounts;
       const totalMRR = subSummary.totalMRR;
@@ -854,11 +843,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (subSummary.atRiskMRR > 500000) {
         alerts.push({ severity: 'critical', message: `$${(subSummary.atRiskMRR / 1000).toFixed(0)}K MRR at risk from on-hold accounts`, entity: 'HTV Group' });
       }
-      if (excelChurn.ah > 5) {
-        alerts.push({ severity: 'warning', message: `Access Haiti: ${excelChurn.ah.toFixed(2)}% monthly churn rate`, entity: 'Access Haiti' });
+      if (ah.churnRate > 5) {
+        alerts.push({ severity: 'warning', message: `Access Haiti: ${ah.churnRate.toFixed(2)}% monthly churn rate`, entity: 'Access Haiti' });
       }
-      if (excelChurn.th > 4) {
-        alerts.push({ severity: 'warning', message: `Tele Haiti: ${excelChurn.th.toFixed(2)}% monthly churn rate`, entity: 'Tele Haiti' });
+      if (th.churnRate > 4) {
+        alerts.push({ severity: 'warning', message: `Tele Haiti: ${th.churnRate.toFixed(2)}% monthly churn rate`, entity: 'Tele Haiti' });
       }
       for (const e of byEntity) {
         if (e.onHoldMRR > 100000) {
@@ -898,7 +887,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             freeAccounts: ah.activeFreeAccounts || 0,
             totalAccounts: ah.totalAccounts,
             arpu: ah.activeAccounts > 0 ? ah.activeMRR / ah.activeAccounts : 0,
-            churn: excelChurn.ah,
+            churn: ah.churnRate || 0,
             onHoldMRR: ah.onHoldMRR,
             churnedAccounts: ah.churnedAccounts,
           },
@@ -910,7 +899,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             freeAccounts: hn.activeFreeAccounts || 0,
             totalAccounts: hn.totalAccounts,
             arpu: hn.activeAccounts > 0 ? hn.activeMRR / hn.activeAccounts : 0,
-            churn: excelChurn.hn,
+            churn: hn.churnRate || 0,
             onHoldMRR: hn.onHoldMRR,
             churnedAccounts: hn.churnedAccounts,
           },
@@ -922,7 +911,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             freeAccounts: th.activeFreeAccounts || 0,
             totalAccounts: th.totalAccounts,
             arpu: th.activeAccounts > 0 ? th.activeMRR / th.activeAccounts : 0,
-            churn: excelChurn.th,
+            churn: th.churnRate || 0,
             onHoldMRR: th.onHoldMRR,
             churnedAccounts: th.churnedAccounts,
           }
@@ -1520,12 +1509,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const filters = extractOutageFilters(req.query);
       const monthlyOutages = outageService.getMonthlyOutageStats(filters);
 
-      subscriberService.loadData();
+      await subscriberService.loadData();
       const prepaidChurn = await bigQueryService.getPrepaidChurn({});
       const monthlyChurnTrend = prepaidChurn.monthlyTrend || [];
       const churnByDept = prepaidChurn.churnByDepartment || [];
 
-      const excelRevenue = subscriberService.getAllExcelRevenue();
+      const bqRevenue = await subscriberService.getMonthlyRevenueForCorrelation();
 
       const churnMap = new Map<string, { churnRate: number; churned: number; activeBase: number }>();
       for (const c of monthlyChurnTrend) {
@@ -1533,10 +1522,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const revenueMap = new Map<string, { totalMRR: number; ah: number; hn: number; th: number }>();
-      for (const r of excelRevenue) {
-        if (r.month >= '2024-06') {
-          revenueMap.set(r.month, { totalMRR: r.totalRevenue, ah: r.ahRevenue, hn: r.hnRevenue, th: r.thRevenue });
-        }
+      for (const r of bqRevenue) {
+        revenueMap.set(r.month, { totalMRR: r.totalMRR, ah: r.ah, hn: r.hn, th: r.th });
       }
 
       const correlation = monthlyOutages.map(o => {
@@ -1577,9 +1564,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         };
       });
 
+      const monthlyRevenue = bqRevenue.filter(r => r.month >= '2024-06').map(r => ({
+        month: r.month,
+        totalRevenue: r.totalMRR,
+        ahRevenue: r.ah,
+        hnRevenue: r.hn,
+        thRevenue: r.th,
+      }));
+
       res.json({
         monthlyCorrelation: correlation,
-        monthlyRevenue: excelRevenue.filter(r => r.month >= '2024-06'),
+        monthlyRevenue,
         departmentCorrelation,
         departmentOutages: deptOutages,
         churnTrend: monthlyChurnTrend,
@@ -1592,7 +1587,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/analytics/network/subscriber-revenue", requireAuth, requirePage("network-impact"), async (req, res) => {
     try {
-      subscriberService.loadData();
+      await subscriberService.loadData();
       outageService.loadData();
       const filters = extractOutageFilters(req.query);
 

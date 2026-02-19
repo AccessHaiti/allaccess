@@ -359,7 +359,7 @@ export default function CEODashboard() {
                 <BarChart3 className="h-8 w-8 flex-shrink-0 mt-1" />
                 <div>
                   <h3 className="font-bold text-lg mb-1">Executive Summary</h3>
-                  <p className="text-lg text-blue-100">{summary.aiInsight}</p>
+                  <p className="text-lg text-gray-700">{summary.aiInsight}</p>
                 </div>
               </div>
             </CardContent>
@@ -386,7 +386,7 @@ export default function CEODashboard() {
                 <div>
                   <p className="text-sm font-medium text-purple-600">Average ARPU</p>
                   <p className="text-2xl font-bold text-purple-800">{formatCurrency(summary.averageARPU)}</p>
-                  <p className="text-xs text-purple-600 mt-1">Per active user — Jan 2026</p>
+                  <p className="text-xs text-purple-600 mt-1">Per active user — {summary.dataMonth ? new Date(summary.dataMonth + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Loading...'}</p>
                 </div>
                 <Activity className="h-10 w-10 text-purple-400" />
               </div>
@@ -401,7 +401,7 @@ export default function CEODashboard() {
                   <p className={`text-2xl font-bold ${summary.averageChurn > 5 ? "text-red-600" : "text-orange-800"}`}>
                     {summary.averageChurn.toFixed(2)}%
                   </p>
-                  <p className="text-xs text-orange-600 mt-1">Dec 2025 avg across entities</p>
+                  <p className="text-xs text-orange-600 mt-1">{summary.dataMonth ? new Date(summary.dataMonth + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : ''} avg across entities</p>
                 </div>
                 <TrendingDown className="h-10 w-10 text-orange-400" />
               </div>

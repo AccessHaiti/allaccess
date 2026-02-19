@@ -1,35 +1,28 @@
-import fs from 'fs';
-import path from 'path';
-import { parse } from 'csv-parse/sync';
-import { createRequire } from 'module';
-const require2 = createRequire(import.meta.url);
-const XLSX = require2('xlsx');
+import { BigQuery } from '@google-cloud/bigquery';
 
-interface SubscriberRecord {
-  accountId: string;
-  city: string;
-  department: string;
-  serviceStatus: string;
-  planValue: number;
-  paymentType: string;
-  company: string;
-  servicePlan: string;
+interface SubscriberSummary {
+  totalAccounts: number;
+  activeAccounts: number;
+  activeFreeAccounts: number;
+  onHoldAccounts: number;
+  onHoldPayingAccounts: number;
+  cancelledAccounts: number;
+  totalMRR: number;
+  onHoldMRR: number;
+  atRiskMRR: number;
+  dataMonth: string;
+  averageChurn: number;
 }
 
-interface ExcelRevenue {
-  month: string;
-  ahRevenue: number;
-  hnRevenue: number;
-  thRevenue: number;
-  totalRevenue: number;
-  ahChurnPct: number;
-  hnChurnPct: number;
-  thChurnPct: number;
-  totalChurnPct: number;
-  ahARPU: number;
-  hnARPU: number;
-  thARPU: number;
-  htvARPU: number;
+interface EntityRevenue {
+  entity: string;
+  activeAccounts: number;
+  activeFreeAccounts: number;
+  totalAccounts: number;
+  activeMRR: number;
+  onHoldMRR: number;
+  churnedAccounts: number;
+  churnRate: number;
 }
 
 interface DepartmentRevenue {
@@ -45,329 +38,493 @@ interface DepartmentRevenue {
   topPlans: Array<{ plan: string; count: number; revenue: number }>;
 }
 
-interface EntityRevenue {
-  entity: string;
-  activeAccounts: number;
-  totalAccounts: number;
-  activeMRR: number;
-  onHoldMRR: number;
-  churnedAccounts: number;
-}
-
-const DEPT_NORMALIZE: Record<string, string> = {
-  'Ouest': 'Ouest',
-  'ouest': 'Ouest',
-  'Port au Prince': 'Ouest',
-  'port au prince': 'Ouest',
-  'Artibonite': 'Artibonite',
-  'artibonite': 'Artibonite',
-  'Nord': 'Nord',
-  'nord': 'Nord',
-  'Sud': 'Sud',
-  'sud': 'Sud',
-  'Centre': 'Centre',
-  'centre': 'Centre',
-  'Sud-Est': 'Sud-Est',
-  'sud-est': 'Sud-Est',
-  'Nippes': 'Nippes',
-  'nippes': 'Nippes',
-  "Grand'Anse": "Grand'Anse",
-  "grand'anse": "Grand'Anse",
-  'GrandAnse': "Grand'Anse",
-  'grandanse': "Grand'Anse",
-  'Nord-Ouest': 'Nord-Ouest',
-  'nord-ouest': 'Nord-Ouest',
-  'Nord-Est': 'Nord-Est',
-  'nord-est': 'Nord-Est',
-};
-
 const COMPANY_MAP: Record<string, string> = {
   'AH': 'Access Haiti',
   'HN': 'Hainet',
   'TH': 'Tele Haiti',
 };
 
-const EXCEL_ROW_MAP = {
-  ahRevenue: 122,
-  hnRevenue: 227,
-  thRevenue: 243,
-  totalRevenue: 279,
-  ahChurnPct: 119,
-  hnChurnPct: 224,
-  thChurnPct: 241,
-  totalChurnPct: 268,
-  ahARPU: 123,
-  hnARPU: 228,
-  thARPU: 244,
-  htvARPU: 281,
-};
+const FX_CTE = `
+  fx_rates AS (
+    SELECT 2020 as year, 95.0 as htg_per_usd UNION ALL
+    SELECT 2021, 100.0 UNION ALL
+    SELECT 2022, 115.0 UNION ALL
+    SELECT 2023, 125.0 UNION ALL
+    SELECT 2024, 131.0 UNION ALL
+    SELECT 2025, 131.0 UNION ALL
+    SELECT 2026, 131.0
+  )
+`;
+
+const PROJECT_ID = 'looker-studio-htv';
+const VW_ACCOUNT = 'IH_HTV_JPC.vw_Account_Info';
+const VW_BILLING = 'IH_HTV_JPC.vw_Billing_Consolidated';
 
 class SubscriberService {
-  private records: SubscriberRecord[] = [];
-  private loaded = false;
-  private excelData: ExcelRevenue[] = [];
-  private excelLoaded = false;
+  private bigquery: BigQuery | null = null;
+  private cache: {
+    summary: SubscriberSummary | null;
+    byEntity: EntityRevenue[] | null;
+    byDepartment: DepartmentRevenue[] | null;
+    lastRefresh: number;
+  } = { summary: null, byEntity: null, byDepartment: null, lastRefresh: 0 };
 
-  loadExcelData() {
-    if (this.excelLoaded) return;
-    const filePath = path.join(process.cwd(), 'attached_assets', 'HTV_Subcriber_ARPU_Report_February_2026_1770784152304.xlsx');
-    if (!fs.existsSync(filePath)) {
-      console.error('Excel ARPU report not found:', filePath);
-      return;
-    }
+  private CACHE_TTL = 4 * 60 * 60 * 1000; // 4 hours
 
-    const wb = XLSX.readFile(filePath);
-    const ws = wb.Sheets[wb.SheetNames[0]];
-    const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
+  private initializeBigQuery() {
+    if (this.bigquery) return;
+    const credentials = process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON || process.env.GOOGLE_APPLICATION_CREDENTIALS;
+    if (!credentials) throw new Error('BigQuery credentials not configured');
 
-    const dateColumns: Array<{ col: number; date: Date }> = [];
-    for (let col = 1; col <= range.e.c; col++) {
-      const cell = ws[XLSX.utils.encode_cell({ r: 0, c: col })];
-      if (cell && cell.t === 'n' && cell.v > 40000) {
-        const date = XLSX.SSF.parse_date_code(cell.v);
-        dateColumns.push({ col, date: new Date(date.y, date.m - 1, date.d) });
+    let keyFile;
+    try {
+      keyFile = JSON.parse(credentials);
+    } catch {
+      try {
+        keyFile = JSON.parse(Buffer.from(credentials, 'base64').toString('utf-8'));
+      } catch {
+        const cleaned = credentials.trim().replace(/\s+/g, ' ');
+        keyFile = JSON.parse(cleaned);
       }
     }
 
-    for (const { col, date } of dateColumns) {
-      const getVal = (row: number): number => {
-        const cell = ws[XLSX.utils.encode_cell({ r: row - 1, c: col })];
-        return cell && typeof cell.v === 'number' ? cell.v : 0;
-      };
+    this.bigquery = new BigQuery({ projectId: PROJECT_ID, credentials: keyFile });
+  }
 
-      const monthStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  private isCacheValid(): boolean {
+    if (!this.cache.summary) return false;
+    const now = Date.now();
+    const age = now - this.cache.lastRefresh;
+    if (age > this.CACHE_TTL) return false;
+    const refreshHour = 5;
+    const lastRefreshDate = new Date(this.cache.lastRefresh);
+    const todayRefresh = new Date();
+    todayRefresh.setHours(refreshHour, 0, 0, 0);
+    if (now >= todayRefresh.getTime() && lastRefreshDate < todayRefresh) return false;
+    return true;
+  }
 
-      this.excelData.push({
-        month: monthStr,
-        ahRevenue: getVal(EXCEL_ROW_MAP.ahRevenue),
-        hnRevenue: getVal(EXCEL_ROW_MAP.hnRevenue),
-        thRevenue: getVal(EXCEL_ROW_MAP.thRevenue),
-        totalRevenue: getVal(EXCEL_ROW_MAP.totalRevenue),
-        ahChurnPct: getVal(EXCEL_ROW_MAP.ahChurnPct),
-        hnChurnPct: getVal(EXCEL_ROW_MAP.hnChurnPct),
-        thChurnPct: getVal(EXCEL_ROW_MAP.thChurnPct),
-        totalChurnPct: getVal(EXCEL_ROW_MAP.totalChurnPct),
-        ahARPU: getVal(EXCEL_ROW_MAP.ahARPU),
-        hnARPU: getVal(EXCEL_ROW_MAP.hnARPU),
-        thARPU: getVal(EXCEL_ROW_MAP.thARPU),
-        htvARPU: getVal(EXCEL_ROW_MAP.htvARPU),
-      });
+  async loadData() {
+    if (this.isCacheValid()) return;
+    this.initializeBigQuery();
+    console.log('🔄 Refreshing subscriber data from BigQuery...');
+
+    try {
+      await Promise.all([
+        this.loadSummary(),
+        this.loadByEntity(),
+        this.loadByDepartment(),
+      ]);
+      this.cache.lastRefresh = Date.now();
+      console.log('✅ Subscriber data refreshed from BigQuery');
+    } catch (error) {
+      console.error('❌ Failed to refresh subscriber data from BigQuery:', error);
+      if (this.cache.summary) {
+        console.log('⚠️ Using stale cache data');
+        return;
+      }
+      throw error;
     }
-
-    this.excelData.sort((a, b) => a.month.localeCompare(b.month));
-    this.excelLoaded = true;
-    console.log(`✅ Excel ARPU data loaded: ${this.excelData.length} months`);
   }
 
-  getLatestExcelRevenue(): ExcelRevenue | null {
-    this.loadExcelData();
-    if (this.excelData.length === 0) return null;
-    return this.excelData[this.excelData.length - 1];
-  }
+  private async loadSummary() {
+    const accountQuery = `
+      SELECT
+        COUNT(*) as total_accounts,
+        COUNTIF(service_status = 'Active' AND plan_value > 0) as active_paying,
+        COUNTIF(service_status = 'Active' AND (plan_value = 0 OR plan_value IS NULL)) as active_free,
+        COUNTIF(service_status = 'On-Hold') as on_hold,
+        COUNTIF(service_status = 'On-Hold' AND plan_value > 0) as on_hold_paying,
+        COUNTIF(service_status = 'Cancelled') as cancelled
+      FROM \`${PROJECT_ID}.${VW_ACCOUNT}\`
+    `;
 
-  getExcelRevenueByMonth(month: string): ExcelRevenue | null {
-    this.loadExcelData();
-    return this.excelData.find(d => d.month === month) || null;
-  }
+    const mrrQuery = `
+      WITH ${FX_CTE},
+      monthly_totals AS (
+        SELECT
+          FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as period,
+          COUNT(DISTINCT account_id) as unique_accounts
+        FROM \`${PROJECT_ID}.${VW_BILLING}\`
+        WHERE trans_type = 'Subscription'
+          AND status = 'Active'
+          AND TIMESTAMP(CHARGED_TIME) >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 90 DAY)
+        GROUP BY period
+        ORDER BY period DESC
+      ),
+      best_month AS (
+        SELECT period
+        FROM monthly_totals
+        ORDER BY unique_accounts DESC
+        LIMIT 1
+      )
+      SELECT
+        bm.period as data_month,
+        SUM(CASE
+          WHEN b.HTV_Company = 'TH' THEN b.amount / COALESCE(fx.htg_per_usd, 131.0)
+          ELSE b.amount
+        END) as total_mrr,
+        SUM(CASE
+          WHEN b.HTV_Company = 'TH' THEN b.amount / COALESCE(fx.htg_per_usd, 131.0)
+          ELSE b.amount
+        END) as total_mrr_all_status,
+        COUNT(DISTINCT b.account_id) as billing_subscribers
+      FROM \`${PROJECT_ID}.${VW_BILLING}\` b
+      LEFT JOIN fx_rates fx ON EXTRACT(YEAR FROM TIMESTAMP(b.CHARGED_TIME)) = fx.year
+      CROSS JOIN best_month bm
+      WHERE FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(b.CHARGED_TIME)) = bm.period
+        AND b.trans_type = 'Subscription'
+        AND b.status = 'Active'
+      GROUP BY bm.period
+    `;
 
-  getAllExcelRevenue(): ExcelRevenue[] {
-    this.loadExcelData();
-    return this.excelData;
-  }
+    const onHoldMrrQuery = `
+      WITH ${FX_CTE},
+      monthly_totals AS (
+        SELECT
+          FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as period,
+          COUNT(DISTINCT account_id) as unique_accounts
+        FROM \`${PROJECT_ID}.${VW_BILLING}\`
+        WHERE trans_type = 'Subscription'
+          AND TIMESTAMP(CHARGED_TIME) >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 90 DAY)
+        GROUP BY period
+        ORDER BY period DESC
+      ),
+      best_month AS (
+        SELECT period
+        FROM monthly_totals
+        ORDER BY unique_accounts DESC
+        LIMIT 1
+      )
+      SELECT
+        SUM(CASE
+          WHEN b.HTV_Company = 'TH' THEN b.amount / COALESCE(fx.htg_per_usd, 131.0)
+          ELSE b.amount
+        END) as on_hold_mrr
+      FROM \`${PROJECT_ID}.${VW_BILLING}\` b
+      LEFT JOIN fx_rates fx ON EXTRACT(YEAR FROM TIMESTAMP(b.CHARGED_TIME)) = fx.year
+      CROSS JOIN best_month bm
+      WHERE FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(b.CHARGED_TIME)) = bm.period
+        AND b.trans_type = 'Subscription'
+        AND b.status = 'On-Hold'
+    `;
 
-  loadData() {
-    if (this.loaded) return;
-    const filePath = path.join(process.cwd(), 'attached_assets', 'Dual_21_ALL_(1)_1770821780206.txt');
-    if (!fs.existsSync(filePath)) {
-      console.error('Subscriber data file not found:', filePath);
-      return;
+    const churnQuery = `
+      WITH monthly_subs AS (
+        SELECT
+          HTV_Company as company,
+          FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as period,
+          COUNT(DISTINCT account_id) as subs
+        FROM \`${PROJECT_ID}.${VW_BILLING}\`
+        WHERE trans_type = 'Subscription'
+          AND status = 'Active'
+          AND TIMESTAMP(CHARGED_TIME) >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 180 DAY)
+        GROUP BY company, period
+      ),
+      churn_calc AS (
+        SELECT
+          curr.company,
+          curr.period,
+          prev.subs as prev_subs,
+          curr.subs as curr_subs,
+          SAFE_DIVIDE(GREATEST(prev.subs - curr.subs, 0), prev.subs) * 100 as churn_rate
+        FROM monthly_subs curr
+        JOIN monthly_subs prev ON curr.company = prev.company
+          AND curr.period = FORMAT_DATE('%Y-%m', DATE_ADD(PARSE_DATE('%Y-%m', prev.period), INTERVAL 1 MONTH))
+        WHERE prev.subs > 0
+      )
+      SELECT
+        company as COMPANY,
+        AVG(churn_rate) as avg_churn
+      FROM churn_calc
+      GROUP BY company
+    `;
+
+    const [[accountRows], [mrrRows], [onHoldRows], [churnRows]] = await Promise.all([
+      this.bigquery!.query({ query: accountQuery }),
+      this.bigquery!.query({ query: mrrQuery }),
+      this.bigquery!.query({ query: onHoldMrrQuery }),
+      this.bigquery!.query({ query: churnQuery }),
+    ]);
+
+    const acct = accountRows[0] || {};
+    const mrr = mrrRows[0] || {};
+    const onHoldMrr = parseFloat(onHoldRows[0]?.on_hold_mrr) || 0;
+
+    const churnByEntity: Record<string, number> = {};
+    for (const row of churnRows) {
+      churnByEntity[row.COMPANY] = parseFloat(row.avg_churn) || 0;
     }
+    const churnValues = Object.values(churnByEntity);
+    const avgChurn = churnValues.length > 0 ? churnValues.reduce((a, b) => a + b, 0) / churnValues.length : 0;
 
-    const raw = fs.readFileSync(filePath, 'utf-8');
-    const rows = parse(raw, {
-      columns: true,
-      skip_empty_lines: true,
-      relax_quotes: true,
-      relax_column_count: true,
-    }) as Record<string, string>[];
+    const totalMRR = parseFloat(mrr.total_mrr) || 0;
+    const billingSubscribers = parseInt(mrr.billing_subscribers) || 0;
 
-    for (const row of rows) {
-      const dept = (row['sub_state'] || '').trim();
-      const normalizedDept = DEPT_NORMALIZE[dept] || DEPT_NORMALIZE[dept.toLowerCase()] || dept;
-      const company = row['COMPANY'] || '';
-      const planValue = parseFloat(row['plan_value'] || '0') || 0;
+    console.log(`📊 BigQuery CEO data: MRR=$${totalMRR.toFixed(0)}, Subscribers=${billingSubscribers}, On-Hold MRR=$${onHoldMrr.toFixed(0)}, Month=${mrr.data_month}, Avg Churn=${avgChurn.toFixed(2)}%`);
 
-      this.records.push({
-        accountId: row['bs_account_id'] || '',
-        city: row['sub_city'] || '',
-        department: normalizedDept,
-        serviceStatus: row['service_status'] || '',
-        planValue,
-        paymentType: row['payment_type'] || '',
-        company,
-        servicePlan: row['service_plan'] || '',
-      });
-    }
-
-    this.loaded = true;
-    console.log(`✅ Subscriber service loaded: ${this.records.length} records`);
-  }
-
-  getSummary() {
-    this.loadData();
-    this.loadExcelData();
-    const active = this.records.filter(r => r.serviceStatus === 'Active');
-    const activePaying = active.filter(r => r.planValue > 0);
-    const activeFree = active.filter(r => r.planValue === 0);
-    const onHold = this.records.filter(r => r.serviceStatus === 'On-Hold');
-    const onHoldPaying = onHold.filter(r => r.planValue > 0);
-    const cancelled = this.records.filter(r => r.serviceStatus === 'Cancelled');
-
-    const latest = this.getLatestExcelRevenue();
-    const totalMRR = latest ? latest.totalRevenue : 0;
-    const onHoldMRR = 0;
-
-    return {
-      totalAccounts: this.records.length,
-      activeAccounts: activePaying.length,
-      activeFreeAccounts: activeFree.length,
-      onHoldAccounts: onHold.length,
-      onHoldPayingAccounts: onHoldPaying.length,
-      cancelledAccounts: cancelled.length,
+    this.cache.summary = {
+      totalAccounts: parseInt(acct.total_accounts) || 0,
+      activeAccounts: parseInt(acct.active_paying) || 0,
+      activeFreeAccounts: parseInt(acct.active_free) || 0,
+      onHoldAccounts: parseInt(acct.on_hold) || 0,
+      onHoldPayingAccounts: parseInt(acct.on_hold_paying) || 0,
+      cancelledAccounts: parseInt(acct.cancelled) || 0,
       totalMRR,
-      onHoldMRR,
-      atRiskMRR: onHoldMRR,
-      dataMonth: latest ? latest.month : 'unknown',
+      onHoldMRR: onHoldMrr,
+      atRiskMRR: onHoldMrr,
+      dataMonth: mrr.data_month || 'unknown',
+      averageChurn: avgChurn,
     };
+  }
+
+  private async loadByEntity() {
+    const query = `
+      WITH ${FX_CTE},
+      monthly_totals AS (
+        SELECT
+          FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as period,
+          COUNT(DISTINCT account_id) as unique_accounts
+        FROM \`${PROJECT_ID}.${VW_BILLING}\`
+        WHERE trans_type = 'Subscription'
+          AND status = 'Active'
+          AND TIMESTAMP(CHARGED_TIME) >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 90 DAY)
+        GROUP BY period
+      ),
+      best_month AS (
+        SELECT period FROM monthly_totals ORDER BY unique_accounts DESC LIMIT 1
+      ),
+      entity_mrr AS (
+        SELECT
+          b.HTV_Company as company,
+          SUM(CASE
+            WHEN b.HTV_Company = 'TH' THEN b.amount / COALESCE(fx.htg_per_usd, 131.0)
+            ELSE b.amount
+          END) as active_mrr
+        FROM \`${PROJECT_ID}.${VW_BILLING}\` b
+        LEFT JOIN fx_rates fx ON EXTRACT(YEAR FROM TIMESTAMP(b.CHARGED_TIME)) = fx.year
+        CROSS JOIN best_month bm
+        WHERE FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(b.CHARGED_TIME)) = bm.period
+          AND b.trans_type = 'Subscription'
+          AND b.status = 'Active'
+        GROUP BY b.HTV_Company
+      ),
+      entity_on_hold AS (
+        SELECT
+          b.HTV_Company as company,
+          SUM(CASE
+            WHEN b.HTV_Company = 'TH' THEN b.amount / COALESCE(fx.htg_per_usd, 131.0)
+            ELSE b.amount
+          END) as on_hold_mrr
+        FROM \`${PROJECT_ID}.${VW_BILLING}\` b
+        LEFT JOIN fx_rates fx ON EXTRACT(YEAR FROM TIMESTAMP(b.CHARGED_TIME)) = fx.year
+        CROSS JOIN best_month bm
+        WHERE FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(b.CHARGED_TIME)) = bm.period
+          AND b.trans_type = 'Subscription'
+          AND b.status = 'On-Hold'
+        GROUP BY b.HTV_Company
+      ),
+      entity_accounts AS (
+        SELECT
+          COMPANY,
+          COUNTIF(service_status = 'Active' AND plan_value > 0) as active_paying,
+          COUNTIF(service_status = 'Active' AND (plan_value = 0 OR plan_value IS NULL)) as active_free,
+          COUNT(*) as total_accounts,
+          COUNTIF(service_status = 'Cancelled') as cancelled
+        FROM \`${PROJECT_ID}.${VW_ACCOUNT}\`
+        GROUP BY COMPANY
+      ),
+      billing_churn AS (
+        SELECT
+          HTV_Company as company,
+          FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as period,
+          COUNT(DISTINCT account_id) as subs
+        FROM \`${PROJECT_ID}.${VW_BILLING}\`
+        WHERE trans_type = 'Subscription'
+          AND status = 'Active'
+          AND TIMESTAMP(CHARGED_TIME) >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 180 DAY)
+        GROUP BY company, period
+      ),
+      churn_pairs AS (
+        SELECT
+          curr.company,
+          SAFE_DIVIDE(GREATEST(prev.subs - curr.subs, 0), prev.subs) * 100 as churn_rate
+        FROM billing_churn curr
+        JOIN billing_churn prev ON curr.company = prev.company
+          AND curr.period = FORMAT_DATE('%Y-%m', DATE_ADD(PARSE_DATE('%Y-%m', prev.period), INTERVAL 1 MONTH))
+        WHERE prev.subs > 0
+      ),
+      entity_churn AS (
+        SELECT company as COMPANY, AVG(churn_rate) as churn_rate
+        FROM churn_pairs
+        GROUP BY company
+      )
+      SELECT
+        ea.COMPANY,
+        ea.active_paying,
+        ea.active_free,
+        ea.total_accounts,
+        ea.cancelled,
+        COALESCE(em.active_mrr, 0) as active_mrr,
+        COALESCE(eoh.on_hold_mrr, 0) as on_hold_mrr,
+        COALESCE(ec.churn_rate, 0) as churn_rate
+      FROM entity_accounts ea
+      LEFT JOIN entity_mrr em ON ea.COMPANY = em.company
+      LEFT JOIN entity_on_hold eoh ON ea.COMPANY = eoh.company
+      LEFT JOIN entity_churn ec ON ea.COMPANY = ec.COMPANY
+      ORDER BY active_mrr DESC
+    `;
+
+    const [rows] = await this.bigquery!.query({ query });
+
+    this.cache.byEntity = rows.map((row: any) => ({
+      entity: COMPANY_MAP[row.COMPANY] || row.COMPANY,
+      activeAccounts: parseInt(row.active_paying) || 0,
+      activeFreeAccounts: parseInt(row.active_free) || 0,
+      totalAccounts: parseInt(row.total_accounts) || 0,
+      activeMRR: parseFloat(row.active_mrr) || 0,
+      onHoldMRR: parseFloat(row.on_hold_mrr) || 0,
+      churnedAccounts: parseInt(row.cancelled) || 0,
+      churnRate: parseFloat(row.churn_rate) || 0,
+    }));
+  }
+
+  private async loadByDepartment() {
+    const query = `
+      WITH ${FX_CTE},
+      monthly_totals AS (
+        SELECT
+          FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) as period,
+          COUNT(DISTINCT account_id) as unique_accounts
+        FROM \`${PROJECT_ID}.${VW_BILLING}\`
+        WHERE trans_type = 'Subscription'
+          AND status = 'Active'
+          AND TIMESTAMP(CHARGED_TIME) >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 90 DAY)
+        GROUP BY period
+      ),
+      best_month AS (
+        SELECT period FROM monthly_totals ORDER BY unique_accounts DESC LIMIT 1
+      ),
+      dept_billing AS (
+        SELECT
+          b.department,
+          SUM(CASE
+            WHEN b.status = 'Active' THEN
+              CASE WHEN b.HTV_Company = 'TH' THEN b.amount / COALESCE(fx.htg_per_usd, 131.0) ELSE b.amount END
+            ELSE 0
+          END) as active_mrr,
+          SUM(CASE
+            WHEN b.status = 'On-Hold' THEN
+              CASE WHEN b.HTV_Company = 'TH' THEN b.amount / COALESCE(fx.htg_per_usd, 131.0) ELSE b.amount END
+            ELSE 0
+          END) as at_risk_mrr,
+          COUNT(DISTINCT CASE WHEN b.status = 'Active' THEN b.account_id END) as billing_accounts,
+          COUNTIF(b.payment_type = 'Prepaid' AND b.status = 'Active') as prepaid_count,
+          COUNTIF(b.status = 'Active') as total_txns
+        FROM \`${PROJECT_ID}.${VW_BILLING}\` b
+        LEFT JOIN fx_rates fx ON EXTRACT(YEAR FROM TIMESTAMP(b.CHARGED_TIME)) = fx.year
+        CROSS JOIN best_month bm
+        WHERE FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(b.CHARGED_TIME)) = bm.period
+          AND b.trans_type = 'Subscription'
+          AND b.status IN ('Active', 'On-Hold')
+          AND b.department IS NOT NULL AND b.department != ''
+        GROUP BY b.department
+      ),
+      dept_accounts AS (
+        SELECT
+          sub_state as department,
+          COUNTIF(service_status = 'Active' AND plan_value > 0) as active_accounts,
+          COUNTIF(service_status = 'On-Hold') as on_hold_accounts,
+          COUNTIF(service_status = 'Cancelled') as cancelled_accounts,
+          COUNT(*) as total_accounts
+        FROM \`${PROJECT_ID}.${VW_ACCOUNT}\`
+        WHERE sub_state IS NOT NULL AND sub_state != ''
+        GROUP BY sub_state
+      )
+      SELECT
+        COALESCE(da.department, db.department) as department,
+        COALESCE(da.active_accounts, 0) as active_accounts,
+        COALESCE(da.on_hold_accounts, 0) as on_hold_accounts,
+        COALESCE(da.cancelled_accounts, 0) as cancelled_accounts,
+        COALESCE(da.total_accounts, 0) as total_accounts,
+        COALESCE(db.active_mrr, 0) as active_mrr,
+        COALESCE(db.at_risk_mrr, 0) as at_risk_mrr,
+        COALESCE(db.billing_accounts, 0) as billing_accounts,
+        SAFE_DIVIDE(COALESCE(db.prepaid_count, 0), COALESCE(db.total_txns, 1)) * 100 as prepaid_pct
+      FROM dept_accounts da
+      FULL OUTER JOIN dept_billing db ON da.department = db.department
+      WHERE COALESCE(da.department, db.department) IS NOT NULL
+      ORDER BY active_mrr DESC
+    `;
+
+    const [rows] = await this.bigquery!.query({ query });
+
+    this.cache.byDepartment = rows.map((row: any) => {
+      const activeAccounts = parseInt(row.active_accounts) || 0;
+      const activeMRR = parseFloat(row.active_mrr) || 0;
+      return {
+        department: row.department || 'Unknown',
+        activeAccounts,
+        onHoldAccounts: parseInt(row.on_hold_accounts) || 0,
+        cancelledAccounts: parseInt(row.cancelled_accounts) || 0,
+        totalAccounts: parseInt(row.total_accounts) || 0,
+        activeMRR,
+        atRiskMRR: parseFloat(row.at_risk_mrr) || 0,
+        avgARPU: activeAccounts > 0 ? activeMRR / activeAccounts : 0,
+        prepaidPct: parseFloat(row.prepaid_pct) || 0,
+        topPlans: [],
+      };
+    });
+  }
+
+  getSummary(): SubscriberSummary {
+    if (!this.cache.summary) {
+      return {
+        totalAccounts: 0, activeAccounts: 0, activeFreeAccounts: 0,
+        onHoldAccounts: 0, onHoldPayingAccounts: 0, cancelledAccounts: 0,
+        totalMRR: 0, onHoldMRR: 0, atRiskMRR: 0, dataMonth: 'loading', averageChurn: 0,
+      };
+    }
+    return this.cache.summary;
+  }
+
+  getRevenueByEntity(): EntityRevenue[] {
+    return this.cache.byEntity || [];
   }
 
   getRevenueByDepartment(): DepartmentRevenue[] {
-    this.loadData();
-    this.loadExcelData();
-    const deptMap = new Map<string, SubscriberRecord[]>();
-
-    for (const r of this.records) {
-      const dept = r.department;
-      if (!dept || dept === 'na' || dept === '' || dept === ' ') continue;
-      const haitiDepts = ['Ouest', 'Artibonite', 'Nord', 'Sud', 'Centre', 'Sud-Est', 'Nippes', "Grand'Anse", 'Nord-Ouest', 'Nord-Est'];
-      const mappedDept = haitiDepts.includes(dept) ? dept : 'Diaspora/Other';
-      if (!deptMap.has(mappedDept)) deptMap.set(mappedDept, []);
-      deptMap.get(mappedDept)!.push(r);
-    }
-
-    const latest = this.getLatestExcelRevenue();
-    const excelTotal = latest ? latest.totalRevenue : 0;
-    const grossTotal = this.records
-      .filter(r => r.serviceStatus === 'Active' && r.planValue > 0)
-      .reduce((s, r) => s + r.planValue, 0);
-    const revenueRatio = grossTotal > 0 ? excelTotal / grossTotal : 1;
-
-    const results: DepartmentRevenue[] = [];
-
-    for (const [dept, records] of Array.from(deptMap.entries())) {
-      const active = records.filter((r: SubscriberRecord) => r.serviceStatus === 'Active' && r.planValue > 0);
-      const onHold = records.filter((r: SubscriberRecord) => r.serviceStatus === 'On-Hold' && r.planValue > 0);
-      const cancelled = records.filter((r: SubscriberRecord) => r.serviceStatus === 'Cancelled');
-      const grossMRR = active.reduce((s: number, r: SubscriberRecord) => s + r.planValue, 0);
-      const activeMRR = grossMRR * revenueRatio;
-      const grossAtRisk = onHold.reduce((s: number, r: SubscriberRecord) => s + r.planValue, 0);
-      const atRiskMRR = grossAtRisk * revenueRatio;
-      const prepaidCount = active.filter((r: SubscriberRecord) => r.paymentType === 'Prepaid').length;
-
-      const planCounts = new Map<string, { count: number; revenue: number }>();
-      for (const r of active) {
-        const plans = r.servicePlan.split(';').map((p: string) => p.trim().replace(/\(\d+\)$/, '').trim());
-        for (const p of plans) {
-          if (!p) continue;
-          const existing = planCounts.get(p) || { count: 0, revenue: 0 };
-          existing.count++;
-          planCounts.set(p, existing);
-        }
-      }
-      const topPlans = Array.from(planCounts.entries())
-        .sort((a, b) => b[1].count - a[1].count)
-        .slice(0, 5)
-        .map(([plan, data]) => ({ plan, count: data.count, revenue: data.revenue }));
-
-      results.push({
-        department: dept,
-        activeAccounts: active.length,
-        onHoldAccounts: onHold.length,
-        cancelledAccounts: cancelled.length,
-        totalAccounts: records.length,
-        activeMRR,
-        atRiskMRR,
-        avgARPU: active.length > 0 ? activeMRR / active.length : 0,
-        prepaidPct: active.length > 0 ? (prepaidCount / active.length) * 100 : 0,
-        topPlans,
-      });
-    }
-
-    return results.sort((a, b) => b.activeMRR - a.activeMRR);
+    return this.cache.byDepartment || [];
   }
 
-  getRevenueByEntity(): (EntityRevenue & { activeFreeAccounts: number })[] {
-    this.loadData();
-    this.loadExcelData();
-    const entityMap = new Map<string, SubscriberRecord[]>();
-
-    for (const r of this.records) {
-      const entity = COMPANY_MAP[r.company] || r.company;
-      if (!entityMap.has(entity)) entityMap.set(entity, []);
-      entityMap.get(entity)!.push(r);
-    }
-
-    const latest = this.getLatestExcelRevenue();
-    const excelEntityRevenue: Record<string, number> = {
-      'Access Haiti': latest ? latest.ahRevenue : 0,
-      'Hainet': latest ? latest.hnRevenue : 0,
-      'Tele Haiti': latest ? latest.thRevenue : 0,
-    };
-
-    return Array.from(entityMap.entries()).map(([entity, records]) => {
-      const active = records.filter((r: SubscriberRecord) => r.serviceStatus === 'Active' && r.planValue > 0);
-      const activeFree = records.filter((r: SubscriberRecord) => r.serviceStatus === 'Active' && r.planValue === 0);
-      const onHold = records.filter((r: SubscriberRecord) => r.serviceStatus === 'On-Hold' && r.planValue > 0);
-      const cancelled = records.filter((r: SubscriberRecord) => r.serviceStatus === 'Cancelled');
-      return {
-        entity,
-        activeAccounts: active.length,
-        activeFreeAccounts: activeFree.length,
-        totalAccounts: records.length,
-        activeMRR: excelEntityRevenue[entity] || 0,
-        onHoldMRR: 0,
-        churnedAccounts: cancelled.length,
-      };
-    }).sort((a, b) => b.activeMRR - a.activeMRR);
-  }
-
-  getCityRevenue(department?: string): Array<{ city: string; department: string; activeAccounts: number; mrr: number }> {
-    this.loadData();
-    this.loadExcelData();
-
-    const latest = this.getLatestExcelRevenue();
-    const excelTotal = latest ? latest.totalRevenue : 0;
-    const grossTotal = this.records
-      .filter(r => r.serviceStatus === 'Active' && r.planValue > 0)
-      .reduce((s, r) => s + r.planValue, 0);
-    const revenueRatio = grossTotal > 0 ? excelTotal / grossTotal : 1;
-
-    const cityMap = new Map<string, { department: string; active: number; mrr: number }>();
-
-    for (const r of this.records) {
-      if (r.serviceStatus !== 'Active') continue;
-      if (department && r.department !== department) continue;
-      const city = r.city || 'Unknown';
-      const existing = cityMap.get(city) || { department: r.department, active: 0, mrr: 0 };
-      existing.active++;
-      existing.mrr += r.planValue * revenueRatio;
-      cityMap.set(city, existing);
-    }
-
-    return Array.from(cityMap.entries())
-      .map(([city, data]) => ({ city, department: data.department, activeAccounts: data.active, mrr: data.mrr }))
-      .sort((a, b) => b.mrr - a.mrr)
-      .slice(0, 30);
+  async getMonthlyRevenueForCorrelation(): Promise<Array<{ month: string; totalMRR: number; ah: number; hn: number; th: number }>> {
+    this.initializeBigQuery();
+    const query = `
+      WITH ${FX_CTE}
+      SELECT
+        FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(b.CHARGED_TIME)) as month,
+        SUM(CASE
+          WHEN b.HTV_Company = 'TH' THEN b.amount / COALESCE(fx.htg_per_usd, 131.0)
+          ELSE b.amount
+        END) as total_mrr,
+        SUM(CASE WHEN b.HTV_Company = 'AH' THEN b.amount ELSE 0 END) as ah,
+        SUM(CASE WHEN b.HTV_Company = 'HN' THEN b.amount ELSE 0 END) as hn,
+        SUM(CASE WHEN b.HTV_Company = 'TH' THEN b.amount / COALESCE(fx.htg_per_usd, 131.0) ELSE 0 END) as th
+      FROM \`${PROJECT_ID}.${VW_BILLING}\` b
+      LEFT JOIN fx_rates fx ON EXTRACT(YEAR FROM TIMESTAMP(b.CHARGED_TIME)) = fx.year
+      WHERE b.trans_type = 'Subscription'
+        AND b.status = 'Active'
+        AND TIMESTAMP(b.CHARGED_TIME) >= TIMESTAMP('2024-06-01')
+      GROUP BY month
+      ORDER BY month
+    `;
+    const [rows] = await this.bigquery!.query({ query });
+    return rows.map((r: any) => ({
+      month: r.month,
+      totalMRR: parseFloat(r.total_mrr) || 0,
+      ah: parseFloat(r.ah) || 0,
+      hn: parseFloat(r.hn) || 0,
+      th: parseFloat(r.th) || 0,
+    }));
   }
 }
 
