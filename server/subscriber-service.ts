@@ -218,7 +218,8 @@ class SubscriberService {
         FROM \`${PROJECT_ID}.${VW_BILLING}\`
         WHERE trans_type = 'Subscription'
           AND status = 'Active'
-          AND TIMESTAMP(CHARGED_TIME) >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 180 DAY)
+          AND TIMESTAMP(CHARGED_TIME) >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 365 DAY)
+          AND FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) < FORMAT_DATE('%Y-%m', CURRENT_DATE())
         GROUP BY company, period
       ),
       churn_calc AS (
@@ -342,7 +343,8 @@ class SubscriberService {
         FROM \`${PROJECT_ID}.${VW_BILLING}\`
         WHERE trans_type = 'Subscription'
           AND status = 'Active'
-          AND TIMESTAMP(CHARGED_TIME) >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 180 DAY)
+          AND TIMESTAMP(CHARGED_TIME) >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 365 DAY)
+          AND FORMAT_TIMESTAMP('%Y-%m', TIMESTAMP(CHARGED_TIME)) < FORMAT_DATE('%Y-%m', CURRENT_DATE())
         GROUP BY company, period
       ),
       churn_pairs AS (
