@@ -2,6 +2,11 @@ import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
+    if (res.status === 401) {
+      const sessionKey = ['/api/auth/session'];
+      queryClient.setQueryData(sessionKey, { authenticated: false });
+      queryClient.invalidateQueries({ queryKey: sessionKey });
+    }
     const text = (await res.text()) || res.statusText;
     throw new Error(`${res.status}: ${text}`);
   }
@@ -32,6 +37,15 @@ export const getQueryFn: <T>(options: {
     const res = await fetch(queryKey.join("/") as string, {
       credentials: "include",
     });
+
+    if (res.status === 401) {
+      const sessionKey = ['/api/auth/session'];
+      queryClient.setQueryData(sessionKey, { authenticated: false });
+      queryClient.invalidateQueries({ queryKey: sessionKey });
+      if (unauthorizedBehavior === "returnNull") {
+        return null;
+      }
+    }
 
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {
       return null;

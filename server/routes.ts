@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage, switchToBigQuery } from "./storage";
-import { entitySchema, bigQueryAdminSchema, insertSavedQuerySchema, dashboardUsers, createUserSchema, updateUserSchema, AVAILABLE_PAGES, ALLOWED_EMAIL_DOMAINS } from "@shared/schema";
+import { entitySchema, bigQueryAdminSchema, insertSavedQuerySchema, dashboardUsers, dashboardSessions, createUserSchema, updateUserSchema, AVAILABLE_PAGES, ALLOWED_EMAIL_DOMAINS } from "@shared/schema";
 import { sendConfirmationEmail, getConfirmationUrl } from "./email-service";
 import { bigQueryService } from "./bigquery-service";
 import { aiChatService } from "./ai-chat-service";
@@ -12,7 +12,7 @@ import { fuelService } from "./fuel-service";
 const outageService = new OutageService();
 import { db } from "./db";
 import { savedQueries } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { eq, lt } from "drizzle-orm";
 import * as fs from "fs";
 import * as path from "path";
 import * as crypto from "crypto";
@@ -27,22 +27,89 @@ interface SessionData {
   expiresAt: Date;
 }
 
-const sessions = new Map<string, SessionData>();
+const sessionCache = new Map<string, SessionData>();
 
 function generateSessionToken(): string {
   return crypto.randomBytes(32).toString('hex');
 }
 
-function requireAuth(req: Request & { session?: SessionData }, res: Response, next: NextFunction) {
+async function storeSession(token: string, data: SessionData) {
+  sessionCache.set(token, data);
+  try {
+    await db.insert(dashboardSessions).values({
+      token,
+      userId: data.userId,
+      username: data.username,
+      displayName: data.displayName,
+      role: data.role,
+      allowedPages: data.allowedPages,
+      expiresAt: data.expiresAt,
+    }).onConflictDoUpdate({
+      target: dashboardSessions.token,
+      set: {
+        userId: data.userId,
+        username: data.username,
+        displayName: data.displayName,
+        role: data.role,
+        allowedPages: data.allowedPages,
+        expiresAt: data.expiresAt,
+      },
+    });
+  } catch (e) {
+    console.error("Failed to persist session:", e);
+  }
+}
+
+async function getSession(token: string): Promise<SessionData | null> {
+  const cached = sessionCache.get(token);
+  if (cached) {
+    if (new Date() > cached.expiresAt) {
+      sessionCache.delete(token);
+      db.delete(dashboardSessions).where(eq(dashboardSessions.token, token)).catch(() => {});
+      return null;
+    }
+    return cached;
+  }
+  try {
+    const [row] = await db.select().from(dashboardSessions).where(eq(dashboardSessions.token, token));
+    if (!row || new Date() > row.expiresAt) {
+      if (row) db.delete(dashboardSessions).where(eq(dashboardSessions.token, token)).catch(() => {});
+      return null;
+    }
+    const session: SessionData = {
+      userId: row.userId,
+      username: row.username,
+      displayName: row.displayName,
+      role: row.role,
+      allowedPages: row.allowedPages,
+      expiresAt: row.expiresAt,
+    };
+    sessionCache.set(token, session);
+    return session;
+  } catch (e) {
+    console.error("Failed to load session from DB:", e);
+    return null;
+  }
+}
+
+async function deleteSession(token: string) {
+  sessionCache.delete(token);
+  try {
+    await db.delete(dashboardSessions).where(eq(dashboardSessions.token, token));
+  } catch (e) {
+    console.error("Failed to delete session:", e);
+  }
+}
+
+async function requireAuthAsync(req: Request & { session?: SessionData }, res: Response, next: NextFunction) {
   const sessionToken = req.headers.authorization?.replace('Bearer ', '') || req.cookies?.dashboardSession;
   
   if (!sessionToken) {
     return res.status(401).json({ error: 'Authentication required' });
   }
   
-  const session = sessions.get(sessionToken);
-  if (!session || new Date() > session.expiresAt) {
-    sessions.delete(sessionToken);
+  const session = await getSession(sessionToken);
+  if (!session) {
     return res.status(401).json({ error: 'Session expired or invalid' });
   }
   
@@ -95,14 +162,14 @@ async function seedAdminUser() {
 export async function registerRoutes(app: Express): Promise<Server> {
   await seedAdminUser();
 
-  app.use("/api/analytics", requireAuth);
-  app.use("/api/bigquery/datasets", requireAuth);
-  app.use("/api/bigquery/debug", requireAuth);
-  app.use("/api/bigquery/initialize", requireAuth);
-  app.use("/api/bigquery/status", requireAuth);
-  app.use("/api/query-center", requireAuth);
-  app.use("/api/saved-queries", requireAuth);
-  app.use("/api/admin", requireAuth, requireAdmin);
+  app.use("/api/analytics", requireAuthAsync);
+  app.use("/api/bigquery/datasets", requireAuthAsync);
+  app.use("/api/bigquery/debug", requireAuthAsync);
+  app.use("/api/bigquery/initialize", requireAuthAsync);
+  app.use("/api/bigquery/status", requireAuthAsync);
+  app.use("/api/query-center", requireAuthAsync);
+  app.use("/api/saved-queries", requireAuthAsync);
+  app.use("/api/admin", requireAuthAsync, requireAdmin);
 
   app.get("/api/auth/confirm", async (req, res) => {
     try {
@@ -164,7 +231,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/admin/users/:id/resend-invitation", requireAuth, requireAdmin, async (req, res) => {
+  app.post("/api/admin/users/:id/resend-invitation", requireAuthAsync, requireAdmin, async (req, res) => {
     try {
       const userId = parseInt(req.params.id);
       const [user] = await db.select().from(dashboardUsers).where(eq(dashboardUsers.id, userId));
@@ -224,7 +291,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const sessionToken = generateSessionToken();
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
       
-      sessions.set(sessionToken, {
+      await storeSession(sessionToken, {
         userId: user.id,
         username: user.username,
         displayName: user.displayName,
@@ -293,7 +360,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const sessionToken = generateSessionToken();
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-      sessions.set(sessionToken, {
+      await storeSession(sessionToken, {
         userId: user.id,
         username: user.username,
         displayName: user.displayName,
@@ -349,7 +416,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const sessionToken = generateSessionToken();
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
       
-      sessions.set(sessionToken, {
+      await storeSession(sessionToken, {
         userId: user.id,
         username: user.username,
         displayName: user.displayName,
@@ -383,36 +450,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/auth/logout", (req, res) => {
+  app.post("/api/auth/logout", async (req, res) => {
     const sessionToken = req.headers.authorization?.replace('Bearer ', '') || req.cookies?.dashboardSession;
     if (sessionToken) {
-      sessions.delete(sessionToken);
+      await deleteSession(sessionToken);
     }
     res.clearCookie('dashboardSession');
     res.clearCookie('bigQuerySession');
     res.json({ success: true });
   });
 
-  app.post("/api/bigquery/logout", (req, res) => {
+  app.post("/api/bigquery/logout", async (req, res) => {
     const sessionToken = req.headers.authorization?.replace('Bearer ', '') || req.cookies?.dashboardSession;
     if (sessionToken) {
-      sessions.delete(sessionToken);
+      await deleteSession(sessionToken);
     }
     res.clearCookie('dashboardSession');
     res.clearCookie('bigQuerySession');
     res.json({ success: true });
   });
 
-  app.get("/api/auth/session", (req, res) => {
+  app.get("/api/auth/session", async (req, res) => {
     const sessionToken = req.headers.authorization?.replace('Bearer ', '') || req.cookies?.dashboardSession;
     
     if (!sessionToken) {
       return res.json({ authenticated: false });
     }
     
-    const session = sessions.get(sessionToken);
-    if (!session || new Date() > session.expiresAt) {
-      sessions.delete(sessionToken);
+    const session = await getSession(sessionToken);
+    if (!session) {
       return res.json({ authenticated: false });
     }
     
@@ -429,16 +495,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
-  app.get("/api/bigquery/session", (req, res) => {
+  app.get("/api/bigquery/session", async (req, res) => {
     const sessionToken = req.headers.authorization?.replace('Bearer ', '') || req.cookies?.dashboardSession;
     
     if (!sessionToken) {
       return res.json({ authenticated: false });
     }
     
-    const session = sessions.get(sessionToken);
-    if (!session || new Date() > session.expiresAt) {
-      sessions.delete(sessionToken);
+    const session = await getSession(sessionToken);
+    if (!session) {
       return res.json({ authenticated: false });
     }
     
@@ -550,13 +615,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: 'User not found' });
       }
 
-      Array.from(sessions.entries()).forEach(([token, session]) => {
-        if (session.userId === userId) {
-          if (data.allowedPages) session.allowedPages = data.allowedPages;
-          if (data.role) session.role = data.role;
-          if (data.isActive === false) sessions.delete(token);
-        }
-      });
+      if (data.isActive === false) {
+        await db.delete(dashboardSessions).where(eq(dashboardSessions.userId, userId));
+        sessionCache.clear();
+      } else if (data.allowedPages || data.role) {
+        const updateFields: Record<string, any> = {};
+        if (data.allowedPages) updateFields.allowedPages = data.allowedPages;
+        if (data.role) updateFields.role = data.role;
+        await db.update(dashboardSessions).set(updateFields).where(eq(dashboardSessions.userId, userId));
+        sessionCache.clear();
+      }
       
       res.json(updated);
     } catch (error: any) {
@@ -575,9 +643,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       await db.delete(dashboardUsers).where(eq(dashboardUsers.id, userId));
       
-      Array.from(sessions.entries()).forEach(([token, session]) => {
-        if (session.userId === userId) sessions.delete(token);
-      });
+      await db.delete(dashboardSessions).where(eq(dashboardSessions.userId, userId));
+      sessionCache.clear();
       
       res.json({ success: true });
     } catch (error) {
@@ -591,7 +658,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // CEO Dashboard - Network Summary (no network-impact page permission needed)
-  app.get("/api/analytics/ceo/network-summary", requireAuth, requirePage("ceo-dashboard"), async (_req: any, res) => {
+  app.get("/api/analytics/ceo/network-summary", requireAuthAsync, requirePage("ceo-dashboard"), async (_req: any, res) => {
     try {
       outageService.loadData();
       const summary = outageService.getOutageSummary({});
@@ -632,7 +699,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Fuel Consumption Analytics Routes (must be before :entity routes)
-  app.get("/api/analytics/fuel/filter-options", requireAuth, requirePage("fuel-consumption"), async (_req: any, res) => {
+  app.get("/api/analytics/fuel/filter-options", requireAuthAsync, requirePage("fuel-consumption"), async (_req: any, res) => {
     try {
       res.json(fuelService.getFilterOptions());
     } catch (error: any) {
@@ -640,7 +707,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/fuel/summary", requireAuth, requirePage("fuel-consumption"), async (req: any, res) => {
+  app.get("/api/analytics/fuel/summary", requireAuthAsync, requirePage("fuel-consumption"), async (req: any, res) => {
     try {
       const filters = {
         year: req.query.year ? parseInt(req.query.year as string) : undefined,
@@ -654,7 +721,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/fuel/monthly-trend", requireAuth, requirePage("fuel-consumption"), async (req: any, res) => {
+  app.get("/api/analytics/fuel/monthly-trend", requireAuthAsync, requirePage("fuel-consumption"), async (req: any, res) => {
     try {
       const filters = {
         year: req.query.year ? parseInt(req.query.year as string) : undefined,
@@ -667,7 +734,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/fuel/yearly-comparison", requireAuth, requirePage("fuel-consumption"), async (_req: any, res) => {
+  app.get("/api/analytics/fuel/yearly-comparison", requireAuthAsync, requirePage("fuel-consumption"), async (_req: any, res) => {
     try {
       res.json(fuelService.getYearlyComparison());
     } catch (error: any) {
@@ -675,7 +742,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/fuel/top-sites", requireAuth, requirePage("fuel-consumption"), async (req: any, res) => {
+  app.get("/api/analytics/fuel/top-sites", requireAuthAsync, requirePage("fuel-consumption"), async (req: any, res) => {
     try {
       const filters = {
         year: req.query.year ? parseInt(req.query.year as string) : undefined,
@@ -688,7 +755,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/fuel/supplier-breakdown", requireAuth, requirePage("fuel-consumption"), async (req: any, res) => {
+  app.get("/api/analytics/fuel/supplier-breakdown", requireAuthAsync, requirePage("fuel-consumption"), async (req: any, res) => {
     try {
       const filters = {
         year: req.query.year ? parseInt(req.query.year as string) : undefined,
@@ -700,7 +767,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/fuel/price-trend", requireAuth, requirePage("fuel-consumption"), async (req: any, res) => {
+  app.get("/api/analytics/fuel/price-trend", requireAuthAsync, requirePage("fuel-consumption"), async (req: any, res) => {
     try {
       const filters = {
         site: req.query.site as string || undefined,
@@ -711,7 +778,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/fuel/records", requireAuth, requirePage("fuel-consumption"), async (req: any, res) => {
+  app.get("/api/analytics/fuel/records", requireAuthAsync, requirePage("fuel-consumption"), async (req: any, res) => {
     try {
       const filters = {
         year: req.query.year ? parseInt(req.query.year as string) : undefined,
@@ -727,7 +794,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/fuel/seasonal-patterns", requireAuth, requirePage("fuel-consumption"), async (_req: any, res) => {
+  app.get("/api/analytics/fuel/seasonal-patterns", requireAuthAsync, requirePage("fuel-consumption"), async (_req: any, res) => {
     try {
       res.json(fuelService.getSeasonalPatterns());
     } catch (error: any) {
@@ -735,7 +802,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/fuel/cost-anomalies", requireAuth, requirePage("fuel-consumption"), async (req: any, res) => {
+  app.get("/api/analytics/fuel/cost-anomalies", requireAuthAsync, requirePage("fuel-consumption"), async (req: any, res) => {
     try {
       const filters = {
         year: req.query.year ? parseInt(req.query.year as string) : undefined,
@@ -747,7 +814,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/fuel/site-efficiency", requireAuth, requirePage("fuel-consumption"), async (req: any, res) => {
+  app.get("/api/analytics/fuel/site-efficiency", requireAuthAsync, requirePage("fuel-consumption"), async (req: any, res) => {
     try {
       const filters = {
         year: req.query.year ? parseInt(req.query.year as string) : undefined,
@@ -758,7 +825,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/fuel/month-over-month", requireAuth, requirePage("fuel-consumption"), async (_req: any, res) => {
+  app.get("/api/analytics/fuel/month-over-month", requireAuthAsync, requirePage("fuel-consumption"), async (_req: any, res) => {
     try {
       res.json(fuelService.getMonthOverMonth());
     } catch (error: any) {
@@ -766,7 +833,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/fuel/exchange-rate-impact", requireAuth, requirePage("fuel-consumption"), async (_req: any, res) => {
+  app.get("/api/analytics/fuel/exchange-rate-impact", requireAuthAsync, requirePage("fuel-consumption"), async (_req: any, res) => {
     try {
       res.json(fuelService.getExchangeRateImpact());
     } catch (error: any) {
@@ -774,7 +841,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/fuel/cost-heatmap", requireAuth, requirePage("fuel-consumption"), async (_req: any, res) => {
+  app.get("/api/analytics/fuel/cost-heatmap", requireAuthAsync, requirePage("fuel-consumption"), async (_req: any, res) => {
     try {
       res.json(fuelService.getCostHeatmap());
     } catch (error: any) {
@@ -782,7 +849,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/field-ops/summary", requireAuth, requirePage("field-ops"), async (_req: any, res) => {
+  app.get("/api/analytics/field-ops/summary", requireAuthAsync, requirePage("field-ops"), async (_req: any, res) => {
     try {
       const summary = await bigQueryService.getFieldOpsSummary();
       res.json(summary);
@@ -791,7 +858,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/field-ops/work-types", requireAuth, requirePage("field-ops"), async (_req: any, res) => {
+  app.get("/api/analytics/field-ops/work-types", requireAuthAsync, requirePage("field-ops"), async (_req: any, res) => {
     try {
       const workTypes = await bigQueryService.getFieldOpsWorkTypes();
       res.json(workTypes);
@@ -800,7 +867,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/field-ops/territories", requireAuth, requirePage("field-ops"), async (_req: any, res) => {
+  app.get("/api/analytics/field-ops/territories", requireAuthAsync, requirePage("field-ops"), async (_req: any, res) => {
     try {
       const territories = await bigQueryService.getFieldOpsTerritories();
       res.json(territories);
@@ -812,7 +879,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Analytics API Routes
   
   // Get complete metrics for an entity
-  app.get("/api/analytics/:entity/metrics", requireAuth, requirePage("alez"), async (req, res) => {
+  app.get("/api/analytics/:entity/metrics", requireAuthAsync, requirePage("alez"), async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
       const filters = req.query; // Get filters from query parameters
@@ -824,7 +891,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get monthly trends for an entity
-  app.get("/api/analytics/:entity/trends", requireAuth, requirePage("alez"), async (req, res) => {
+  app.get("/api/analytics/:entity/trends", requireAuthAsync, requirePage("alez"), async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
       const filters = req.query; // Get filters from query parameters
@@ -836,7 +903,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get geographical data for an entity
-  app.get("/api/analytics/:entity/geographical", requireAuth, requirePage("alez"), async (req, res) => {
+  app.get("/api/analytics/:entity/geographical", requireAuthAsync, requirePage("alez"), async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
       const filters = req.query; // Get filters from query parameters
@@ -848,7 +915,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get current year overview data for retails  
-  app.get("/api/analytics/:entity/current-year-overview", requireAuth, requirePage("alez"), async (req, res) => {
+  app.get("/api/analytics/:entity/current-year-overview", requireAuthAsync, requirePage("alez"), async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
       const overview = await bigQueryService.getCurrentYearOverview(entity);
@@ -860,7 +927,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get sales targets data for retails
-  app.get("/api/analytics/:entity/current-month-targets", requireAuth, requirePage("alez"), async (req, res) => {
+  app.get("/api/analytics/:entity/current-month-targets", requireAuthAsync, requirePage("alez"), async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
       const filters = req.query;
@@ -873,7 +940,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get sales to date data for retails
-  app.get("/api/analytics/:entity/sales-to-date", requireAuth, requirePage("alez"), async (req, res) => {
+  app.get("/api/analytics/:entity/sales-to-date", requireAuthAsync, requirePage("alez"), async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
       const filters = req.query;
@@ -886,7 +953,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get sales trends (MRC/OTC/Unique Customers) for retails
-  app.get("/api/analytics/:entity/sales-trends", requireAuth, requirePage("alez"), async (req, res) => {
+  app.get("/api/analytics/:entity/sales-trends", requireAuthAsync, requirePage("alez"), async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
       const filters = req.query;
@@ -899,7 +966,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get sales by city for retails
-  app.get("/api/analytics/:entity/sales-by-city", requireAuth, requirePage("alez"), async (req, res) => {
+  app.get("/api/analytics/:entity/sales-by-city", requireAuthAsync, requirePage("alez"), async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
       const filters = req.query;
@@ -912,7 +979,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get plan performance data for an entity
-  app.get("/api/analytics/:entity/plans", requireAuth, requirePage("alez"), async (req, res) => {
+  app.get("/api/analytics/:entity/plans", requireAuthAsync, requirePage("alez"), async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
       const filters = req.query; // Get filters from query parameters
@@ -924,7 +991,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get city trends comparison data
-  app.get("/api/analytics/:entity/city-trends", requireAuth, requirePage("alez"), async (req, res) => {
+  app.get("/api/analytics/:entity/city-trends", requireAuthAsync, requirePage("alez"), async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
       const data = await storage.getCityTrends(entity);
@@ -935,7 +1002,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get department trends comparison data
-  app.get("/api/analytics/:entity/department-trends", requireAuth, requirePage("alez"), async (req, res) => {
+  app.get("/api/analytics/:entity/department-trends", requireAuthAsync, requirePage("alez"), async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
       const filters = req.query; // Get filters from query parameters
@@ -947,7 +1014,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get region trends comparison data
-  app.get("/api/analytics/:entity/region-trends", requireAuth, requirePage("alez"), async (req, res) => {
+  app.get("/api/analytics/:entity/region-trends", requireAuthAsync, requirePage("alez"), async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
       const filters = req.query; // Get filters from query parameters
@@ -959,7 +1026,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get new customer trends for an entity
-  app.get("/api/analytics/:entity/new-customers", requireAuth, requirePage("alez"), async (req, res) => {
+  app.get("/api/analytics/:entity/new-customers", requireAuthAsync, requirePage("alez"), async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
       const filters = req.query; // Get filters from query parameters
@@ -971,7 +1038,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get new sales metrics for an entity (from sales_alez table)
-  app.get("/api/analytics/:entity/new-sales", requireAuth, requirePage("alez"), async (req, res) => {
+  app.get("/api/analytics/:entity/new-sales", requireAuthAsync, requirePage("alez"), async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
       const filters = req.query; // Get filters from query parameters
@@ -983,7 +1050,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get filter options for an entity
-  app.get("/api/analytics/:entity/filter-options", requireAuth, requirePage("alez"), async (req, res) => {
+  app.get("/api/analytics/:entity/filter-options", requireAuthAsync, requirePage("alez"), async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
       const filterOptions = await bigQueryService.getFilterOptions(entity);
@@ -994,7 +1061,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get Month-to-Date performance comparison
-  app.get("/api/analytics/:entity/mtd-performance", requireAuth, requirePage("alez"), async (req, res) => {
+  app.get("/api/analytics/:entity/mtd-performance", requireAuthAsync, requirePage("alez"), async (req, res) => {
     try {
       const entity = entitySchema.parse(req.params.entity);
       const filters = req.query; // Get filters from query parameters
@@ -1006,7 +1073,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get prepaid churn analysis (90-day inactivity window)
-  app.get("/api/analytics/alez/prepaid-churn", requireAuth, requirePage("alez"), async (req, res) => {
+  app.get("/api/analytics/alez/prepaid-churn", requireAuthAsync, requirePage("alez"), async (req, res) => {
     try {
       const filters = req.query; // Get filters from query parameters
       const churnData = await bigQueryService.getPrepaidChurn(filters);
@@ -1018,7 +1085,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get projections for new sales, revenue, clients, and churn
-  app.get("/api/analytics/alez/projections", requireAuth, requirePage("alez"), async (req, res) => {
+  app.get("/api/analytics/alez/projections", requireAuthAsync, requirePage("alez"), async (req, res) => {
     try {
       const filters = req.query; // Get filters from query parameters
       const projections = await bigQueryService.getProjections(filters);
@@ -1029,7 +1096,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/ceo/summary", requireAuth, requirePage('ceo'), async (req, res) => {
+  app.get("/api/analytics/ceo/summary", requireAuthAsync, requirePage('ceo'), async (req, res) => {
     try {
       await subscriberService.loadData();
       const subSummary = subscriberService.getSummary();
@@ -1150,7 +1217,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // CEO Dashboard ARPU Report - from Excel file data
-  app.get("/api/analytics/ceo/arpu-report", requireAuth, requirePage('ceo'), async (req, res) => {
+  app.get("/api/analytics/ceo/arpu-report", requireAuthAsync, requirePage('ceo'), async (req, res) => {
     try {
       const reportPath = path.join(process.cwd(), 'server', 'htv-arpu-report.json');
       const report = JSON.parse(fs.readFileSync(reportPath, 'utf-8'));
@@ -1252,7 +1319,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // CEO Dashboard Historical Analysis - Complete business analysis 2020-2025
-  app.get("/api/analytics/ceo/historical", requireAuth, requirePage('ceo'), async (req, res) => {
+  app.get("/api/analytics/ceo/historical", requireAuthAsync, requirePage('ceo'), async (req, res) => {
     try {
       const historicalData = await bigQueryService.getCEOHistoricalAnalysis();
       res.json(historicalData);
@@ -1263,7 +1330,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // KPI Tracker Dashboard - sales activations tracking
-  app.get("/api/analytics/kpi-tracker", requireAuth, requirePage('kpi-tracker'), async (req, res) => {
+  app.get("/api/analytics/kpi-tracker", requireAuthAsync, requirePage('kpi-tracker'), async (req, res) => {
     try {
       const data = await bigQueryService.getKPITrackerData();
       res.json(data);
@@ -1274,7 +1341,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Retails KPI Dashboard
-  app.get("/api/analytics/retails/kpi-dashboard", requireAuth, requirePage('retails'), async (req, res) => {
+  app.get("/api/analytics/retails/kpi-dashboard", requireAuthAsync, requirePage('retails'), async (req, res) => {
     try {
       const filters = req.query;
       const data = await bigQueryService.getRetailsKPIDashboard(filters);
@@ -1422,7 +1489,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // List BigQuery datasets
-  app.get('/api/bigquery/datasets', requireAuth, requirePage('bigquery'), async (req, res) => {
+  app.get('/api/bigquery/datasets', requireAuthAsync, requirePage('bigquery'), async (req, res) => {
     try {
       const datasets = await bigQueryService.listDatasets();
       res.json({ datasets });
@@ -1433,7 +1500,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // List tables in a dataset
-  app.get('/api/bigquery/datasets/:datasetId/tables', requireAuth, requirePage('bigquery'), async (req, res) => {
+  app.get('/api/bigquery/datasets/:datasetId/tables', requireAuthAsync, requirePage('bigquery'), async (req, res) => {
     try {
       const { datasetId } = req.params;
       const tables = await bigQueryService.listTables(datasetId);
@@ -1445,7 +1512,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get table schema
-  app.get('/api/bigquery/datasets/:datasetId/tables/:tableId/schema', requireAuth, requirePage('bigquery'), async (req, res) => {
+  app.get('/api/bigquery/datasets/:datasetId/tables/:tableId/schema', requireAuthAsync, requirePage('bigquery'), async (req, res) => {
     try {
       const { datasetId, tableId } = req.params;
       const schema = await bigQueryService.getTableSchema(datasetId, tableId);
@@ -1457,7 +1524,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Preview table data
-  app.get('/api/bigquery/datasets/:datasetId/tables/:tableId/preview', requireAuth, requirePage('bigquery'), async (req, res) => {
+  app.get('/api/bigquery/datasets/:datasetId/tables/:tableId/preview', requireAuthAsync, requirePage('bigquery'), async (req, res) => {
     try {
       const { datasetId, tableId } = req.params;
       const limit = parseInt(req.query.limit as string) || 10;
@@ -1492,7 +1559,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Revenue Analytics Routes
-  app.get("/api/analytics/revenue/overview", requireAuth, requirePage("billing"), async (req, res) => {
+  app.get("/api/analytics/revenue/overview", requireAuthAsync, requirePage("billing"), async (req, res) => {
     try {
       const overview = await bigQueryService.getRevenueOverview('revenue');
       res.json(overview);
@@ -1502,7 +1569,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/revenue/trends", requireAuth, requirePage("billing"), async (req, res) => {
+  app.get("/api/analytics/revenue/trends", requireAuthAsync, requirePage("billing"), async (req, res) => {
     try {
       const trends = await bigQueryService.getRevenueTrends('revenue');
       res.json(trends);
@@ -1512,7 +1579,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/revenue/by-entity", requireAuth, requirePage("billing"), async (req, res) => {
+  app.get("/api/analytics/revenue/by-entity", requireAuthAsync, requirePage("billing"), async (req, res) => {
     try {
       const data = await bigQueryService.getRevenueByEntity('revenue');
       res.json(data);
@@ -1522,7 +1589,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/revenue/by-service", requireAuth, requirePage("billing"), async (req, res) => {
+  app.get("/api/analytics/revenue/by-service", requireAuthAsync, requirePage("billing"), async (req, res) => {
     try {
       const data = await bigQueryService.getRevenueByService('revenue');
       res.json(data);
@@ -1532,7 +1599,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/revenue/churn", requireAuth, requirePage("billing"), async (req, res) => {
+  app.get("/api/analytics/revenue/churn", requireAuthAsync, requirePage("billing"), async (req, res) => {
     try {
       const churnData = await bigQueryService.getChurnAnalysis('revenue');
       res.json(churnData);
@@ -1542,7 +1609,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/revenue/explore-transactions", requireAuth, requirePage("billing"), async (req, res) => {
+  app.get("/api/analytics/revenue/explore-transactions", requireAuthAsync, requirePage("billing"), async (req, res) => {
     try {
       const data = await bigQueryService.exploreTransactionTypes('revenue');
       res.json(data);
@@ -1552,7 +1619,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/revenue/year-over-year", requireAuth, requirePage("billing"), async (req, res) => {
+  app.get("/api/analytics/revenue/year-over-year", requireAuthAsync, requirePage("billing"), async (req, res) => {
     try {
       const data = await bigQueryService.getYearOverYearComparison('revenue');
       res.json(data);
@@ -1567,7 +1634,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==========================================
 
   // AI Chat endpoint
-  app.post("/api/query-center/chat", requireAuth, requirePage("query-center"), async (req, res) => {
+  app.post("/api/query-center/chat", requireAuthAsync, requirePage("query-center"), async (req, res) => {
     try {
       const { messages } = req.body;
       if (!messages || !Array.isArray(messages)) {
@@ -1586,12 +1653,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Generate query from natural language prompt
-  app.post("/api/query-center/generate-query", requireAuth, requirePage("query-center"), async (req, res) => {
+  app.post("/api/query-center/generate-query", requireAuthAsync, requirePage("query-center"), async (req, res) => {
     res.status(501).json({ error: "Use AI Chat instead" });
   });
 
   // Execute a custom report query
-  app.post("/api/query-center/execute", requireAuth, requirePage("query-center"), async (req, res) => {
+  app.post("/api/query-center/execute", requireAuthAsync, requirePage("query-center"), async (req, res) => {
     try {
       const { entity, metrics, dimensions, filters, period } = req.body;
       
@@ -1659,7 +1726,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==========================================
 
   // Get all saved queries
-  app.get("/api/saved-queries", requireAuth, requirePage("query-center"), async (req, res) => {
+  app.get("/api/saved-queries", requireAuthAsync, requirePage("query-center"), async (req, res) => {
     try {
       const queries = await db.select().from(savedQueries).orderBy(savedQueries.updatedAt);
       res.json(queries);
@@ -1670,7 +1737,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get a single saved query by ID
-  app.get("/api/saved-queries/:id", requireAuth, requirePage("query-center"), async (req, res) => {
+  app.get("/api/saved-queries/:id", requireAuthAsync, requirePage("query-center"), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const [query] = await db.select().from(savedQueries).where(eq(savedQueries.id, id));
@@ -1685,7 +1752,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Create a new saved query
-  app.post("/api/saved-queries", requireAuth, requirePage("query-center"), async (req, res) => {
+  app.post("/api/saved-queries", requireAuthAsync, requirePage("query-center"), async (req, res) => {
     try {
       const data = insertSavedQuerySchema.parse(req.body);
       const [newQuery] = await db.insert(savedQueries).values(data).returning();
@@ -1717,7 +1784,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Delete a saved query
-  app.delete("/api/saved-queries/:id", requireAuth, requirePage("query-center"), async (req, res) => {
+  app.delete("/api/saved-queries/:id", requireAuthAsync, requirePage("query-center"), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const [deletedQuery] = await db.delete(savedQueries).where(eq(savedQueries.id, id)).returning();
@@ -1745,7 +1812,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     return filters;
   }
 
-  app.get("/api/analytics/network/outage-filter-options", requireAuth, requirePage("network-impact"), async (_req: any, res) => {
+  app.get("/api/analytics/network/outage-filter-options", requireAuthAsync, requirePage("network-impact"), async (_req: any, res) => {
     try {
       outageService.loadData();
       res.json(outageService.getFilterOptions());
@@ -1755,7 +1822,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/network/outage-summary", requireAuth, requirePage("network-impact"), async (req, res) => {
+  app.get("/api/analytics/network/outage-summary", requireAuthAsync, requirePage("network-impact"), async (req, res) => {
     try {
       outageService.loadData();
       const filters = extractOutageFilters(req.query);
@@ -1766,7 +1833,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/network/monthly-outages", requireAuth, requirePage("network-impact"), async (req, res) => {
+  app.get("/api/analytics/network/monthly-outages", requireAuthAsync, requirePage("network-impact"), async (req, res) => {
     try {
       outageService.loadData();
       const filters = extractOutageFilters(req.query);
@@ -1777,7 +1844,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/network/department-outages", requireAuth, requirePage("network-impact"), async (req, res) => {
+  app.get("/api/analytics/network/department-outages", requireAuthAsync, requirePage("network-impact"), async (req, res) => {
     try {
       outageService.loadData();
       const filters = extractOutageFilters(req.query);
@@ -1788,7 +1855,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/network/top-sites", requireAuth, requirePage("network-impact"), async (req, res) => {
+  app.get("/api/analytics/network/top-sites", requireAuthAsync, requirePage("network-impact"), async (req, res) => {
     try {
       outageService.loadData();
       const filters = extractOutageFilters(req.query);
@@ -1799,7 +1866,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/network/outage-by-department", requireAuth, requirePage("network-impact"), async (req, res) => {
+  app.get("/api/analytics/network/outage-by-department", requireAuthAsync, requirePage("network-impact"), async (req, res) => {
     try {
       outageService.loadData();
       const filters = extractOutageFilters(req.query);
@@ -1810,7 +1877,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/network/churn-correlation", requireAuth, requirePage("network-impact"), async (req, res) => {
+  app.get("/api/analytics/network/churn-correlation", requireAuthAsync, requirePage("network-impact"), async (req, res) => {
     try {
       outageService.loadData();
       const filters = extractOutageFilters(req.query);
@@ -1892,7 +1959,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/network/subscriber-revenue", requireAuth, requirePage("network-impact"), async (req, res) => {
+  app.get("/api/analytics/network/subscriber-revenue", requireAuthAsync, requirePage("network-impact"), async (req, res) => {
     try {
       await subscriberService.loadData();
       outageService.loadData();

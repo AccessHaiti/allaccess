@@ -110,6 +110,13 @@ All BigQuery queries use three views from the `IH_HTV_JPC` dataset:
 
 ## Recent Updates
 
+### February 2026 - Session Persistence & Stability
+- Sessions now stored in PostgreSQL `dashboard_sessions` table (previously in-memory, lost on every deploy)
+- In-memory cache (`sessionCache`) for fast lookups with DB fallback
+- Error boundary component catches React crashes and shows recovery UI instead of blank screen
+- 401 errors from API calls automatically invalidate session and redirect to login
+- Home page redirect uses wouter `Redirect` instead of `window.location.href` (no full page reload)
+
 ### February 2026 - Field Operations Dashboard
 - New Field Operations page using vw_Morpheus_FieldOps_WorkType and vw_Morpheus_FieldOps_Territory views
 - KPI cards: Open work orders, Past due, Avg pressure score, Cannot-complete rate

@@ -149,6 +149,19 @@ export type User = {
   password: string;
 };
 
+export const dashboardSessions = pgTable("dashboard_sessions", {
+  token: text("token").primaryKey(),
+  userId: serial("user_id").notNull(),
+  username: text("username").notNull(),
+  displayName: text("display_name").notNull(),
+  role: text("role").notNull(),
+  allowedPages: text("allowed_pages").array().notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export type DashboardSession = typeof dashboardSessions.$inferSelect;
+
 export const bigQueryAdminSchema = z.object({
   username: z.string(),
   password: z.string(),

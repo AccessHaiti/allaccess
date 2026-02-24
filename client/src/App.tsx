@@ -1,8 +1,9 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Redirect } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ErrorBoundary } from "@/components/error-boundary";
 import BigQueryProtected, { useAuth } from "@/components/bigquery-protected";
 import CEODashboard from "@/pages/ceo";
 import Dashboard from "@/pages/dashboard";
@@ -45,10 +46,10 @@ function ProtectedRoute({ page, children }: { page: string; children: React.Reac
   return <>{children}</>;
 }
 
-function Router() {
+function DefaultRedirect() {
   const { canAccess } = useAuth();
 
-  const defaultPage = canAccess("ceo") ? "/" :
+  const target = canAccess("ceo") ? null :
     canAccess("kpi-tracker") ? "/kpi-tracker" :
     canAccess("billing") ? "/billing" :
     canAccess("retails") ? "/retails" :
@@ -56,16 +57,24 @@ function Router() {
     canAccess("network-impact") ? "/network-impact" :
     canAccess("field-ops") ? "/field-ops" :
     canAccess("fuel-consumption") ? "/fuel-consumption" :
-    canAccess("admin") ? "/admin" : "/";
+    canAccess("admin") ? "/admin" : null;
 
+  if (target) {
+    return <Redirect to={target} />;
+  }
+
+  if (canAccess("ceo")) {
+    return <CEODashboard />;
+  }
+
+  return <AccessDenied page="ceo" />;
+}
+
+function Router() {
   return (
     <Switch>
       <Route path="/">
-        {canAccess("ceo") ? <CEODashboard /> : (
-          defaultPage !== "/" ? (
-            (() => { window.location.href = defaultPage; return null; })()
-          ) : <AccessDenied page="ceo" />
-        )}
+        <DefaultRedirect />
       </Route>
       <Route path="/ceo">
         <ProtectedRoute page="ceo"><CEODashboard /></ProtectedRoute>
@@ -112,17 +121,19 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <Toaster />
-        <Switch>
-          <Route path="/confirm">
-            <ConfirmPage />
-          </Route>
-          <Route>
-            <BigQueryProtected>
-              <Router />
-            </BigQueryProtected>
-          </Route>
-        </Switch>
+        <ErrorBoundary>
+          <Toaster />
+          <Switch>
+            <Route path="/confirm">
+              <ConfirmPage />
+            </Route>
+            <Route>
+              <BigQueryProtected>
+                <Router />
+              </BigQueryProtected>
+            </Route>
+          </Switch>
+        </ErrorBoundary>
       </TooltipProvider>
     </QueryClientProvider>
   );
