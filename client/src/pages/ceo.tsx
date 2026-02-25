@@ -7,7 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { 
   DollarSign, Users, Activity, AlertTriangle, TrendingUp, TrendingDown, 
-  BarChart3, Building, RefreshCw, FileSpreadsheet, WifiOff, Download, Fuel, Filter, Calendar, ChevronLeft, ChevronRight
+  BarChart3, Building, RefreshCw, FileSpreadsheet, WifiOff, Download, Fuel, Filter, Calendar, ChevronLeft, ChevronRight,
+  Presentation, LayoutGrid, ArrowUpRight, ArrowDownRight, Minus, Clock, Target
 } from "lucide-react";
 import { useAuth } from "@/components/bigquery-protected";
 import { formatNumber, formatCurrency } from "@/lib/utils";
@@ -22,11 +23,24 @@ import {
 interface CEOSummary {
   totalMRR: number;
   mrrGrowth: number;
+  mrrGrowthMoM: number;
+  mrrGrowthYoY: number | null;
   totalCustomers: number;
   customerGrowth: number;
+  subsNetAddsMoM: number;
+  subsGrowthYoY: number | null;
+  subsGrowthYoYPct: number | null;
   averageARPU: number;
+  arpuMoMDelta: number;
+  arpuYoYDelta: number | null;
   averageChurn: number;
+  churnMoMDelta: number;
+  churnYoYDelta: number | null;
+  htvLTV: number;
+  lifetimeMonths: number;
   dataMonth?: string;
+  priorPeriod?: string;
+  yoyPeriod?: string;
   activeFreeAccounts?: number;
   atRiskMRR?: number;
   onHoldAccounts?: number;
@@ -50,6 +64,7 @@ interface CEOSummary {
     entity: string;
     mrr: number;
     mrrGrowth: number;
+    mrrGrowthYoY?: number | null;
     customers: number;
     freeAccounts?: number;
     totalAccounts?: number;
@@ -57,6 +72,7 @@ interface CEOSummary {
     churn: number;
     onHoldMRR?: number;
     churnedAccounts?: number;
+    ltv?: number;
   }>;
   topRegions: Array<{
     department: string;
@@ -69,6 +85,7 @@ interface CEOSummary {
     message: string;
     entity?: string;
   }>;
+  narrative?: string;
   aiInsight?: string;
 }
 
@@ -378,6 +395,7 @@ export default function CEODashboard() {
   const [selectedPeriod, setSelectedPeriod] = useState<string>("latest");
   const [periodPickerOpen, setPeriodPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState<number>(new Date().getFullYear());
+  const [boardView, setBoardView] = useState(false);
 
   const { data: summary, isLoading: summaryLoading, error: summaryError, refetch } = useQuery<CEOSummary>({
     queryKey: ["/api/analytics/ceo/summary"],
@@ -696,6 +714,15 @@ export default function CEODashboard() {
             <SelectItem value="th">Tele Haiti</SelectItem>
           </SelectContent>
         </Select>
+        <Button
+          variant={boardView ? "default" : "outline"}
+          size="sm"
+          className={boardView ? "bg-slate-800 text-white hover:bg-slate-700" : "border-slate-300 text-slate-600 hover:bg-slate-50"}
+          onClick={() => setBoardView(!boardView)}
+        >
+          <Presentation className="w-4 h-4 mr-2" />
+          <span className="hidden sm:inline">{boardView ? "Full View" : "Board View"}</span>
+        </Button>
         <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground hover:bg-accent" onClick={handleExport}>
           <Download className="w-4 h-4 mr-2" />
           <span className="hidden sm:inline">Export</span>
@@ -843,64 +870,199 @@ export default function CEODashboard() {
           )}
         </div>
 
-        {summary.aiInsight && (
-          <Card className="glass-card border-0 glow-primary mb-6">
-            <CardContent className="p-6">
+        {/* === BOARD-READY 5-KPI HERO STRIP === */}
+        {(() => {
+          const priorLabel = summary.priorPeriod
+            ? new Date(summary.priorPeriod + '-15').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+            : 'prior month';
+          const yoyLabel = summary.yoyPeriod
+            ? new Date(summary.yoyPeriod + '-15').toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+            : null;
+
+          const getDeltaIcon = (val: number | null) => {
+            if (val === null) return <Minus className="h-3.5 w-3.5 text-gray-400" />;
+            if (val > 0.1) return <ArrowUpRight className="h-3.5 w-3.5 text-emerald-500" />;
+            if (val < -0.1) return <ArrowDownRight className="h-3.5 w-3.5 text-red-500" />;
+            return <Minus className="h-3.5 w-3.5 text-gray-400" />;
+          };
+          const fmtDeltaPct = (val: number | null) => val === null ? 'N/A' : `${val > 0 ? '+' : ''}${val.toFixed(1)}%`;
+          const fmtDeltaUSD = (val: number | null) => val === null ? 'N/A' : `${val > 0 ? '+' : ''}$${Math.abs(val).toFixed(2)}`;
+          const fmtDeltaPP = (val: number | null) => val === null ? 'N/A' : `${val > 0 ? '+' : ''}${val.toFixed(2)}pp`;
+
+          const entityMrrGrowth = selectedEntity === 'all' ? summary.mrrGrowthMoM : (filteredEntityPerformance[0]?.mrrGrowth ?? 0);
+          const entityMrrGrowthYoY = selectedEntity === 'all' ? summary.mrrGrowthYoY : (filteredEntityPerformance[0]?.mrrGrowthYoY ?? null);
+
+          return (
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
+              {/* MRR */}
+              <Card className="col-span-2 lg:col-span-1 bg-gradient-to-br from-blue-600 to-blue-700 text-white border-0 shadow-lg">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between mb-1">
+                    <p className="text-xs font-semibold text-blue-200 uppercase tracking-wider">MRR</p>
+                    <DollarSign className="h-4 w-4 text-blue-300" />
+                  </div>
+                  <p className="text-2xl font-black tracking-tight">{formatCurrency(filteredKPIs.mrr)}</p>
+                  <div className="mt-2 space-y-1">
+                    <div className="flex items-center gap-1 text-xs">
+                      {getDeltaIcon(entityMrrGrowth)}
+                      <span className={entityMrrGrowth > 0 ? 'text-emerald-300' : entityMrrGrowth < 0 ? 'text-red-300' : 'text-blue-200'}>
+                        {fmtDeltaPct(entityMrrGrowth)} vs {priorLabel}
+                      </span>
+                    </div>
+                    {entityMrrGrowthYoY !== null && yoyLabel && (
+                      <div className="flex items-center gap-1 text-xs">
+                        {getDeltaIcon(entityMrrGrowthYoY)}
+                        <span className={entityMrrGrowthYoY > 0 ? 'text-emerald-300' : 'text-red-300'}>
+                          {fmtDeltaPct(entityMrrGrowthYoY)} vs {yoyLabel}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* SUBSCRIBERS */}
+              <Card className="bg-gradient-to-br from-violet-600 to-violet-700 text-white border-0 shadow-lg">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between mb-1">
+                    <p className="text-xs font-semibold text-violet-200 uppercase tracking-wider">Subscribers</p>
+                    <Users className="h-4 w-4 text-violet-300" />
+                  </div>
+                  <p className="text-2xl font-black tracking-tight">{formatNumber(filteredKPIs.customers)}</p>
+                  <div className="mt-2 space-y-1">
+                    {selectedEntity === 'all' && (
+                      <div className="flex items-center gap-1 text-xs">
+                        {getDeltaIcon(summary.subsNetAddsMoM)}
+                        <span className={summary.subsNetAddsMoM >= 0 ? 'text-emerald-300' : 'text-red-300'}>
+                          {summary.subsNetAddsMoM >= 0 ? '+' : ''}{formatNumber(summary.subsNetAddsMoM)} net adds
+                        </span>
+                      </div>
+                    )}
+                    {selectedEntity === 'all' && summary.subsGrowthYoY !== null && yoyLabel && (
+                      <div className="flex items-center gap-1 text-xs">
+                        {getDeltaIcon(summary.subsGrowthYoY)}
+                        <span className={summary.subsGrowthYoY >= 0 ? 'text-emerald-300' : 'text-red-300'}>
+                          {summary.subsGrowthYoY >= 0 ? '+' : ''}{formatNumber(summary.subsGrowthYoY)} vs {yoyLabel}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* ARPU */}
+              <Card className="bg-gradient-to-br from-emerald-600 to-emerald-700 text-white border-0 shadow-lg">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between mb-1">
+                    <p className="text-xs font-semibold text-emerald-200 uppercase tracking-wider">ARPU</p>
+                    <Activity className="h-4 w-4 text-emerald-300" />
+                  </div>
+                  <p className="text-2xl font-black tracking-tight">{formatCurrency(filteredKPIs.arpu)}</p>
+                  <div className="mt-2 space-y-1">
+                    {selectedEntity === 'all' && (
+                      <div className="flex items-center gap-1 text-xs">
+                        {getDeltaIcon(summary.arpuMoMDelta)}
+                        <span className={summary.arpuMoMDelta > 0 ? 'text-emerald-300' : summary.arpuMoMDelta < 0 ? 'text-red-300' : 'text-emerald-200'}>
+                          {fmtDeltaUSD(summary.arpuMoMDelta)} vs {priorLabel}
+                        </span>
+                      </div>
+                    )}
+                    {selectedEntity === 'all' && summary.arpuYoYDelta !== null && yoyLabel && (
+                      <div className="flex items-center gap-1 text-xs">
+                        {getDeltaIcon(summary.arpuYoYDelta)}
+                        <span className={summary.arpuYoYDelta >= 0 ? 'text-emerald-300' : 'text-red-300'}>
+                          {fmtDeltaUSD(summary.arpuYoYDelta)} vs {yoyLabel}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* MONTHLY CHURN */}
+              <Card className={`bg-gradient-to-br border-0 shadow-lg text-white ${filteredKPIs.churn > 5 ? 'from-red-600 to-red-700' : filteredKPIs.churn > 3 ? 'from-amber-500 to-orange-600' : 'from-teal-600 to-teal-700'}`}>
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between mb-1">
+                    <p className="text-xs font-semibold uppercase tracking-wider opacity-80">Churn Rate</p>
+                    <TrendingDown className="h-4 w-4 opacity-70" />
+                  </div>
+                  <p className="text-2xl font-black tracking-tight">{filteredKPIs.churn.toFixed(2)}%</p>
+                  <div className="mt-2 space-y-1">
+                    {selectedEntity === 'all' && (
+                      <div className="flex items-center gap-1 text-xs">
+                        {getDeltaIcon(summary.churnMoMDelta * -1)}
+                        <span className={summary.churnMoMDelta < 0 ? 'text-emerald-300' : summary.churnMoMDelta > 0 ? 'text-red-200' : 'opacity-70'}>
+                          {fmtDeltaPP(summary.churnMoMDelta)} vs {priorLabel}
+                        </span>
+                      </div>
+                    )}
+                    {selectedEntity === 'all' && summary.churnYoYDelta !== null && yoyLabel && (
+                      <div className="flex items-center gap-1 text-xs">
+                        {getDeltaIcon(summary.churnYoYDelta * -1)}
+                        <span className={summary.churnYoYDelta <= 0 ? 'text-emerald-300' : 'text-red-200'}>
+                          {fmtDeltaPP(summary.churnYoYDelta)} vs {yoyLabel}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* LTV */}
+              <Card className="bg-gradient-to-br from-slate-700 to-slate-800 text-white border-0 shadow-lg">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between mb-1">
+                    <p className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Customer LTV</p>
+                    <Target className="h-4 w-4 text-slate-400" />
+                  </div>
+                  {(() => {
+                    const entityLTV = selectedEntity === 'all'
+                      ? summary.htvLTV
+                      : (filteredEntityPerformance[0]?.ltv ?? summary.htvLTV);
+                    const entityChurn = filteredKPIs.churn;
+                    const months = entityChurn > 0 ? Math.round(100 / entityChurn) : (summary.lifetimeMonths || 0);
+                    return (
+                      <>
+                        <p className="text-2xl font-black tracking-tight">{formatCurrency(entityLTV)}</p>
+                        <div className="mt-2 space-y-1">
+                          <div className="flex items-center gap-1 text-xs text-slate-300">
+                            <Clock className="h-3 w-3" />
+                            <span>~{months} mo avg lifetime</span>
+                          </div>
+                          <div className="text-xs text-slate-400">= ARPU ÷ Churn Rate</div>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </CardContent>
+              </Card>
+            </div>
+          );
+        })()}
+
+        {/* === EXECUTIVE NARRATIVE === */}
+        {summary.narrative && (
+          <Card className="mb-6 border-l-4 border-l-blue-500 bg-gradient-to-r from-blue-50 to-indigo-50">
+            <CardContent className="p-5">
               <div className="flex items-start gap-4">
-                <BarChart3 className="h-8 w-8 flex-shrink-0 mt-1" />
+                <div className="rounded-full bg-blue-100 p-2 flex-shrink-0">
+                  <BarChart3 className="h-5 w-5 text-blue-700" />
+                </div>
                 <div>
-                  <h3 className="font-bold text-lg mb-1">Executive Summary</h3>
-                  <p className="text-lg text-gray-700">{summary.aiInsight}</p>
+                  <div className="flex items-center gap-2 mb-2">
+                    <h3 className="font-bold text-base text-gray-900">Executive Summary</h3>
+                    <span className="text-xs bg-blue-100 text-blue-700 font-medium px-2 py-0.5 rounded-full">
+                      {summary.dataMonth ? new Date(summary.dataMonth + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Latest'}
+                    </span>
+                  </div>
+                  <p className="text-sm leading-relaxed text-gray-700">{summary.narrative}</p>
                 </div>
               </div>
             </CardContent>
           </Card>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
-          <Card className="glass-card border-0">
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-blue-600">{selectedEntity === "all" ? "Total" : ENTITY_LABELS[selectedEntity]} MRR</p>
-                  <p className="text-2xl font-bold text-blue-800">{formatCurrency(filteredKPIs.mrr)}</p>
-                  <p className="text-xs text-blue-600 mt-1">{summary.dataMonth ? new Date(summary.dataMonth + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Loading...'}</p>
-                </div>
-                <DollarSign className="h-10 w-10 text-blue-400" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="glass-card border-0">
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-purple-600">{selectedEntity === "all" ? "Average" : ENTITY_LABELS[selectedEntity]} ARPU</p>
-                  <p className="text-2xl font-bold text-purple-800">{formatCurrency(filteredKPIs.arpu)}</p>
-                  <p className="text-xs text-purple-600 mt-1">Per active user — {summary.dataMonth ? new Date(summary.dataMonth + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Loading...'}</p>
-                </div>
-                <Activity className="h-10 w-10 text-purple-400" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="glass-card border-0">
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-orange-600">{selectedEntity === "all" ? "Avg " : ""}Monthly Churn</p>
-                  <p className={`text-2xl font-bold ${filteredKPIs.churn > 5 ? "text-red-600" : "text-orange-800"}`}>
-                    {filteredKPIs.churn.toFixed(2)}%
-                  </p>
-                  <p className="text-xs text-orange-600 mt-1">{ENTITY_LABELS[selectedEntity]}</p>
-                </div>
-                <TrendingDown className="h-10 w-10 text-orange-400" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        <Card className="mb-8">
+        {!boardView && <Card className="mb-8">
           <CardHeader className="pb-3">
             <CardTitle className="text-lg flex items-center gap-2">
               <Users className="h-5 w-5 text-blue-600" />
@@ -953,9 +1115,9 @@ export default function CEODashboard() {
               </div>
             </div>
           </CardContent>
-        </Card>
+        </Card>}
 
-        {arpuReport && (
+        {!boardView && arpuReport && (
           <>
             <h2 className="text-2xl font-bold mb-4 text-gray-800 flex items-center gap-2">
               <FileSpreadsheet className="h-6 w-6 text-green-600" />
@@ -1442,53 +1604,109 @@ export default function CEODashboard() {
           </div>
         )}
 
-        <h2 className="text-2xl font-bold mb-4 text-gray-800">Entity Performance{selectedEntity !== "all" ? ` — ${ENTITY_LABELS[selectedEntity]}` : ""}</h2>
+        {!boardView && <h2 className="text-xl font-bold mb-3 text-gray-800 flex items-center gap-2">
+          <Building className="h-5 w-5 text-gray-600" />
+          Entity Scorecards{selectedEntity !== "all" ? ` — ${ENTITY_LABELS[selectedEntity]}` : ""}
+        </h2>}
 
-        <div className={`grid grid-cols-1 ${filteredEntityPerformance.length === 1 ? 'md:grid-cols-1 max-w-md' : 'md:grid-cols-3'} gap-6 mb-6`}>
+        <div className={`grid grid-cols-1 ${filteredEntityPerformance.length === 1 ? 'md:grid-cols-1 max-w-lg' : 'md:grid-cols-3'} gap-4 mb-6`}>
           {filteredEntityPerformance.map((entity) => {
-            const mrrColor = entity.entity === 'Access Haiti' ? 'text-blue-600' : entity.entity === 'Hainet' ? 'text-green-600' : 'text-purple-600';
+            const isAH = entity.entity === 'Access Haiti';
+            const isHN = entity.entity === 'Hainet';
+            const churnRag = entity.churn > 5 ? 'critical' : entity.churn > 3 ? 'warning' : 'healthy';
+            const ragBorder = churnRag === 'critical' ? 'border-l-red-500' : churnRag === 'warning' ? 'border-l-amber-500' : 'border-l-emerald-500';
+            const ragBadge = churnRag === 'critical'
+              ? 'bg-red-100 text-red-700 border border-red-200'
+              : churnRag === 'warning'
+              ? 'bg-amber-100 text-amber-700 border border-amber-200'
+              : 'bg-emerald-100 text-emerald-700 border border-emerald-200';
+            const ragLabel = churnRag === 'critical' ? 'Critical' : churnRag === 'warning' ? 'Watch' : 'Healthy';
+
+            const mrrGrowthVal = entity.mrrGrowth ?? 0;
+            const mrrColor = isAH ? 'text-blue-600' : isHN ? 'text-green-600' : 'text-purple-600';
+            const mrrBg = isAH ? 'bg-blue-50' : isHN ? 'bg-green-50' : 'bg-purple-50';
+
             return (
-              <Card key={entity.entity} className="hover:shadow-lg transition-shadow">
-                <CardHeader className="pb-2">
-                  <CardTitle className="flex items-center gap-2">
-                    <Building className="h-5 w-5" />
-                    {entity.entity}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="flex justify-between items-baseline">
-                    <p className="text-sm text-muted-foreground">Active MRR</p>
-                    <p className={`text-xl font-bold ${mrrColor}`}>{formatCurrency(entity.mrr)}</p>
-                  </div>
-                  <div className="flex justify-between items-baseline">
-                    <p className="text-sm text-muted-foreground">Paying Subscribers</p>
-                    <p className="text-lg font-bold">{formatNumber(entity.customers)}</p>
-                  </div>
-                  {(entity.freeAccounts || 0) > 0 && (
-                    <div className="flex justify-between items-baseline">
-                      <p className="text-sm text-muted-foreground">Free Accounts</p>
-                      <p className="text-lg font-bold text-blue-600">{formatNumber(entity.freeAccounts || 0)}</p>
+              <Card key={entity.entity} className={`border-l-4 ${ragBorder} hover:shadow-xl transition-all`}>
+                <CardContent className="p-5">
+                  {/* Header */}
+                  <div className="flex items-start justify-between mb-4">
+                    <div>
+                      <h3 className={`font-bold text-base ${mrrColor}`}>{entity.entity}</h3>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {formatNumber(entity.totalAccounts || 0)} total accounts
+                      </p>
                     </div>
-                  )}
-                  <div className="flex justify-between items-baseline text-xs text-gray-500">
-                    <span>Total accounts: {formatNumber(entity.totalAccounts || 0)}</span>
-                    <span>Cancelled: {formatNumber(entity.churnedAccounts || 0)}</span>
+                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${ragBadge}`}>{ragLabel}</span>
                   </div>
-                  <div className="flex justify-between items-baseline">
-                    <p className="text-sm text-muted-foreground">ARPU</p>
-                    <p className="text-lg font-bold">{formatCurrency(entity.arpu)}</p>
+
+                  {/* MRR with growth */}
+                  <div className={`rounded-lg ${mrrBg} p-3 mb-3`}>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-muted-foreground">Monthly Revenue</p>
+                        <p className={`text-xl font-black ${mrrColor}`}>{formatCurrency(entity.mrr)}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-xs text-muted-foreground">MoM</p>
+                        <p className={`text-sm font-bold flex items-center gap-0.5 ${mrrGrowthVal > 0 ? 'text-emerald-600' : mrrGrowthVal < 0 ? 'text-red-600' : 'text-gray-500'}`}>
+                          {mrrGrowthVal > 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : mrrGrowthVal < 0 ? <ArrowDownRight className="h-3.5 w-3.5" /> : <Minus className="h-3 w-3" />}
+                          {mrrGrowthVal > 0 ? '+' : ''}{mrrGrowthVal.toFixed(1)}%
+                        </p>
+                        {entity.mrrGrowthYoY !== null && entity.mrrGrowthYoY !== undefined && (
+                          <p className={`text-xs ${entity.mrrGrowthYoY > 0 ? 'text-emerald-500' : 'text-red-500'}`}>
+                            {entity.mrrGrowthYoY > 0 ? '+' : ''}{entity.mrrGrowthYoY.toFixed(1)}% YoY
+                          </p>
+                        )}
+                      </div>
+                    </div>
                   </div>
+
+                  {/* Key Metrics Grid */}
+                  <div className="grid grid-cols-2 gap-2 mb-3">
+                    <div className="bg-gray-50 rounded p-2">
+                      <p className="text-xs text-muted-foreground">Paying Subs</p>
+                      <p className="text-base font-bold text-gray-800">{formatNumber(entity.customers)}</p>
+                      {(entity.freeAccounts || 0) > 0 && (
+                        <p className="text-xs text-blue-500">+{formatNumber(entity.freeAccounts || 0)} free</p>
+                      )}
+                    </div>
+                    <div className="bg-gray-50 rounded p-2">
+                      <p className="text-xs text-muted-foreground">ARPU</p>
+                      <p className="text-base font-bold text-gray-800">{formatCurrency(entity.arpu)}</p>
+                    </div>
+                  </div>
+
+                  {/* Churn + LTV row */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className={`rounded p-2 ${churnRag === 'critical' ? 'bg-red-50' : churnRag === 'warning' ? 'bg-amber-50' : 'bg-emerald-50'}`}>
+                      <p className="text-xs text-muted-foreground">Monthly Churn</p>
+                      <p className={`text-base font-bold ${entity.churn > 5 ? 'text-red-600' : entity.churn > 3 ? 'text-amber-600' : 'text-emerald-600'}`}>
+                        {entity.churn.toFixed(2)}%
+                      </p>
+                      {entity.churn > 0 && (
+                        <p className="text-xs text-muted-foreground">~{Math.round(100 / entity.churn)} mo life</p>
+                      )}
+                    </div>
+                    <div className="bg-slate-50 rounded p-2">
+                      <p className="text-xs text-muted-foreground">Customer LTV</p>
+                      <p className="text-base font-bold text-slate-700">{entity.ltv ? formatCurrency(entity.ltv) : '—'}</p>
+                      <p className="text-xs text-muted-foreground">ARPU ÷ Churn</p>
+                    </div>
+                  </div>
+
+                  {/* On-Hold MRR warning */}
                   {(entity.onHoldMRR || 0) > 0 && (
-                    <div className="flex justify-between items-baseline">
-                      <p className="text-sm text-red-500">On-Hold MRR</p>
-                      <p className="text-lg font-bold text-red-600">{formatCurrency(entity.onHoldMRR || 0)}</p>
+                    <div className="mt-3 flex items-center justify-between bg-red-50 border border-red-100 rounded p-2">
+                      <p className="text-xs text-red-600 font-medium">On-Hold MRR</p>
+                      <p className="text-sm font-bold text-red-700">{formatCurrency(entity.onHoldMRR || 0)}</p>
                     </div>
                   )}
-                  <div className="flex justify-between items-baseline">
-                    <p className="text-sm text-muted-foreground">Monthly Churn</p>
-                    <p className={`text-lg font-bold ${entity.churn > 5 ? "text-red-600" : entity.churn > 3 ? "text-orange-600" : "text-green-600"}`}>
-                      {entity.churn.toFixed(2)}%
-                    </p>
+
+                  {/* Cancelled */}
+                  <div className="mt-2 flex items-center justify-between text-xs text-gray-400">
+                    <span>Cancelled: {formatNumber(entity.churnedAccounts || 0)}</span>
+                    <span>{entity.totalAccounts ? ((entity.churnedAccounts || 0) / entity.totalAccounts * 100).toFixed(1) : 0}% of total</span>
                   </div>
                 </CardContent>
               </Card>
@@ -1496,7 +1714,7 @@ export default function CEODashboard() {
           })}
         </div>
 
-        {summary.topRegions && summary.topRegions.length > 0 && (
+        {!boardView && summary.topRegions && summary.topRegions.length > 0 && (
           <Card className="mb-6">
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">
@@ -1545,6 +1763,7 @@ export default function CEODashboard() {
           </Card>
         )}
 
+        {!boardView && <>
         <h2 className="text-2xl font-bold mb-4 text-gray-800 flex items-center gap-2 mt-8">
           <BarChart3 className="h-6 w-6 text-indigo-600" />
           {selectedEntity !== "all" ? `${ENTITY_LABELS[selectedEntity]} — ` : "HTV "}Complete Business Analysis: 2020-2025
@@ -1990,6 +2209,7 @@ export default function CEODashboard() {
             </CardContent>
           </Card>
         )}
+        </>}
       </main>
       </div>
     </AppSidebar>

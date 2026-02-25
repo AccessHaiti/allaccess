@@ -1112,7 +1112,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const th = entityMap['Tele Haiti'] || { activeAccounts: 0, totalAccounts: 0, activeMRR: 0, onHoldMRR: 0, churnedAccounts: 0, churnRate: 0 };
 
       const avgChurn = subSummary.averageChurn;
-
       const totalActive = subSummary.activeAccounts;
       const totalMRR = subSummary.totalMRR;
       const overallARPU = totalActive > 0 ? totalMRR / totalActive : 0;
@@ -1132,7 +1131,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         alerts.push({ severity: 'critical', message: `$${(subSummary.atRiskMRR / 1000).toFixed(0)}K MRR at risk from on-hold accounts`, entity: 'HTV Group' });
       }
       if (ah.churnRate > 5) {
-        alerts.push({ severity: 'warning', message: `Access Haiti: ${ah.churnRate.toFixed(2)}% monthly churn rate`, entity: 'Access Haiti' });
+        alerts.push({ severity: 'critical', message: `Access Haiti: ${ah.churnRate.toFixed(2)}% monthly churn — above 5% critical threshold`, entity: 'Access Haiti' });
+      } else if (ah.churnRate > 3) {
+        alerts.push({ severity: 'warning', message: `Access Haiti: ${ah.churnRate.toFixed(2)}% monthly churn — elevated, watch closely`, entity: 'Access Haiti' });
+      }
+      if (hn.churnRate > 3) {
+        alerts.push({ severity: 'warning', message: `Hainet: ${hn.churnRate.toFixed(2)}% monthly churn — above normal range`, entity: 'Hainet' });
       }
       if (th.churnRate > 4) {
         alerts.push({ severity: 'warning', message: `Tele Haiti: ${th.churnRate.toFixed(2)}% monthly churn rate`, entity: 'Tele Haiti' });
@@ -1145,20 +1149,156 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const ouestData = byDepartment.find(d => d.department === 'Ouest');
       if (ouestData) {
         const ouestPct = totalMRR > 0 ? (ouestData.activeMRR / totalMRR) * 100 : 0;
-        if (ouestPct > 90) {
-          alerts.push({ severity: 'info', message: `Revenue concentration: Ouest represents ${ouestPct.toFixed(1)}% of total MRR`, entity: 'HTV Group' });
+        if (ouestPct > 85) {
+          alerts.push({ severity: 'info', message: `Geographic concentration: Ouest represents ${ouestPct.toFixed(1)}% of total MRR — high single-market dependency`, entity: 'HTV Group' });
         }
+      }
+
+      // === GROWTH METRICS & LTV from ARPU Report ===
+      interface GrowthMetrics {
+        mrrGrowthMoM: number;
+        mrrGrowthYoY: number | null;
+        subsNetAddsMoM: number;
+        subsGrowthMoMPct: number;
+        subsGrowthYoY: number | null;
+        subsGrowthYoYPct: number | null;
+        htvLTV: number;
+        ahLTV: number; hnLTV: number; thLTV: number;
+        ahMoMGrowth: number; hnMoMGrowth: number; thMoMGrowth: number;
+        ahYoYGrowth: number | null; hnYoYGrowth: number | null; thYoYGrowth: number | null;
+        priorPeriod: string; yoyPeriod: string;
+        narrative: string;
+        arpuMoMDelta: number;
+        arpuYoYDelta: number | null;
+        churnMoMDelta: number;
+        churnYoYDelta: number | null;
+        lifetimeMonths: number;
+      }
+      let growth: GrowthMetrics = {
+        mrrGrowthMoM: 0, mrrGrowthYoY: null,
+        subsNetAddsMoM: 0, subsGrowthMoMPct: 0,
+        subsGrowthYoY: null, subsGrowthYoYPct: null,
+        htvLTV: 0, ahLTV: 0, hnLTV: 0, thLTV: 0,
+        ahMoMGrowth: 0, hnMoMGrowth: 0, thMoMGrowth: 0,
+        ahYoYGrowth: null, hnYoYGrowth: null, thYoYGrowth: null,
+        priorPeriod: '', yoyPeriod: '',
+        narrative: '',
+        arpuMoMDelta: 0, arpuYoYDelta: null,
+        churnMoMDelta: 0, churnYoYDelta: null,
+        lifetimeMonths: 0,
+      };
+      try {
+        const reportPath = path.join(process.cwd(), 'server', 'htv-arpu-report.json');
+        const arpuRaw: any[] = JSON.parse(fs.readFileSync(reportPath, 'utf-8'));
+        const now = new Date();
+        const currentPeriod = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const completed = arpuRaw
+          .filter((r: any) => r.htv_total_revenue != null && r.period < currentPeriod)
+          .sort((a: any, b: any) => a.period.localeCompare(b.period));
+
+        if (completed.length >= 2) {
+          const latest = completed[completed.length - 1];
+          const prior = completed[completed.length - 2];
+          const [ly, lm] = latest.period.split('-');
+          const yoyPeriodStr = `${parseInt(ly) - 1}-${lm}`;
+          const yoy = completed.find((r: any) => r.period === yoyPeriodStr) || null;
+
+          const safeDiv = (a: number, b: number) => b > 0 ? ((a - b) / b) * 100 : 0;
+
+          const mrrGrowthMoM = safeDiv(latest.htv_total_revenue, prior.htv_total_revenue);
+          const subsNetAddsMoM = latest.htv_total_subs - prior.htv_total_subs;
+          const subsGrowthMoMPct = safeDiv(latest.htv_total_subs, prior.htv_total_subs);
+          const mrrGrowthYoY = yoy ? safeDiv(latest.htv_total_revenue, yoy.htv_total_revenue) : null;
+          const subsGrowthYoY = yoy ? latest.htv_total_subs - yoy.htv_total_subs : null;
+          const subsGrowthYoYPct = yoy ? safeDiv(latest.htv_total_subs, yoy.htv_total_subs) : null;
+
+          const htvLTV = latest.htv_total_churn > 0 ? latest.htv_overall_arpu / latest.htv_total_churn : 0;
+          const ahLTV = latest.ah_total_churn > 0 ? (latest.ah_overall_arpu || 0) / latest.ah_total_churn : 0;
+          const hnLTV = latest.hn_total_churn > 0 ? (latest.hn_overall_arpu || 0) / latest.hn_total_churn : 0;
+          const thLTV = latest.th_total_churn > 0 ? (latest.th_arpu || 0) / latest.th_total_churn : 0;
+          const lifetimeMonths = latest.htv_total_churn > 0 ? Math.round(1 / latest.htv_total_churn) : 0;
+
+          const ahMoMGrowth = safeDiv(latest.ah_total_revenue, prior.ah_total_revenue);
+          const hnMoMGrowth = safeDiv(latest.hn_total_revenue, prior.hn_total_revenue);
+          const thMoMGrowth = safeDiv(latest.th_total_revenue, prior.th_total_revenue);
+          const ahYoYGrowth = yoy ? safeDiv(latest.ah_total_revenue, yoy.ah_total_revenue) : null;
+          const hnYoYGrowth = yoy ? safeDiv(latest.hn_total_revenue, yoy.hn_total_revenue) : null;
+          const thYoYGrowth = yoy ? safeDiv(latest.th_total_revenue, yoy.th_total_revenue) : null;
+
+          const arpuMoMDelta = latest.htv_overall_arpu - prior.htv_overall_arpu;
+          const arpuYoYDelta = yoy ? latest.htv_overall_arpu - yoy.htv_overall_arpu : null;
+          const churnMoMDelta = (latest.htv_total_churn - prior.htv_total_churn) * 100;
+          const churnYoYDelta = yoy ? (latest.htv_total_churn - yoy.htv_total_churn) * 100 : null;
+
+          const fmtUSD = (n: number) => n >= 1000000 ? `$${(n/1000000).toFixed(2)}M` : `$${(n/1000).toFixed(0)}K`;
+          const fmtPct = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}%`;
+          const periodLabel = new Date(latest.period + '-15').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+          const priorLabel = new Date(prior.period + '-15').toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+
+          const entityGrowths = [
+            { name: 'Access Haiti', growth: ahMoMGrowth },
+            { name: 'Hainet', growth: hnMoMGrowth },
+            { name: 'Tele Haiti', growth: thMoMGrowth },
+          ].sort((a, b) => b.growth - a.growth);
+          const topEntity = entityGrowths[0];
+
+          const worstChurnEntity = [
+            { name: 'Access Haiti', churn: latest.ah_total_churn },
+            { name: 'Hainet', churn: latest.hn_total_churn },
+            { name: 'Tele Haiti', churn: latest.th_total_churn },
+          ].sort((a, b) => b.churn - a.churn)[0];
+
+          const riskNote = subSummary.atRiskMRR > 100000 ? ` ${fmtUSD(subSummary.atRiskMRR)} MRR remains at risk from on-hold accounts.` : '';
+
+          const narrative = [
+            `${periodLabel} — HTV Group generated ${fmtUSD(latest.htv_total_revenue)} in MRR, ${mrrGrowthMoM >= 0 ? 'up' : 'down'} ${fmtPct(Math.abs(mrrGrowthMoM))} from ${priorLabel}${mrrGrowthYoY !== null ? ` and ${mrrGrowthYoY >= 0 ? 'up' : 'down'} ${fmtPct(Math.abs(mrrGrowthYoY))} year-over-year` : ''}.`,
+            `The subscriber base ${subsNetAddsMoM >= 0 ? 'grew by' : 'declined by'} ${Math.abs(subsNetAddsMoM).toLocaleString()} net accounts to ${latest.htv_total_subs.toLocaleString()}${subsGrowthYoY !== null ? `, up ${Math.abs(subsGrowthYoY).toLocaleString()} vs. the same period last year` : ''}.`,
+            `${topEntity.name} led${topEntity.growth < 0 ? ' with the smallest decline' : ' growth'} at ${fmtPct(topEntity.growth)} MoM revenue.`,
+            `Monthly churn stands at ${(latest.htv_total_churn * 100).toFixed(2)}% — ${worstChurnEntity.name} carries the highest attrition at ${(worstChurnEntity.churn * 100).toFixed(2)}%.`,
+            lifetimeMonths > 0 ? `At current churn, average customer lifetime is ~${lifetimeMonths} months, with an estimated group LTV of ${fmtUSD(htvLTV)} per subscriber.${riskNote}` : riskNote,
+          ].filter(Boolean).join(' ');
+
+          growth = {
+            mrrGrowthMoM, mrrGrowthYoY,
+            subsNetAddsMoM, subsGrowthMoMPct,
+            subsGrowthYoY, subsGrowthYoYPct,
+            htvLTV, ahLTV, hnLTV, thLTV,
+            ahMoMGrowth, hnMoMGrowth, thMoMGrowth,
+            ahYoYGrowth, hnYoYGrowth, thYoYGrowth,
+            priorPeriod: prior.period,
+            yoyPeriod: yoyPeriodStr,
+            narrative,
+            arpuMoMDelta, arpuYoYDelta,
+            churnMoMDelta, churnYoYDelta,
+            lifetimeMonths,
+          };
+        }
+      } catch (growthErr) {
+        console.error('Growth metrics computation failed:', growthErr);
       }
 
       const summary = {
         totalMRR,
-        mrrGrowth: 0,
+        mrrGrowth: growth.mrrGrowthMoM,
+        mrrGrowthMoM: growth.mrrGrowthMoM,
+        mrrGrowthYoY: growth.mrrGrowthYoY,
         totalCustomers: totalActive,
         activeFreeAccounts: subSummary.activeFreeAccounts,
         dataMonth: subSummary.dataMonth || 'unknown',
-        customerGrowth: 0,
+        customerGrowth: growth.subsGrowthMoMPct,
+        subsNetAddsMoM: growth.subsNetAddsMoM,
+        subsGrowthYoY: growth.subsGrowthYoY,
+        subsGrowthYoYPct: growth.subsGrowthYoYPct,
         averageARPU: overallARPU,
         averageChurn: avgChurn,
+        arpuMoMDelta: growth.arpuMoMDelta,
+        arpuYoYDelta: growth.arpuYoYDelta,
+        churnMoMDelta: growth.churnMoMDelta,
+        churnYoYDelta: growth.churnYoYDelta,
+        htvLTV: growth.htvLTV,
+        lifetimeMonths: growth.lifetimeMonths,
+        priorPeriod: growth.priorPeriod,
+        yoyPeriod: growth.yoyPeriod,
         atRiskMRR: subSummary.atRiskMRR,
         onHoldAccounts: subSummary.onHoldAccounts,
         onHoldPayingAccounts: subSummary.onHoldPayingAccounts,
@@ -1170,7 +1310,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           {
             entity: "Access Haiti",
             mrr: ah.activeMRR,
-            mrrGrowth: 0,
+            mrrGrowth: growth.ahMoMGrowth,
+            mrrGrowthYoY: growth.ahYoYGrowth,
             customers: ah.activeAccounts,
             freeAccounts: ah.activeFreeAccounts || 0,
             totalAccounts: ah.totalAccounts,
@@ -1178,11 +1319,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
             churn: ah.churnRate || 0,
             onHoldMRR: ah.onHoldMRR,
             churnedAccounts: ah.churnedAccounts,
+            ltv: growth.ahLTV,
           },
           {
             entity: "Hainet",
             mrr: hn.activeMRR,
-            mrrGrowth: 0,
+            mrrGrowth: growth.hnMoMGrowth,
+            mrrGrowthYoY: growth.hnYoYGrowth,
             customers: hn.activeAccounts,
             freeAccounts: hn.activeFreeAccounts || 0,
             totalAccounts: hn.totalAccounts,
@@ -1190,11 +1333,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
             churn: hn.churnRate || 0,
             onHoldMRR: hn.onHoldMRR,
             churnedAccounts: hn.churnedAccounts,
+            ltv: growth.hnLTV,
           },
           {
             entity: "Tele Haiti",
             mrr: th.activeMRR,
-            mrrGrowth: 0,
+            mrrGrowth: growth.thMoMGrowth,
+            mrrGrowthYoY: growth.thYoYGrowth,
             customers: th.activeAccounts,
             freeAccounts: th.activeFreeAccounts || 0,
             totalAccounts: th.totalAccounts,
@@ -1202,11 +1347,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
             churn: th.churnRate || 0,
             onHoldMRR: th.onHoldMRR,
             churnedAccounts: th.churnedAccounts,
+            ltv: growth.thLTV,
           }
         ],
         topRegions,
         alerts,
-        aiInsight: `HTV Group: ${totalActive.toLocaleString()} active subscribers generating $${(totalMRR / 1000000).toFixed(2)}M monthly revenue ($${overallARPU.toFixed(2)} ARPU). $${(subSummary.atRiskMRR / 1000).toFixed(0)}K MRR at risk from ${subSummary.onHoldAccounts.toLocaleString()} on-hold accounts. Monthly churn: ${avgChurn.toFixed(2)}% avg.`
+        narrative: growth.narrative,
+        aiInsight: growth.narrative,
       };
       
       res.json(summary);

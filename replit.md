@@ -110,6 +110,17 @@ All BigQuery queries use three views from the `IH_HTV_JPC` dataset:
 
 ## Recent Updates
 
+### February 2026 - CEO Dashboard Board-Level Upgrade
+- **Real growth metrics**: MoM and YoY MRR growth computed from ARPU report (Jan 2026: +1.05% MoM, -11.0% YoY vs Jan 2025)
+- **Customer LTV**: Computed per entity as ARPU ÷ Monthly Churn Rate (HTV: $900/25mo, AH: $945, HN: $3,314, TH: $280)
+- **Net subscriber adds**: +205 net adds Jan vs Dec, YoY subscriber delta vs same period last year
+- **ARPU & Churn deltas**: MoM and YoY deltas shown on every KPI card (e.g. Churn +0.14pp MoM)
+- **5-card hero strip**: Redesigned from 3 generic cards to 5 gradient KPI cards with direction arrows
+- **Executive Narrative**: Server-computed prose paragraph (not template text) with real numbers and insights
+- **Entity Scorecards**: Fully redesigned with RAG status badges (Critical/Watch/Healthy), MoM growth, YoY growth, LTV, on-hold MRR, and cancelled account stats
+- **Board View toggle**: Collapses dashboard to just KPIs + Narrative + Alerts + Entity Scorecards — presentation-ready
+- **Smarter alerts**: Hainet now monitored for churn (>3%), Access Haiti thresholds split to critical (>5%) vs warning (>3%), geographic concentration threshold lowered to 85%
+
 ### February 2026 - Session Persistence & Stability
 - Sessions now stored in PostgreSQL `dashboard_sessions` table (previously in-memory, lost on every deploy)
 - In-memory cache (`sessionCache`) for fast lookups with DB fallback
