@@ -1153,7 +1153,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           alerts.push({ severity: 'info', message: `Geographic concentration: Ouest represents ${ouestPct.toFixed(1)}% of total MRR — high single-market dependency`, entity: 'HTV Group' });
         }
       }
-
       // === GROWTH METRICS & LTV from ARPU Report ===
       interface GrowthMetrics {
         mrrGrowthMoM: number;
@@ -1275,6 +1274,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       } catch (growthErr) {
         console.error('Growth metrics computation failed:', growthErr);
+      }
+
+      // Inject YoY growth alerts now that growth metrics are available
+      if (growth.mrrGrowthYoY !== null) {
+        if (growth.mrrGrowthYoY <= -10) {
+          const yoyLabel = growth.yoyPeriod ? new Date(growth.yoyPeriod + '-15').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'prior year';
+          alerts.unshift({ severity: 'critical', message: `Revenue down ${growth.mrrGrowthYoY.toFixed(1)}% year-over-year vs ${yoyLabel} — accelerating decline requires board action`, entity: 'HTV Group' });
+        } else if (growth.mrrGrowthYoY <= -5) {
+          const yoyLabel = growth.yoyPeriod ? new Date(growth.yoyPeriod + '-15').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'prior year';
+          alerts.unshift({ severity: 'warning', message: `Revenue down ${growth.mrrGrowthYoY.toFixed(1)}% year-over-year vs ${yoyLabel} — sustained decline`, entity: 'HTV Group' });
+        }
+      }
+      if (growth.subsGrowthYoY !== null && growth.subsGrowthYoY < -500) {
+        alerts.push({ severity: 'warning', message: `Subscriber base down ${Math.abs(growth.subsGrowthYoY).toLocaleString()} year-over-year — check retention programs`, entity: 'HTV Group' });
       }
 
       const summary = {

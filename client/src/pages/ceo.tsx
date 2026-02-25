@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { 
   DollarSign, Users, Activity, AlertTriangle, TrendingUp, TrendingDown, 
   BarChart3, Building, RefreshCw, FileSpreadsheet, WifiOff, Download, Fuel, Filter, Calendar, ChevronLeft, ChevronRight,
-  Presentation, LayoutGrid, ArrowUpRight, ArrowDownRight, Minus, Clock, Target
+  Presentation, ArrowUpRight, ArrowDownRight, Minus, Clock, Target
 } from "lucide-react";
 import { useAuth } from "@/components/bigquery-protected";
 import { formatNumber, formatCurrency } from "@/lib/utils";
