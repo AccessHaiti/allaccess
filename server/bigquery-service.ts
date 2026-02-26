@@ -3906,6 +3906,39 @@ export class BigQueryService {
       return {};
     }
   }
+  async getFieldOpsMonthlyTrends(): Promise<any[]> {
+    try {
+      this.initializeBigQuery();
+      const query = `
+        SELECT
+          FORMAT_DATE('%Y-%m', as_of_date) AS month,
+          SUM(work_order_open_queue) AS open_queue,
+          SUM(work_order_past_due) AS past_due,
+          SUM(work_order_age_gt_30d) AS aged_gt30,
+          AVG(pressure_score) AS avg_pressure,
+          SUM(volume_30d) AS volume,
+          SUM(cannot_complete_30d) AS cannot_complete,
+          SAFE_DIVIDE(SUM(cannot_complete_30d), SUM(volume_30d)) AS cannot_complete_rate
+        FROM \`${this.projectId}.IH_HTV_JPC.vw_Morpheus_FieldOps_WorkType\`
+        GROUP BY month
+        ORDER BY month
+      `;
+      const [rows] = await this.bigquery!.query(query);
+      return rows.map((r: any) => ({
+        month: r.month,
+        openQueue: parseInt(r.open_queue) || 0,
+        pastDue: parseInt(r.past_due) || 0,
+        agedGt30: parseInt(r.aged_gt30) || 0,
+        avgPressure: Math.round((parseFloat(r.avg_pressure) || 0) * 10) / 10,
+        volume: parseInt(r.volume) || 0,
+        cannotComplete: parseInt(r.cannot_complete) || 0,
+        cannotCompleteRate: Math.round((parseFloat(r.cannot_complete_rate) || 0) * 1000) / 10,
+      }));
+    } catch (error) {
+      console.error('Failed to fetch field ops monthly trends:', error);
+      return [];
+    }
+  }
 }
 
 export const bigQueryService = new BigQueryService();

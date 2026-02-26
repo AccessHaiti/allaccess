@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
-  Legend, PieChart, Pie, Cell, RadialBarChart, RadialBar
+  Legend, PieChart, Pie, Cell, RadialBarChart, RadialBar,
+  LineChart, Line, ReferenceLine
 } from "recharts";
 import { formatNumber } from "@/lib/utils";
 import AppSidebar from "@/components/app-sidebar";
@@ -64,6 +65,17 @@ interface Territory {
   agedOver30d: number;
   medianAgeDays: number;
   p90AgeDays: number;
+}
+
+interface MonthlyTrend {
+  month: string;
+  openQueue: number;
+  pastDue: number;
+  agedGt30: number;
+  avgPressure: number;
+  volume: number;
+  cannotComplete: number;
+  cannotCompleteRate: number;
 }
 
 const STATUS_CONFIG: Record<string, { color: string; bg: string; border: string; label: string }> = {
@@ -128,6 +140,10 @@ export default function FieldOpsPage() {
 
   const { data: territories, isLoading: territoriesLoading } = useQuery<Territory[]>({
     queryKey: ["/api/analytics/field-ops/territories"],
+  });
+
+  const { data: monthlyTrends, isLoading: trendsLoading } = useQuery<MonthlyTrend[]>({
+    queryKey: ["/api/analytics/field-ops/monthly-trends"],
   });
 
   const filteredTerritories = useMemo(() => {
@@ -736,6 +752,110 @@ export default function FieldOpsPage() {
             )}
           </CardContent>
         </Card>
+        <Card className="glass-card border-0 shadow-md mb-6">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-blue-600" />
+              Monthly Trends
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {trendsLoading ? (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <Skeleton className="h-[280px]" />
+                <Skeleton className="h-[280px]" />
+              </div>
+            ) : !monthlyTrends || monthlyTrends.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No historical monthly data available</p>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div>
+                  <p className="text-xs font-semibold text-gray-600 mb-3">Open Queue &amp; Past Due Over Time</p>
+                  <div className="h-[260px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={monthlyTrends} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                        <XAxis dataKey="month" tick={{ fontSize: 9 }} tickFormatter={(v) => {
+                          const parts = v.split('-');
+                          return parts.length === 2 ? `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(parts[1])-1]} ${parts[0].slice(2)}` : v;
+                        }} />
+                        <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => formatNumber(v)} width={55} />
+                        <Tooltip
+                          labelFormatter={(v) => {
+                            const parts = String(v).split('-');
+                            return parts.length === 2 ? `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(parts[1])-1]} ${parts[0]}` : v;
+                          }}
+                          formatter={(val: any, name: string) => [formatNumber(val), name]}
+                        />
+                        <Legend />
+                        <Line type="monotone" dataKey="openQueue" name="Open Queue" stroke="#3b82f6" dot={false} strokeWidth={2} />
+                        <Line type="monotone" dataKey="pastDue" name="Past Due" stroke="#ef4444" dot={false} strokeWidth={2} />
+                        <Line type="monotone" dataKey="agedGt30" name="Aged >30d" stroke="#6b7280" dot={false} strokeWidth={1.5} strokeDasharray="4 2" />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs font-semibold text-gray-600 mb-3">Pressure Score &amp; Cannot-Complete Rate Over Time</p>
+                  <div className="h-[260px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={monthlyTrends} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                        <XAxis dataKey="month" tick={{ fontSize: 9 }} tickFormatter={(v) => {
+                          const parts = v.split('-');
+                          return parts.length === 2 ? `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(parts[1])-1]} ${parts[0].slice(2)}` : v;
+                        }} />
+                        <YAxis yAxisId="pressure" tick={{ fontSize: 10 }} domain={[0, 100]} width={35} label={{ value: 'Score', angle: -90, position: 'insideLeft', fontSize: 9, offset: 10 }} />
+                        <YAxis yAxisId="rate" orientation="right" tick={{ fontSize: 10 }} tickFormatter={(v) => `${v}%`} width={40} />
+                        <Tooltip
+                          labelFormatter={(v) => {
+                            const parts = String(v).split('-');
+                            return parts.length === 2 ? `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(parts[1])-1]} ${parts[0]}` : v;
+                          }}
+                          formatter={(val: any, name: string) => [
+                            name === "Cannot-Complete Rate" ? `${val}%` : val,
+                            name
+                          ]}
+                        />
+                        <Legend />
+                        <ReferenceLine yAxisId="pressure" y={70} stroke="#ef4444" strokeDasharray="3 3" strokeOpacity={0.5} />
+                        <ReferenceLine yAxisId="pressure" y={40} stroke="#f59e0b" strokeDasharray="3 3" strokeOpacity={0.5} />
+                        <Line yAxisId="pressure" type="monotone" dataKey="avgPressure" name="Avg Pressure Score" stroke="#f59e0b" dot={false} strokeWidth={2} />
+                        <Line yAxisId="rate" type="monotone" dataKey="cannotCompleteRate" name="Cannot-Complete Rate" stroke="#f97316" dot={false} strokeWidth={2} strokeDasharray="5 3" />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-2">
+                  <p className="text-xs font-semibold text-gray-600 mb-3">Monthly Completed Volume</p>
+                  <div className="h-[200px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={monthlyTrends} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                        <XAxis dataKey="month" tick={{ fontSize: 9 }} tickFormatter={(v) => {
+                          const parts = v.split('-');
+                          return parts.length === 2 ? `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(parts[1])-1]} ${parts[0].slice(2)}` : v;
+                        }} />
+                        <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => formatNumber(v)} width={55} />
+                        <Tooltip
+                          labelFormatter={(v) => {
+                            const parts = String(v).split('-');
+                            return parts.length === 2 ? `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(parts[1])-1]} ${parts[0]}` : v;
+                          }}
+                          formatter={(val: any) => [formatNumber(val), "Completed Orders"]}
+                        />
+                        <Bar dataKey="volume" name="Completed Orders" fill="#6366f1" radius={[3, 3, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         </div>
       </div>
     </AppSidebar>
