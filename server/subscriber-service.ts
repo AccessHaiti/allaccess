@@ -168,7 +168,7 @@ class SubscriberService {
       SELECT
         COUNT(*) as total_accounts,
         COUNTIF(service_status = 'Active' AND plan_value > 0) as active_paying,
-        COUNTIF(service_status = 'Active' AND (plan_value = 0 OR plan_value IS NULL)) as active_free,
+        COUNTIF(service_status = 'Active' AND (plan_value <= 0 OR plan_value IS NULL)) as active_free,
         COUNTIF(service_status = 'On-Hold') as on_hold,
         COUNTIF(service_status = 'On-Hold' AND plan_value > 0) as on_hold_paying,
         COUNTIF(service_status = 'Cancelled') as cancelled,
@@ -370,7 +370,7 @@ class SubscriberService {
         SELECT
           COMPANY,
           COUNTIF(service_status = 'Active' AND plan_value > 0) as active_paying,
-          COUNTIF(service_status = 'Active' AND (plan_value = 0 OR plan_value IS NULL)) as active_free,
+          COUNTIF(service_status = 'Active' AND (plan_value <= 0 OR plan_value IS NULL)) as active_free,
           COUNT(*) as total_accounts,
           COUNTIF(service_status = 'Cancelled') as cancelled
         FROM \`${PROJECT_ID}.${VW_ACCOUNT}\`
