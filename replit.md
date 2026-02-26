@@ -128,6 +128,13 @@ All BigQuery queries use three views from the `IH_HTV_JPC` dataset:
 - 401 errors from API calls automatically invalidate session and redirect to login
 - Home page redirect uses wouter `Redirect` instead of `window.location.href` (no full page reload)
 
+### February 2026 - Stability Fix (reusePort Removed)
+- Removed `reusePort: true` from `server.listen()` in server/index.ts
+- Root cause of mysterious ~31-second SIGKILL crashes: when debugging sessions spawned competing Node.js processes on port 5000, Replit's workflow runner detected port conflicts and killed its child process
+- Fix: binding exclusively to port 5000 (no reusePort) prevents any competing process from accidentally sharing the port
+- Server startup cleaned up: removed debug heartbeat, process.exit(1) interceptor, and debug artifacts
+- App now stable with BigQuery credentials active
+
 ### February 2026 - Field Operations Dashboard
 - New Field Operations page using vw_Morpheus_FieldOps_WorkType and vw_Morpheus_FieldOps_Territory views
 - KPI cards: Open work orders, Past due, Avg pressure score, Cannot-complete rate

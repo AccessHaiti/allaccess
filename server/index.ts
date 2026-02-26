@@ -1,13 +1,33 @@
 import express, { type Request, Response, NextFunction } from "express";
 import cookieParser from "cookie-parser";
+import fs from "fs";
+import path from "path";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { switchToBigQuery } from "./storage";
 
+process.on('unhandledRejection', (reason: any) => {
+  console.error(`[CRASH] Unhandled Rejection: ${reason?.stack || reason}`);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error(`[CRASH] Uncaught Exception: ${err.stack || err}`);
+});
+
+process.on('SIGTERM', () => {
+  console.log('[SIGNAL] SIGTERM received — graceful shutdown');
+  process.exit(0);
+});
+
+process.on('SIGINT', () => {
+  console.log('[SIGNAL] SIGINT received');
+  process.exit(0);
+});
+
 const app = express();
 
 app.get("/_health", (_req, res) => {
-  res.json({ status: "ok", env: process.env.NODE_ENV, pid: process.pid });
+  res.json({ status: "ok", uptime: Math.round(process.uptime()), pid: process.pid });
 });
 
 app.use(cookieParser());
@@ -46,7 +66,8 @@ app.use((req, res, next) => {
 
 // Initialize BigQuery if credentials are available
 async function initializeBigQuery() {
-  const hasCredentials = process.env.GOOGLE_CLOUD_PROJECT_ID && process.env.GOOGLE_APPLICATION_CREDENTIALS;
+  const hasCredentials = process.env.GOOGLE_CLOUD_PROJECT_ID && 
+    (process.env.GOOGLE_APPLICATION_CREDENTIALS || process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON);
   
   if (hasCredentials) {
     log('🔄 Initializing BigQuery connection...');
@@ -81,16 +102,26 @@ async function initializeBigQuery() {
     console.error(err);
   });
 
-  // importantly only setup vite in development and after
-  // setting up all the other routes so the catch-all route
-  // doesn't interfere with the other routes
-  if (app.get("env") === "development") {
+  // Check if a production build exists — if so, serve it to avoid Vite's
+  // dev-mode cartographer plugin which causes issues on large files
+  const distPublic = path.resolve(import.meta.dirname, "..", "dist", "public");
+  const hasBuild = fs.existsSync(distPublic);
+
+  if (app.get("env") === "development" && !hasBuild) {
+    log("Development mode — starting Vite dev server");
     await setupVite(app, server);
   } else {
-    log(`Production mode - serving static files`);
+    if (hasBuild) {
+      log(`Serving pre-built frontend from dist/public`);
+    } else {
+      log(`Production mode — serving static files`);
+    }
     try {
-      serveStatic(app);
-      log(`Static file serving configured successfully`);
+      app.use(express.static(distPublic));
+      app.use("*", (_req: Request, res: Response) => {
+        res.sendFile(path.join(distPublic, "index.html"));
+      });
+      log(`Static file serving ready`);
     } catch (err: any) {
       log(`ERROR setting up static serving: ${err.message}`);
       app.use("*", (_req: Request, res: Response) => {
@@ -99,16 +130,8 @@ async function initializeBigQuery() {
     }
   }
 
-  // ALWAYS serve the app on the port specified in the environment variable PORT
-  // Other ports are firewalled. Default to 5000 if not specified.
-  // this serves both the API and the client.
-  // It is the only port that is not firewalled.
   const port = parseInt(process.env.PORT || '5000', 10);
-  server.listen({
-    port,
-    host: "0.0.0.0",
-    reusePort: true,
-  }, () => {
+  server.listen({ port, host: "0.0.0.0" }, () => {
     log(`serving on port ${port}`);
   });
 })();
