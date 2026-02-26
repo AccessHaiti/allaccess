@@ -876,15 +876,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/analytics/field-ops/monthly-trends", requireAuthAsync, requirePage("field-ops"), async (_req: any, res) => {
-    try {
-      const trends = await bigQueryService.getFieldOpsMonthlyTrends();
-      res.json(trends);
-    } catch (error: any) {
-      res.status(500).json({ error: "Failed to fetch field ops monthly trends" });
-    }
-  });
-
   // Analytics API Routes
   
   // Get complete metrics for an entity
