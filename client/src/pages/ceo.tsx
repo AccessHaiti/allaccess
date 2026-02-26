@@ -46,6 +46,7 @@ interface CEOSummary {
   onHoldAccounts?: number;
   onHoldPayingAccounts?: number;
   cancelledAccounts?: number;
+  otherAccounts?: number;
   totalAccounts?: number;
   trends: Array<{
     period: string;
@@ -438,7 +439,7 @@ export default function CEODashboard() {
   }) || [];
 
   const filteredKPIs = (() => {
-    if (!summary) return { mrr: 0, customers: 0, arpu: 0, churn: 0, freeAccounts: 0, onHoldPayingAccounts: 0, atRiskMRR: 0, cancelledAccounts: 0, totalAccounts: 0 };
+    if (!summary) return { mrr: 0, customers: 0, arpu: 0, churn: 0, freeAccounts: 0, onHoldAccounts: 0, atRiskMRR: 0, cancelledAccounts: 0, otherAccounts: 0, totalAccounts: 0 };
     if (selectedEntity === "all") {
       return {
         mrr: summary.totalMRR,
@@ -446,23 +447,26 @@ export default function CEODashboard() {
         arpu: summary.averageARPU,
         churn: summary.averageChurn,
         freeAccounts: summary.activeFreeAccounts || 0,
-        onHoldPayingAccounts: summary.onHoldPayingAccounts || 0,
+        onHoldAccounts: summary.onHoldAccounts || 0,
         atRiskMRR: summary.atRiskMRR || 0,
         cancelledAccounts: summary.cancelledAccounts || 0,
+        otherAccounts: summary.otherAccounts || 0,
         totalAccounts: summary.totalAccounts || 0,
       };
     }
     const ep = filteredEntityPerformance[0];
-    if (!ep) return { mrr: 0, customers: 0, arpu: 0, churn: 0, freeAccounts: 0, onHoldPayingAccounts: 0, atRiskMRR: 0, cancelledAccounts: 0, totalAccounts: 0 };
+    if (!ep) return { mrr: 0, customers: 0, arpu: 0, churn: 0, freeAccounts: 0, onHoldAccounts: 0, atRiskMRR: 0, cancelledAccounts: 0, otherAccounts: 0, totalAccounts: 0 };
+    const epOther = Math.max(0, (ep.totalAccounts || 0) - (ep.customers || 0) - (ep.freeAccounts || 0) - (ep.churnedAccounts || 0));
     return {
       mrr: ep.mrr,
       customers: ep.customers,
       arpu: ep.arpu,
       churn: ep.churn,
       freeAccounts: ep.freeAccounts || 0,
-      onHoldPayingAccounts: 0,
+      onHoldAccounts: 0,
       atRiskMRR: ep.onHoldMRR || 0,
       cancelledAccounts: ep.churnedAccounts || 0,
+      otherAccounts: epOther,
       totalAccounts: ep.totalAccounts || 0,
     };
   })();
@@ -1070,7 +1074,7 @@ export default function CEODashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
               <div className="bg-green-50 rounded-lg p-4 text-center border border-green-200">
                 <p className="text-sm text-green-600">Paying Subscribers</p>
                 <p className="text-2xl font-bold text-green-700">{formatNumber(filteredKPIs.customers)}</p>
@@ -1086,18 +1090,9 @@ export default function CEODashboard() {
                 </p>
               </div>
               <div className="bg-amber-50 rounded-lg p-4 text-center border border-amber-200">
-                <p className="text-sm text-amber-600">{selectedEntity === "all" ? "On-Hold" : "At-Risk MRR"}</p>
-                {selectedEntity === "all" ? (
-                  <>
-                    <p className="text-2xl font-bold text-amber-700">{formatNumber(filteredKPIs.onHoldPayingAccounts)}</p>
-                    <p className="text-xs text-amber-500 mt-1">{formatCurrency(filteredKPIs.atRiskMRR)} at risk</p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-2xl font-bold text-amber-700">{formatCurrency(filteredKPIs.atRiskMRR)}</p>
-                    <p className="text-xs text-amber-500 mt-1">On-hold accounts</p>
-                  </>
-                )}
+                <p className="text-sm text-amber-600">On-Hold</p>
+                <p className="text-2xl font-bold text-amber-700">{formatNumber(filteredKPIs.onHoldAccounts)}</p>
+                <p className="text-xs text-amber-500 mt-1">{formatCurrency(filteredKPIs.atRiskMRR)} at risk</p>
               </div>
               <div className="bg-red-50 rounded-lg p-4 text-center border border-red-200">
                 <p className="text-sm text-red-600">Cancelled</p>
@@ -1106,11 +1101,20 @@ export default function CEODashboard() {
                   {((filteredKPIs.cancelledAccounts / (filteredKPIs.totalAccounts || 1)) * 100).toFixed(1)}% of total
                 </p>
               </div>
+              {filteredKPIs.otherAccounts > 0 && (
+                <div className="bg-slate-50 rounded-lg p-4 text-center border border-slate-200">
+                  <p className="text-sm text-slate-600">Other Status</p>
+                  <p className="text-2xl font-bold text-slate-700">{formatNumber(filteredKPIs.otherAccounts)}</p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    {((filteredKPIs.otherAccounts / (filteredKPIs.totalAccounts || 1)) * 100).toFixed(1)}% of total
+                  </p>
+                </div>
+              )}
               <div className="bg-muted/50 rounded-lg p-4 text-center border border-border/50">
                 <p className="text-sm text-muted-foreground">Total Accounts</p>
                 <p className="text-2xl font-bold text-gray-800">{formatNumber(filteredKPIs.totalAccounts)}</p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  All statuses
+                  {formatNumber(filteredKPIs.customers + filteredKPIs.freeAccounts + filteredKPIs.onHoldAccounts + filteredKPIs.cancelledAccounts + filteredKPIs.otherAccounts)} accounted
                 </p>
               </div>
             </div>

@@ -1316,6 +1316,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         onHoldAccounts: subSummary.onHoldAccounts,
         onHoldPayingAccounts: subSummary.onHoldPayingAccounts,
         cancelledAccounts: subSummary.cancelledAccounts,
+        otherAccounts: subSummary.otherAccounts,
         totalAccounts: subSummary.totalAccounts,
         trends: [],
         customerTrends: [],

@@ -9,6 +9,7 @@ interface SubscriberSummary {
   onHoldAccounts: number;
   onHoldPayingAccounts: number;
   cancelledAccounts: number;
+  otherAccounts: number;
   totalMRR: number;
   onHoldMRR: number;
   atRiskMRR: number;
@@ -170,7 +171,8 @@ class SubscriberService {
         COUNTIF(service_status = 'Active' AND (plan_value = 0 OR plan_value IS NULL)) as active_free,
         COUNTIF(service_status = 'On-Hold') as on_hold,
         COUNTIF(service_status = 'On-Hold' AND plan_value > 0) as on_hold_paying,
-        COUNTIF(service_status = 'Cancelled') as cancelled
+        COUNTIF(service_status = 'Cancelled') as cancelled,
+        COUNTIF(service_status NOT IN ('Active', 'On-Hold', 'Cancelled') OR service_status IS NULL) as other_statuses
       FROM \`${PROJECT_ID}.${VW_ACCOUNT}\`
     `;
 
@@ -309,6 +311,7 @@ class SubscriberService {
       onHoldAccounts: parseInt(acct.on_hold) || 0,
       onHoldPayingAccounts: parseInt(acct.on_hold_paying) || 0,
       cancelledAccounts: parseInt(acct.cancelled) || 0,
+      otherAccounts: parseInt(acct.other_statuses) || 0,
       totalMRR,
       onHoldMRR: onHoldMrr,
       atRiskMRR: onHoldMrr,
@@ -532,7 +535,7 @@ class SubscriberService {
     if (!this.cache.summary) {
       return {
         totalAccounts: 0, activeAccounts: 0, activeFreeAccounts: 0,
-        onHoldAccounts: 0, onHoldPayingAccounts: 0, cancelledAccounts: 0,
+        onHoldAccounts: 0, onHoldPayingAccounts: 0, cancelledAccounts: 0, otherAccounts: 0,
         totalMRR: 0, onHoldMRR: 0, atRiskMRR: 0, dataMonth: 'loading', averageChurn: 0,
       };
     }
