@@ -5,6 +5,7 @@ import * as path from 'path';
 interface SubscriberSummary {
   totalAccounts: number;
   activeAccounts: number;
+  activePayingSQL: number;
   activeFreeAccounts: number;
   onHoldAccounts: number;
   onHoldPayingAccounts: number;
@@ -302,11 +303,14 @@ class SubscriberService {
     const dataMonth = refMonth ? refMonth.period : (mrr.data_month || 'unknown');
     const refChurn = refMonth ? (refMonth.htv_total_churn * 100) : avgChurn;
 
+    const sqlActivePaying = parseInt(acct.active_paying) || 0;
     console.log(`📊 CEO data (subscriber report): MRR=$${totalMRR.toFixed(0)}, Subscribers=${refSubs}, Month=${dataMonth}, Churn=${refChurn.toFixed(2)}%`);
+    console.log(`📋 Account breakdown: total=${acct.total_accounts}, paying(SQL)=${sqlActivePaying}, free=${acct.active_free}, onHold=${acct.on_hold}, cancelled=${acct.cancelled}, other=${acct.other_statuses}`);
 
     this.cache.summary = {
       totalAccounts: parseInt(acct.total_accounts) || 0,
       activeAccounts: refSubs,
+      activePayingSQL: parseInt(acct.active_paying) || 0,
       activeFreeAccounts: parseInt(acct.active_free) || 0,
       onHoldAccounts: parseInt(acct.on_hold) || 0,
       onHoldPayingAccounts: parseInt(acct.on_hold_paying) || 0,
@@ -534,7 +538,7 @@ class SubscriberService {
   getSummary(): SubscriberSummary {
     if (!this.cache.summary) {
       return {
-        totalAccounts: 0, activeAccounts: 0, activeFreeAccounts: 0,
+        totalAccounts: 0, activeAccounts: 0, activePayingSQL: 0, activeFreeAccounts: 0,
         onHoldAccounts: 0, onHoldPayingAccounts: 0, cancelledAccounts: 0, otherAccounts: 0,
         totalMRR: 0, onHoldMRR: 0, atRiskMRR: 0, dataMonth: 'loading', averageChurn: 0,
       };

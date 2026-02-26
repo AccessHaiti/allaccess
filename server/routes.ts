@@ -1297,6 +1297,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         mrrGrowthYoY: growth.mrrGrowthYoY,
         totalCustomers: totalActive,
         activeFreeAccounts: subSummary.activeFreeAccounts,
+        activePayingSQL: subSummary.activePayingSQL,
         dataMonth: subSummary.dataMonth || 'unknown',
         customerGrowth: growth.subsGrowthMoMPct,
         subsNetAddsMoM: growth.subsNetAddsMoM,

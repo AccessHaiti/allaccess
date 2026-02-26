@@ -42,6 +42,7 @@ interface CEOSummary {
   priorPeriod?: string;
   yoyPeriod?: string;
   activeFreeAccounts?: number;
+  activePayingSQL?: number;
   atRiskMRR?: number;
   onHoldAccounts?: number;
   onHoldPayingAccounts?: number;
@@ -439,11 +440,12 @@ export default function CEODashboard() {
   }) || [];
 
   const filteredKPIs = (() => {
-    if (!summary) return { mrr: 0, customers: 0, arpu: 0, churn: 0, freeAccounts: 0, onHoldAccounts: 0, atRiskMRR: 0, cancelledAccounts: 0, otherAccounts: 0, totalAccounts: 0 };
+    if (!summary) return { mrr: 0, customers: 0, payingFromSQL: 0, arpu: 0, churn: 0, freeAccounts: 0, onHoldAccounts: 0, atRiskMRR: 0, cancelledAccounts: 0, otherAccounts: 0, totalAccounts: 0 };
     if (selectedEntity === "all") {
       return {
         mrr: summary.totalMRR,
         customers: summary.totalCustomers,
+        payingFromSQL: summary.activePayingSQL || summary.totalCustomers,
         arpu: summary.averageARPU,
         churn: summary.averageChurn,
         freeAccounts: summary.activeFreeAccounts || 0,
@@ -455,11 +457,12 @@ export default function CEODashboard() {
       };
     }
     const ep = filteredEntityPerformance[0];
-    if (!ep) return { mrr: 0, customers: 0, arpu: 0, churn: 0, freeAccounts: 0, onHoldAccounts: 0, atRiskMRR: 0, cancelledAccounts: 0, otherAccounts: 0, totalAccounts: 0 };
+    if (!ep) return { mrr: 0, customers: 0, payingFromSQL: 0, arpu: 0, churn: 0, freeAccounts: 0, onHoldAccounts: 0, atRiskMRR: 0, cancelledAccounts: 0, otherAccounts: 0, totalAccounts: 0 };
     const epOther = Math.max(0, (ep.totalAccounts || 0) - (ep.customers || 0) - (ep.freeAccounts || 0) - (ep.churnedAccounts || 0));
     return {
       mrr: ep.mrr,
       customers: ep.customers,
+      payingFromSQL: ep.customers,
       arpu: ep.arpu,
       churn: ep.churn,
       freeAccounts: ep.freeAccounts || 0,
@@ -1077,7 +1080,7 @@ export default function CEODashboard() {
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
               <div className="bg-green-50 rounded-lg p-4 text-center border border-green-200">
                 <p className="text-sm text-green-600">Paying Subscribers</p>
-                <p className="text-2xl font-bold text-green-700">{formatNumber(filteredKPIs.customers)}</p>
+                <p className="text-2xl font-bold text-green-700">{formatNumber(filteredKPIs.payingFromSQL)}</p>
                 <p className="text-xs text-green-500 mt-1">
                   {formatCurrency(filteredKPIs.mrr)} MRR
                 </p>
@@ -1114,7 +1117,7 @@ export default function CEODashboard() {
                 <p className="text-sm text-muted-foreground">Total Accounts</p>
                 <p className="text-2xl font-bold text-gray-800">{formatNumber(filteredKPIs.totalAccounts)}</p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  {formatNumber(filteredKPIs.customers + filteredKPIs.freeAccounts + filteredKPIs.onHoldAccounts + filteredKPIs.cancelledAccounts + filteredKPIs.otherAccounts)} accounted
+                  {formatNumber(filteredKPIs.payingFromSQL + filteredKPIs.freeAccounts + filteredKPIs.onHoldAccounts + filteredKPIs.cancelledAccounts + filteredKPIs.otherAccounts)} accounted
                 </p>
               </div>
             </div>
