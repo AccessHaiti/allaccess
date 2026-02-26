@@ -100,6 +100,7 @@ interface HistoricalData {
   annualRevenue: Array<{ year: number; revenue: number }>;
   annualSubsChange: Array<{ year: number; netChange: number }>;
   quarterlyHeatmap: Array<{ year: number; Q1: number; Q2: number; Q3: number; Q4: number }>;
+  monthlyHeatmap: Array<{ year: number; m1: number; m2: number; m3: number; m4: number; m5: number; m6: number; m7: number; m8: number; m9: number; m10: number; m11: number; m12: number }>;
   revenueByService: Array<{ period: string; internet: number; tv: number; voip: number }>;
   subscribersByService: Array<{ period: string; internet: number; tv: number; voip: number; prepaid: number }>;
   entityRevenue: Array<{ period: string; accessHaiti: number; hainet: number; teleHaiti: number }>;
@@ -2158,48 +2159,51 @@ export default function CEODashboard() {
 
             <Card className="mb-6">
               <CardHeader className="pb-2">
-                <CardTitle className="text-base">Quarterly Revenue Performance Heatmap ($K)</CardTitle>
+                <CardTitle className="text-base">Monthly Revenue Performance Heatmap ($K)</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr>
-                        <th className="text-left p-3 font-bold text-gray-700 w-20">Year</th>
-                        <th className="text-center p-3 font-bold text-gray-700">Q1</th>
-                        <th className="text-center p-3 font-bold text-gray-700">Q2</th>
-                        <th className="text-center p-3 font-bold text-gray-700">Q3</th>
-                        <th className="text-center p-3 font-bold text-gray-700">Q4</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {historical.quarterlyHeatmap.map((row) => {
-                        const allValues = historical.quarterlyHeatmap.flatMap(r => [r.Q1, r.Q2, r.Q3, r.Q4]).filter(v => v > 0);
-                        const minVal = Math.min(...allValues);
-                        const maxVal = Math.max(...allValues);
-                        const getHeatColor = (val: number) => {
-                          if (val === 0) return 'bg-gray-100';
-                          const ratio = (val - minVal) / (maxVal - minVal || 1);
-                          if (ratio > 0.8) return 'bg-green-500 text-white';
-                          if (ratio > 0.6) return 'bg-green-400 text-white';
-                          if (ratio > 0.4) return 'bg-yellow-300 text-gray-900';
-                          if (ratio > 0.2) return 'bg-orange-300 text-gray-900';
-                          return 'bg-red-400 text-white';
-                        };
-                        return (
-                          <tr key={row.year}>
-                            <td className="p-3 font-bold text-gray-800">{row.year}</td>
-                            {(['Q1', 'Q2', 'Q3', 'Q4'] as const).map((q) => (
-                              <td key={q} className={`p-3 text-center font-medium ${getHeatColor(row[q])}`}>
-                                {row[q] > 0 ? `$${(row[q] / 1000).toFixed(0)}K` : '-'}
-                              </td>
+                {(() => {
+                  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+                  const MONTH_KEYS = ['m1','m2','m3','m4','m5','m6','m7','m8','m9','m10','m11','m12'] as const;
+                  const allValues = (historical.monthlyHeatmap || []).flatMap(r => MONTH_KEYS.map(k => r[k])).filter(v => v > 0);
+                  const minVal = allValues.length ? Math.min(...allValues) : 0;
+                  const maxVal = allValues.length ? Math.max(...allValues) : 1;
+                  const getHeatColor = (val: number) => {
+                    if (val === 0) return 'bg-gray-100 text-gray-400';
+                    const ratio = (val - minVal) / (maxVal - minVal || 1);
+                    if (ratio > 0.8) return 'bg-green-500 text-white';
+                    if (ratio > 0.6) return 'bg-green-400 text-white';
+                    if (ratio > 0.4) return 'bg-yellow-300 text-gray-900';
+                    if (ratio > 0.2) return 'bg-orange-300 text-gray-900';
+                    return 'bg-red-400 text-white';
+                  };
+                  return (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm" style={{ minWidth: '900px' }}>
+                        <thead>
+                          <tr>
+                            <th className="text-left p-2 font-bold text-gray-700 w-14 sticky left-0 bg-white z-10">Year</th>
+                            {MONTHS.map(m => (
+                              <th key={m} className="text-center p-2 font-bold text-gray-700">{m}</th>
                             ))}
                           </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                        </thead>
+                        <tbody>
+                          {(historical.monthlyHeatmap || []).map((row) => (
+                            <tr key={row.year}>
+                              <td className="p-2 font-bold text-gray-800 sticky left-0 bg-white z-10">{row.year}</td>
+                              {MONTH_KEYS.map((k) => (
+                                <td key={k} className={`p-2 text-center font-medium text-xs ${getHeatColor(row[k])}`}>
+                                  {row[k] > 0 ? `$${(row[k] / 1000).toFixed(0)}K` : '-'}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()}
               </CardContent>
             </Card>
           </>

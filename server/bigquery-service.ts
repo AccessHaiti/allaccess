@@ -3014,6 +3014,7 @@ export class BigQueryService {
       })).sort((a, b) => a.year - b.year);
 
       const quarterlyHeatmap: Record<number, Record<number, number>> = {};
+      const monthlyHeatmapRaw: Record<number, Record<number, number>> = {};
       rawData.forEach((r: any) => {
         if (r.htv_total_revenue == null) return;
         const year = parseInt(r.period.substring(0, 4));
@@ -3021,6 +3022,8 @@ export class BigQueryService {
         const quarter = Math.ceil(month / 3);
         if (!quarterlyHeatmap[year]) quarterlyHeatmap[year] = {};
         quarterlyHeatmap[year][quarter] = (quarterlyHeatmap[year][quarter] || 0) + r.htv_total_revenue;
+        if (!monthlyHeatmapRaw[year]) monthlyHeatmapRaw[year] = {};
+        monthlyHeatmapRaw[year][month] = Math.round((r.htv_total_revenue || 0) * 100) / 100;
       });
 
       const heatmapData = Object.entries(quarterlyHeatmap).map(([year, quarters]) => ({
@@ -3029,6 +3032,14 @@ export class BigQueryService {
         Q2: Math.round((quarters[2] || 0) * 100) / 100,
         Q3: Math.round((quarters[3] || 0) * 100) / 100,
         Q4: Math.round((quarters[4] || 0) * 100) / 100
+      })).sort((a, b) => a.year - b.year);
+
+      const monthlyHeatmapData = Object.entries(monthlyHeatmapRaw).map(([year, months]) => ({
+        year: parseInt(year),
+        m1: months[1] || 0, m2: months[2] || 0, m3: months[3] || 0,
+        m4: months[4] || 0, m5: months[5] || 0, m6: months[6] || 0,
+        m7: months[7] || 0, m8: months[8] || 0, m9: months[9] || 0,
+        m10: months[10] || 0, m11: months[11] || 0, m12: months[12] || 0,
       })).sort((a, b) => a.year - b.year);
 
       const revenueByService = rawData
@@ -3128,6 +3139,7 @@ export class BigQueryService {
         annualRevenue,
         annualSubsChange,
         quarterlyHeatmap: heatmapData,
+        monthlyHeatmap: monthlyHeatmapData,
         revenueByService,
         subscribersByService,
         entityRevenue,
@@ -3148,6 +3160,7 @@ export class BigQueryService {
         annualRevenue: [],
         annualSubsChange: [],
         quarterlyHeatmap: [],
+        monthlyHeatmap: [],
         revenueByService: [],
         subscribersByService: [],
         entityRevenue: [],
